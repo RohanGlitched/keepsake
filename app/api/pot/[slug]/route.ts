@@ -1,0 +1,82 @@
+import { PublicKey } from "@solana/web3.js";
+import { store } from "@/lib/store";
+import { PRACTICE } from "@/lib/catalogue";
+import { getPriceBook, priceIn } from "@/lib/market";
+import { buildChip, listChips, readGift, relayClientSigned, vaultBalance, explorer, practiceRaw, paced, floorOk } from "@/lib/solana/relayer";
+import { rawToUi } from "@/lib/amount";
+import { body, fail, ipKey, isB58, ok } from "@/lib/api";
+import { cacheGet, cacheSet } from "@/lib/cache";
+import { chipPda } from "@/lib/solana/program";
+
+export const dynamic = "force-dynamic";
+
+// GET: pot totals straight from the vault on chain, plus the contributor wall.
+export async function GET(req: Request, ctx: { params: Promise<{ slug: string }> }) {
+  const { slug } = await ctx.params;
+  const fiat = (new URL(req.url).searchParams.get("fiat") || "usd").toLowerCase();
+  const pot = await store.getPot(slug);
+  if (!pot) return fail("No pot here", 404);
+  const p = PRACTICE[pot.basket];
+  const [g, vault, chips, book] = await Promise.all([readGift(pot.gift), vaultBalance(pot.gift, p.mint, p.program), listChips(pot.gift), getPriceBook()]);
+  const ui = vault ? rawToUi(vault, p.decimals, p.multiplier) : 0;
+  const px = priceIn(book, p.mirrors, fiat);
+  const pxUsd = priceIn(book, p.mirrors, "usd");
+  return ok(
+    {
+      open: Boolean(g?.account),
+      status: g?.account?.status ?? "opened",
+      potClosed: g?.account?.potClosed ?? true,
+      unlockTs: g?.account?.unlockTs ?? 0,
+      tokenUi: ui,
+      total: px != null ? ui * px : null,
+      totalUsd: pxUsd != null ? ui * pxUsd : null,
+      contributors: g?.account?.contributors ?? pot.chips.length,
+      onChainChips: chips?.length ?? null,
+      wall: pot.chips.slice().reverse().map((c) => ({ name: c.name, note: c.note, usd: c.usd, ts: c.ts, proof: explorer("tx", c.sig), value: px != null ? rawToUi(c.amountRaw, p.decimals, p.multiplier) * px : null })),
+      fetchedAt: book.fetchedAt,
+    },
+    { headers: { "cache-control": "no-store" } },
+  );
+}
+
+type ChipIn = { action: "build" | "submit"; contributor: string; usd: number; name?: string; note?: string; country?: string; tx?: string };
+
+export async function POST(req: Request, ctx: { params: Promise<{ slug: string }> }) {
+  const { slug } = await ctx.params;
+  const b = await body<ChipIn>(req);
+  const pot = await store.getPot(slug);
+  if (!pot) return fail("No pot here", 404);
+  if (!b || !isB58(b.contributor)) return fail("Bad request");
+  try { new PublicKey(b.contributor); } catch { return fail("Bad wallet"); }
+  const p = PRACTICE[pot.basket];
+  if (b.action === "build") {
+    if (!paced(`chip:${await ipKey()}`, 10, 10 * 60_000)) return fail("Too many chip-ins from here. Try again in a few minutes.", 429);
+    if (!(await floorOk("create"))) return fail("Chip-ins are paused while the fee wallet is topped up.", 503);
+    const usd = Number(b.usd);
+    if (!Number.isFinite(usd) || usd < 1 || usd > 100) return fail("Chip in $1 to $100 during the beta.");
+    const g = await readGift(pot.gift);
+    if (!g?.account) return fail("This pot has been opened already.", 409);
+    if (g.account.potClosed) return fail("The organiser closed this pot to new chip-ins.", 409);
+    const total = Number(g.account.totalIn);
+    const book = await getPriceBook();
+    const pu = priceIn(book, p.mirrors, "usd");
+    if (!pu) return fail("Live prices are unavailable, so we can't size the chip-in. Try again in a minute.", 503);
+    if (rawToUi(total, p.decimals, p.multiplier) * pu + usd > 1000) return fail("This pot is at its $1,000 beta cap.");
+    const { raw } = await practiceRaw(pot.basket, usd, pu);
+    const built = await buildChip({ gift: pot.gift, contributor: b.contributor, basket: pot.basket, amountRaw: raw });
+    cacheSet("chip", `${slug}:${b.contributor}`, { usd, raw: raw.toString(), name: (b.name || "A guest").slice(0, 40), note: (b.note || "").slice(0, 140), country: (b.country || "").slice(0, 2) });
+    return ok({ tx: built.tx, chip: built.chip });
+  }
+  if (b.action === "submit") {
+    const pending = cacheGet<{ usd: number; raw: string; name: string; note: string; country: string }>("chip", `${slug}:${b.contributor}`);
+    if (!pending || !b.tx) return fail("This chip-in took too long. Start again; nothing was sent.");
+    try {
+      const sig = await relayClientSigned(b.tx);
+      await store.addChip(slug, { contributor: b.contributor, name: pending.data.name, note: pending.data.note, amountRaw: pending.data.raw, usd: pending.data.usd, ts: Math.floor(Date.now() / 1000), sig, country: pending.data.country });
+      return ok({ signature: sig, proof: explorer("tx", sig), chip: chipPda(new PublicKey(pot.gift), new PublicKey(b.contributor))[0].toBase58() });
+    } catch (e) {
+      return fail(e instanceof Error ? e.message : "The network refused this.", 400);
+    }
+  }
+  return fail("Unknown action");
+}

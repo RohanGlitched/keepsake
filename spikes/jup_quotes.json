@@ -1,0 +1,383 @@
+{
+ "SPYx": {
+  "5": {
+   "outAmount": "673271",
+   "priceImpactPct": "0",
+   "route": [
+    "Byreal"
+   ],
+   "hops": 1
+  },
+  "25": {
+   "outAmount": "3366328",
+   "priceImpactPct": "0",
+   "route": [
+    "Byreal"
+   ],
+   "hops": 1
+  },
+  "100": {
+   "outAmount": "13464868",
+   "priceImpactPct": "0.0000262531326398982996370857",
+   "route": [
+    "Raydium CLMM"
+   ],
+   "hops": 1
+  }
+ },
+ "SPYon": {
+  "5": {
+   "outAmount": "6700899",
+   "priceImpactPct": "0",
+   "route": [
+    "Byreal",
+    "Meteora DLMM"
+   ],
+   "hops": 2
+  },
+  "25": {
+   "outAmount": "33504260",
+   "priceImpactPct": "0",
+   "route": [
+    "Byreal",
+    "Meteora DLMM"
+   ],
+   "hops": 2
+  },
+  "100": {
+   "outAmount": "134012647",
+   "priceImpactPct": "0",
+   "route": [
+    "Raydium CLMM",
+    "Meteora DLMM"
+   ],
+   "hops": 2
+  }
+ },
+ "NVDAx": {
+  "5": {
+   "outAmount": "3247180",
+   "priceImpactPct": "0.0004035899195396090149747713",
+   "route": [
+    "Whirlpool"
+   ],
+   "hops": 1
+  },
+  "25": {
+   "outAmount": "16235643",
+   "priceImpactPct": "0",
+   "route": [
+    "Whirlpool"
+   ],
+   "hops": 1
+  },
+  "100": {
+   "outAmount": "64938616",
+   "priceImpactPct": "0",
+   "route": [
+    "Whirlpool"
+   ],
+   "hops": 1
+  }
+ },
+ "NVDAon": {
+  "5": {
+   "outAmount": "28571430",
+   "priceImpactPct": "0.1193943047207835089217871795",
+   "route": [
+    "Manifest"
+   ],
+   "hops": 1
+  },
+  "25": {
+   "outAmount": "104869724",
+   "priceImpactPct": "0.3535578988047883052712402501",
+   "route": [
+    "Manifest"
+   ],
+   "hops": 1
+  },
+  "100": {
+   "outAmount": "292369771",
+   "priceImpactPct": "0.5494406729553258157607781175",
+   "route": [
+    "Manifest"
+   ],
+   "hops": 1
+  }
+ },
+ "AAPLx": {
+  "5": {
+   "outAmount": "1411896",
+   "priceImpactPct": "0",
+   "route": [
+    "Hadron"
+   ],
+   "hops": 1
+  },
+  "25": {
+   "outAmount": "7059479",
+   "priceImpactPct": "0",
+   "route": [
+    "Hadron"
+   ],
+   "hops": 1
+  },
+  "100": {
+   "outAmount": "28237878",
+   "priceImpactPct": "0",
+   "route": [
+    "Hadron"
+   ],
+   "hops": 1
+  }
+ },
+ "AAPLon": {
+  "5": {
+   "outAmount": "12935708",
+   "priceImpactPct": "0.0833308411663581224652577297",
+   "route": [
+    "Meteora DLMM"
+   ],
+   "hops": 1
+  },
+  "25": {
+   "outAmount": "64627903",
+   "priceImpactPct": "0.0840485038748215343442631423",
+   "route": [
+    "Meteora DLMM"
+   ],
+   "hops": 1
+  },
+  "100": {
+   "outAmount": "255535067",
+   "priceImpactPct": "0.0945949192754338648110866414",
+   "route": [
+    "Meteora DLMM"
+   ],
+   "hops": 1
+  }
+ },
+ "TSLAx": {
+  "5": {
+   "outAmount": "1193233",
+   "priceImpactPct": "0.0000101524259466875046599389",
+   "route": [
+    "Whirlpool"
+   ],
+   "hops": 1
+  },
+  "25": {
+   "outAmount": "5965996",
+   "priceImpactPct": "0.0000384785423447447172599445",
+   "route": [
+    "Whirlpool"
+   ],
+   "hops": 1
+  },
+  "100": {
+   "outAmount": "23861418",
+   "priceImpactPct": "0.0001460004575480210597623326",
+   "route": [
+    "Whirlpool"
+   ],
+   "hops": 1
+  }
+ },
+ "PAXG": {
+  "5": {
+   "outAmount": "1381",
+   "priceImpactPct": "0",
+   "route": [
+    "Whirlpool",
+    "Whirlpool"
+   ],
+   "hops": 2
+  },
+  "25": {
+   "outAmount": "6907",
+   "priceImpactPct": "0",
+   "route": [
+    "Whirlpool",
+    "Whirlpool"
+   ],
+   "hops": 2
+  },
+  "100": {
+   "outAmount": "27630",
+   "priceImpactPct": "0",
+   "route": [
+    "Whirlpool",
+    "Whirlpool"
+   ],
+   "hops": 2
+  }
+ },
+ "XAUt0": {
+  "5": {
+   "outAmount": "1383",
+   "priceImpactPct": "0.0003479776634412382146643785",
+   "route": [
+    "Whirlpool"
+   ],
+   "hops": 1
+  },
+  "25": {
+   "outAmount": "6917",
+   "priceImpactPct": "0.0000588519881450534679441079",
+   "route": [
+    "Byreal",
+    "Byreal"
+   ],
+   "hops": 2
+  },
+  "100": {
+   "outAmount": "27658",
+   "priceImpactPct": "0.0004202590822652844013444462",
+   "route": [
+    "Manifest",
+    "Byreal"
+   ],
+   "hops": 2
+  }
+ },
+ "XAUm": {
+  "5": {
+   "outAmount": "1379607",
+   "priceImpactPct": "0.0004062266132648827228303274",
+   "route": [
+    "Raydium CLMM"
+   ],
+   "hops": 1
+  },
+  "25": {
+   "outAmount": "6891534",
+   "priceImpactPct": "0.0013482860723408608814535991",
+   "route": [
+    "Raydium CLMM"
+   ],
+   "hops": 1
+  },
+  "100": {
+   "outAmount": "27547501",
+   "priceImpactPct": "0.0020233852116994539050632233",
+   "route": [
+    "Raydium CLMM"
+   ],
+   "hops": 1
+  }
+ },
+ "cbBTC": {
+  "5": {
+   "outAmount": "8308",
+   "priceImpactPct": "0",
+   "route": [
+    "BisonFi"
+   ],
+   "hops": 1
+  },
+  "25": {
+   "outAmount": "41539",
+   "priceImpactPct": "0",
+   "route": [
+    "Whirlpool"
+   ],
+   "hops": 1
+  },
+  "100": {
+   "outAmount": "166161",
+   "priceImpactPct": "0",
+   "route": [
+    "Phoenix",
+    "Scorch"
+   ],
+   "hops": 2
+  }
+ },
+ "WBTC": {
+  "5": {
+   "outAmount": "8305",
+   "priceImpactPct": "0.0001145332574869992134102119",
+   "route": [
+    "Phoenix",
+    "Scorch",
+    "Whirlpool"
+   ],
+   "hops": 3
+  },
+  "25": {
+   "outAmount": "41526",
+   "priceImpactPct": "0.0000904541372764630785327503",
+   "route": [
+    "BisonFi",
+    "Manifest"
+   ],
+   "hops": 2
+  },
+  "100": {
+   "outAmount": "166133",
+   "priceImpactPct": "0",
+   "route": [
+    "BisonFi",
+    "Meteora DLMM"
+   ],
+   "hops": 2
+  }
+ },
+ "zBTC": {
+  "5": {
+   "outAmount": "8318",
+   "priceImpactPct": "0",
+   "route": [
+    "BisonFi",
+    "Whirlpool"
+   ],
+   "hops": 2
+  },
+  "25": {
+   "outAmount": "41590",
+   "priceImpactPct": "0",
+   "route": [
+    "BisonFi",
+    "Whirlpool"
+   ],
+   "hops": 2
+  },
+  "100": {
+   "outAmount": "166354",
+   "priceImpactPct": "0",
+   "route": [
+    "Phoenix",
+    "Meteora DLMM",
+    "Whirlpool"
+   ],
+   "hops": 3
+  }
+ },
+ "EURC": {
+  "5": {
+   "outAmount": "4602560",
+   "priceImpactPct": "0.0000291650316267960622400117",
+   "route": [
+    "Raydium CLMM"
+   ],
+   "hops": 1
+  },
+  "25": {
+   "outAmount": "23012151",
+   "priceImpactPct": "0.0000573659055706218552489287",
+   "route": [
+    "Raydium CLMM"
+   ],
+   "hops": 1
+  },
+  "100": {
+   "outAmount": "92040753",
+   "priceImpactPct": "0.0001426529091657591052154185",
+   "route": [
+    "Meteora DLMM"
+   ],
+   "hops": 1
+  }
+ }
+}

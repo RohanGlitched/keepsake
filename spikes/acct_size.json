@@ -1,0 +1,32 @@
+{
+ "SPYx": {
+  "holder_rank": 10,
+  "token_account": "CxdyxgFwTb8FtLVc7VpgpVW3ZnrnYEydDd7q9A3rk5X1",
+  "bytes": 179,
+  "extensions": [
+   "immutableOwner",
+   "pausableAccount",
+   "transferHookAccount"
+  ]
+ },
+ "SPYon": {
+  "holder_rank": 10,
+  "token_account": "DNqs6of8J5HR3fEZ6aewpgrk2nxgk8H3mUHYs8f19SNS",
+  "bytes": 179,
+  "extensions": [
+   "immutableOwner",
+   "pausableAccount",
+   "transferHookAccount"
+  ]
+ },
+ "PAXG": {
+  "holder_rank": 10,
+  "token_account": "5kEnRZXhaQUGNngeMWhRZ1NTCNZuokV3V2LPnsBVBK3U",
+  "bytes": 187,
+  "extensions": [
+   "immutableOwner",
+   "transferFeeAmount",
+   "transferHookAccount"
+  ]
+ }
+}

@@ -1,0 +1,145 @@
+# Keepsake: progress
+
+Long Tail hackathon, Consumer Apps track. Phase 1 status as of 2 Dec 2026.
+
+## Done (phase 1)
+
+### Escrow program (`program/`)
+- Pinocchio 0.12, no Anchor. One code path for SPL Token and Token-2022, covering the permanent delegate, pausable, transfer fee, scaled UI amount and transfer hook extensions.
+- 9 instructions: create, deposit, accept, open, cancel, refund, close_pot, sweep_empty, close_chip.
+- 22 LiteSVM tests, all passing. They include real mainnet SPYx, SPYon, PAXG, XAUt0 and USDC accounts as fixtures. See `program/README.md`.
+- Deployed to **devnet only**, then upgraded once. Program id `75wErpdomHByXV8fG659YZT9V1q55eJiqH1DtR4oVmTV`, upgrade authority `C19gQjj8L7Qy2PYj7QxgiMhJhi9dvC89TrU8gA5BK4mM`.
+- Scripted devnet round trip of 5 flows: single gift, pot, cancel, time capsule, pot cancel with refunds. Every signature is in `program/devnet-roundtrip.json`.
+- 8 devnet practice mints carry the same extensions as the real tokens: pSPY, pNVDA, pAAPL and pTSLA (Token-2022, permanent delegate + pause + UI multiplier), pXAU (Token-2022), pBTC, pUSD and pEUR (SPL). Mint addresses are in `lib/catalogue.ts`.
+
+### App (Next.js 16, React 19, port 3103)
+
+**Coingecko client** (`lib/cg.ts`)
+- Server-only, Pro base URL with the key sent in a header.
+- Gate: 4 calls in flight, 120 ms spacing.
+- Backoff of 1, 2 and 4 s on 429 and 5xx errors.
+- Memory and disk cache, with stale-while-error fallback.
+- Per-endpoint call counter in `.data/cg-meta.json`, shown live in Docs → Data sources.
+
+**Issuer choice** (`lib/pick.ts`, pure, unit-tested; `lib/choose.ts` gathers the facts)
+- Inputs, all from mainnet: Coingecko RWA, coins and tickers; GeckoTerminal info and pools; Jupiter quotes; RPC mint extensions.
+- The reference price is a median of several prices.
+- The receipt is hashed with SHA-256, and the hash is stored in the gift account on chain (`receipt_hash`).
+
+**Live value**
+- 73 fiat currencies.
+- Growth since the gift, counted in the viewer's currency and in dollars.
+- "If given a year ago".
+
+**Fake-token guard** (`/api/guard`, the "Check a token" box in Docs)
+- Identity comes from Coingecko's issuer mapping.
+- Issuer powers are read from Solana RPC.
+
+**Storage adapter** (`lib/store`)
+- One interface, with a local JSON backend. Firestore will slot in behind the same interface.
+
+**Signature moment** (`components/GiftBox.tsx`)
+- The box ribbon is drawn from the real price history in the viewer's currency. Rises show the ribbon's face, falls its underside, and the bow sits on the gift day.
+- Untie sequence (WAAPI, SPEC §9.5): the bow, then the ribbon slides off, the lid lifts, the card rises and the amount counts up.
+- After that, the ribbon lays flat as a chart with a scrubber.
+- Reduced motion gets a 200 ms fade.
+
+**Pages**
+- `/` landing: 12 sections, ending in a rich footer.
+- `/send`: a 7-step flow with a live quote rail. The done screen has the link, share intents, QR, printable card and proof.
+- `/g/[id]` gift page:
+  - states: sealed, ready, accepted, opened, cancelled, emptied, paused and gone
+  - bad-link and passphrase handling
+  - the note is decrypted in the browser
+  - `/g/sample` is a live sample gift, clearly labelled
+- `/pot/new` and `/pot/[slug]`: group pot with a public wall polled every 10 s, a goal bar, chip-in, and the organiser's close-pot control.
+- `/card/[id]`:
+  - printable A5 card folded to A6
+  - the QR is made in the browser from the #fragment, which is then removed from the address bar
+  - a passphrase field decrypts the message for printing
+  - `/card/sample` shows a sample
+- `/r/[hash]`: the full receipt, with the reference sources, every candidate, the hash recomputed, and the hash compared with what is stored on chain.
+- `/docs`, the care booklet:
+  - tabbed dividers on desktop, a Sections sheet on phones
+  - sections: How it works, Safety, Check a token, Data sources (live last-fetched times), Choosing a token (live NVDAx receipt), The gift program, Actions and API, Where it works, Practice mode, Limits, Glossary, Changelog
+- `/pricing`: plans, a worked example in the viewer's currency, and network costs per gift using rent read live from Solana and the live SOL price.
+- `/me`, My gifts:
+  - Sent, Received and Pots tabs, read from this browser
+  - live status and value for each gift
+  - copy link and reprint card
+  - cancel, behind a confirm sheet
+
+**Wallets** (`lib/wallet`)
+- A `GiftWallet` interface with two implementations for now: a practice keypair kept in the browser, and Phantom on devnet. Privy will plug in behind the same interface.
+
+**Security**
+- Gift and card pages send `no-referrer` and a strict CSP.
+- The fragment key never reaches the server.
+- The relayer only co-signs transactions the server built, checked against a fee-payer rule and a program allowlist.
+- The browser checks the claim message before it signs.
+
+**Checks**
+- `npm run build` passes.
+- `npm run typecheck` is clean.
+- `npm test` passes 11 vitest tests.
+
+### Verified end to end in the browser (devnet)
+
+| Flow | Transaction |
+|---|---|
+| Create gift CgRCT8J…3xd | `ptzMAKsWmzA4b3Md34nzuEy6ebfkAohXBogjU1xJkZ5DCF6q3rhBDP87Nhxq2D5RgkBY6qwQ1JHWupRKwdvonFA` |
+| Open it by claim key (relayer-paid); the note decrypted | `3LB4pHZ349cfhnBtT8tvJDNENdNBPcS6t3K8QC3BiRN4XYyX3V9A24J3h1T5NNLvcz3VGjnKWiycRnnxyQGcRWXS` |
+| Create pot `priya-arjun-vxam` (gold) | `5eoFyCQpPMmzr7PXS9awhXvvfiCnUfPLxDonLjUKvpDVMgatHfF1tLY5gbZvnuTQLPu7yq5Wp1jfZZPEGxTfdyWT` |
+| Chip-in of $25 from "Rhea"; the wall and total updated | `FdFyzqU9LEP4YP1ibPfWz279LtZCELZcodiiiKLYDXzJ71CmmavesFta7YcPFRMFybp8FXcoW8v3Q7gFUG9MmmV` |
+
+### Screenshots
+- `node scripts/shots.mjs http://localhost:3103` writes to `shots/` (gitignored).
+- Pages: landing, send, gift (closed and opened), pot, docs, card, pricing, receipt and me.
+- Each at 1440 and 390 px, in light and dark.
+- The script also checks for sideways scroll against the set width. Every shot has 0 px overflow at 390.
+
+## Coingecko calls used
+- App, this month: **104 calls**, counted by `lib/cg.ts`.
+  - By endpoint: simple/price 19, coins 18, token info 18, pools 16, market_chart 16, tickers 7, rwas 5, range 4, rwas/markets 1.
+- The spike phase made a few dozen more (`spikes/raw/_log.txt`), mostly `/rwas/*`.
+- Well inside the ≤60k/month budget.
+
+## Decisions and deviations from SPEC
+- **Plain CSS tokens instead of Tailwind.** The tokens come from SPEC §9.2.
+- **@solana/web3.js v1 instead of kit.** It works with spl-token 0.4 and Phantom's legacy transactions.
+- **Passphrase salt.** The salt is bound to sha256(seed), not to the gift address, because the address derives from the claim key and that would be circular.
+- **Practice mode.** A practice-mint `mintTo` (signed by the issuer key) stands in for the Jupiter swap in the same transaction. Values are priced off the real token. No fee or postage is taken.
+- **Contribution account is 128 B**, not 96. Opened and emptied statuses are never stored, because the account closes in that instruction.
+- **Prepared claims live in an in-memory map for 90 s.** That is fine on one server but not across serverless instances. Phase 2 should move it to a KV store or Firestore.
+- **Local JSON store.** Firestore is pending.
+- **Moving country after a gift is sent.** If the recipient's country no longer allows stocks, practice mode delivers the gift as it is. The conversion to gold at open is a mainnet task.
+- **Pot cancel and refund.** The program supports it and it is tested, but there is no organiser button yet.
+
+## How to run
+```
+npm ci
+cp ../.env.local values into .env.local   # names in .env.example
+npm run dev          # http://localhost:3103
+npm run build && npx next start -p 3103
+npm test
+# program (WSL): program/scripts/build-test.sh, program/scripts/deploy-devnet.sh
+```
+
+## Human tasks / blockers
+- **Privy app ID.** Needed for email sign-in, which replaces the practice wallet in the browser.
+- **Helius (or similar) RPC keys** for devnet and mainnet. Public RPC is rate-limited.
+- **OK to use Firestore** as the store backend, and which project to use.
+- **Relayer top-up.** It holds about 0.14 devnet SOL; new gifts pause below 0.03. The devnet faucet is rate-limited, and earlier funding came from the WSL default wallet.
+- **Mainnet deploy** needs an explicit OK and a spend estimate. It has not been done.
+
+## Phase 2
+1. Privy email sign-in behind `GiftWallet`, with embedded wallets for recipients.
+2. Firestore store backend, and prepared claims moved out of memory.
+3. Mainnet path:
+   - a real Jupiter swap in the create transaction, plus postage and fee collection
+   - the exit path: one sponsored conversion to USDC
+   - convert-to-gold at open for restricted countries
+4. Solana Actions (Blinks) and Solana Pay for pot chip-ins (`/api/actions/pot/*`).
+5. A keeper for time capsules, and a permissionless crank for refunds and sweeps. Add the organiser's cancel-pot button with pro-rata refunds.
+6. `/status`, `/about` and `/practice` pages (SPEC §7). Return proper 404 statuses for not-found pages.
+7. Judge-agent loop and README with a cover image. After the user OKs it, a mainnet deploy and the demo (SPEC §11.2).

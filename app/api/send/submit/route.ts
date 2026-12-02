@@ -1,0 +1,55 @@
+import { recallBuild } from "@/lib/builds";
+import { readGift, relayClientSigned, explorer } from "@/lib/solana/relayer";
+import { store, type GiftMeta, type PotMeta } from "@/lib/store";
+import { PRACTICE } from "@/lib/catalogue";
+import { CLUSTER } from "@/lib/rpc";
+import { body, fail, ok } from "@/lib/api";
+import type { Sealed } from "@/lib/crypto/seal";
+
+export const dynamic = "force-dynamic";
+
+type In = {
+  gift: string; tx: string; occasion?: string; design?: number; note?: Sealed | null; recipientCountry?: string; protected?: boolean;
+  pot?: { names: string; occasion: string; dateIso: string; goalUsd: number | null; listed: boolean };
+};
+
+const slugify = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 32) || "pot";
+
+// Receives the sender-signed create tx, checks it, sends it, then indexes the gift.
+export async function POST(req: Request) {
+  const b = await body<In>(req);
+  if (!b?.gift || !b.tx) return fail("Bad request");
+  const build = recallBuild(b.gift);
+  if (!build) return fail("This gift took too long to wrap. Start again; nothing was sent.");
+  let sig: string;
+  try {
+    sig = await relayClientSigned(b.tx);
+  } catch (e) {
+    return fail(e instanceof Error ? e.message : "The network refused this transaction.", 400);
+  }
+  const chain = await readGift(b.gift);
+  const acc = chain?.account;
+  if (!acc || acc.sender !== build.sender) return fail("The gift wasn't found on chain after sending. Check the proof link.", 500);
+  const p = PRACTICE[build.basket];
+  const note = b.note && typeof b.note.iv === "string" && typeof b.note.ct === "string" && b.note.ct.length < 20_000 ? b.note : null;
+  let potSlug: string | undefined;
+  if (build.kind === "pot" && b.pot) {
+    const base = slugify(b.pot.names);
+    potSlug = `${base}-${b.gift.slice(0, 4).toLowerCase()}`;
+    const pot: PotMeta = {
+      slug: potSlug, gift: b.gift, names: b.pot.names.slice(0, 80), occasion: (b.pot.occasion || "wedding").slice(0, 24), dateIso: (b.pot.dateIso || "").slice(0, 10),
+      basket: build.basket, goalUsd: b.pot.goalUsd && b.pot.goalUsd > 0 ? Math.min(1000, b.pot.goalUsd) : null, listed: Boolean(b.pot.listed),
+      organiser: build.sender, createdTs: Math.floor(Date.now() / 1000), chips: [],
+    };
+    await store.putPot(pot);
+  }
+  const meta: GiftMeta = {
+    address: b.gift, cluster: CLUSTER, kind: build.kind, basket: build.basket, symbol: build.symbol, mint: acc.mint, program: acc.tokenProgram,
+    decimals: p.decimals, mirrors: build.mirrors, amountRaw: acc.totalIn, usdAtGift: build.usd, createdTs: acc.createdTs || Math.floor(Date.now() / 1000),
+    unlockTs: acc.unlockTs, sender: acc.sender, recipientCountry: (b.recipientCountry || build.country).toUpperCase().slice(0, 2),
+    occasion: (b.occasion || "just-because").slice(0, 24), design: Math.max(0, Math.min(2, Number(b.design) || 0)), protected: Boolean(b.protected),
+    note, receiptHash: build.receiptHash, createSig: sig, potSlug,
+  };
+  await store.putGift(meta);
+  return ok({ signature: sig, proof: explorer("tx", sig), vault: explorer("address", b.gift), potSlug });
+}

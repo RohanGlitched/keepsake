@@ -1,0 +1,14 @@
+{
+  "name": "keepsake-program-client",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Instruction builders and a devnet round trip for the Keepsake escrow program",
+  "scripts": {
+    "roundtrip": "node roundtrip.mjs"
+  },
+  "dependencies": {
+    "@solana/spl-token": "0.4.13",
+    "@solana/web3.js": "1.98.4"
+  }
+}

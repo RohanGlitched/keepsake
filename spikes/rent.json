@@ -1,0 +1,8 @@
+{
+ "_source": "solana rent -um <bytes> (Agave CLI 4.2.2 against mainnet-beta), Dec 2 2026; SOL = $73.02 (Coingecko /simple/price)",
+ "lamports_per_byte_incl_128_overhead": 5080,
+ "bytes_to_sol": {"96 (Contribution PDA)": 0.00113792, "165 (SPL token account)": 0.00148844,
+   "179 (xStocks/Ondo Token-2022 ATA, measured)": 0.00155956, "187 (PAXG Token-2022 ATA, measured)": 0.0016002,
+   "216 (Gift PDA)": 0.00174752, "40000 (Pinocchio program est.)": 0.20385024, "60000": 0.30545024,
+   "300000 (Anchor program, Rise.so was 305,360 B)": 1.52465024}
+}

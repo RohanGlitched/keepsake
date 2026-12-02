@@ -1,0 +1,152 @@
+import "server-only";
+import { cacheGet, cacheSet, readJson, writeJson } from "./cache";
+
+// The one Coingecko client. Server only: the key never reaches a browser.
+// Gate: at most 4 requests in flight, starts spaced >= 120 ms, and <= 100 starts per rolling minute
+// (four Long Tail products share one 500 rpm key). Backoff on 429/5xx: 1 s, 2 s, 4 s with jitter.
+// Cache: memory + disk with a TTL per endpoint; on failure we serve the last good value marked stale.
+
+const BASE = process.env.COINGECKO_BASE || "https://pro-api.coingecko.com/api/v3";
+const KEY = process.env.COINGECKO_API_KEY || "";
+const MAX_IN_FLIGHT = 4;
+const MIN_SPACING_MS = 120;
+const MAX_PER_MINUTE = 100;
+
+let inFlight = 0;
+let lastStart = 0;
+const starts: number[] = [];
+const waiters: (() => void)[] = [];
+const pending = new Map<string, Promise<CgResult<unknown>>>();
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+async function acquire() {
+  for (;;) {
+    const now = Date.now();
+    while (starts.length && now - starts[0] > 60_000) starts.shift();
+    const spacing = lastStart + MIN_SPACING_MS - now;
+    if (inFlight < MAX_IN_FLIGHT && starts.length < MAX_PER_MINUTE && spacing <= 0) {
+      inFlight++;
+      lastStart = now;
+      starts.push(now);
+      return;
+    }
+    if (inFlight >= MAX_IN_FLIGHT) await new Promise<void>((r) => waiters.push(r));
+    else await sleep(Math.max(spacing, starts.length >= MAX_PER_MINUTE ? 60_000 - (now - starts[0]) + 5 : 0, 20));
+  }
+}
+function release() {
+  inFlight--;
+  waiters.shift()?.();
+}
+
+export type CgResult<T> = { data: T; fetchedAt: number; stale: boolean };
+
+type Meta = { month: string; calls: number; byEndpoint: Record<string, { calls: number; last: number }> };
+const META_FILE = "cg-meta.json";
+let meta: Meta | null = null;
+function family(p: string) {
+  return p
+    .split("?")[0]
+    .replace(/\/coins\/[^/]+/, "/coins/{id}")
+    .replace(/\/rwas\/(?!markets)[^/]+/, "/rwas/{id}")
+    .replace(/\/tokens\/[^/]+/, "/tokens/{mint}")
+    .replace(/\/token_price\/[^/]+/, "/token_price/{mints}");
+}
+function record(p: string) {
+  const month = new Date().toISOString().slice(0, 7);
+  meta ??= readJson<Meta>(META_FILE, { month, calls: 0, byEndpoint: {} });
+  if (meta.month !== month) meta = { month, calls: 0, byEndpoint: {} };
+  meta.calls++;
+  const f = family(p);
+  const e = (meta.byEndpoint[f] ??= { calls: 0, last: 0 });
+  e.calls++;
+  e.last = Date.now();
+  writeJson(META_FILE, meta);
+}
+export function cgMeta(): Meta {
+  const month = new Date().toISOString().slice(0, 7);
+  return meta ?? readJson<Meta>(META_FILE, { month, calls: 0, byEndpoint: {} });
+}
+
+async function fetchOnce(p: string): Promise<unknown> {
+  let delay = 1000;
+  for (let attempt = 0; ; attempt++) {
+    await acquire();
+    let res: Response;
+    try {
+      record(p);
+      res = await fetch(BASE + p, {
+        headers: { "x-cg-pro-api-key": KEY, accept: "application/json" },
+        cache: "no-store",
+        signal: AbortSignal.timeout(12_000),
+      });
+    } catch (e) {
+      release();
+      if (attempt >= 3) throw e;
+      await sleep(delay + Math.random() * 300);
+      delay *= 2;
+      continue;
+    }
+    release();
+    if (res.ok) return res.json();
+    if ((res.status === 429 || res.status >= 500) && attempt < 3) {
+      const ra = Number(res.headers.get("retry-after"));
+      await sleep((Number.isFinite(ra) && ra > 0 ? ra * 1000 : delay) + Math.random() * 300);
+      delay *= 2;
+      continue;
+    }
+    throw new Error(`Coingecko ${res.status} on ${family(p)}`);
+  }
+}
+
+/** GET a Coingecko path (starting with "/"), cached for `ttlSec`. */
+export async function cg<T>(p: string, ttlSec: number): Promise<CgResult<T>> {
+  const hit = cacheGet<T>("cg", p);
+  if (hit && Date.now() - hit.fetchedAt < ttlSec * 1000) return { data: hit.data, fetchedAt: hit.fetchedAt, stale: false };
+  if (!KEY) {
+    if (hit) return { data: hit.data, fetchedAt: hit.fetchedAt, stale: true };
+    throw new Error("COINGECKO_API_KEY is not set");
+  }
+  const running = pending.get(p) as Promise<CgResult<T>> | undefined;
+  if (running) return running;
+  const job = (async () => {
+    try {
+      const data = (await fetchOnce(p)) as T;
+      const e = cacheSet("cg", p, data);
+      return { data, fetchedAt: e.fetchedAt, stale: false };
+    } catch (err) {
+      if (hit) return { data: hit.data, fetchedAt: hit.fetchedAt, stale: true };
+      throw err;
+    } finally {
+      pending.delete(p);
+    }
+  })();
+  pending.set(p, job as Promise<CgResult<unknown>>);
+  return job;
+}
+
+/** Same as cg() but never throws: returns null data on failure. */
+export async function cgSafe<T>(p: string, ttlSec: number): Promise<CgResult<T | null>> {
+  try {
+    return await cg<T>(p, ttlSec);
+  } catch {
+    return { data: null, fetchedAt: 0, stale: true };
+  }
+}
+
+export const TTL = {
+  price: 60,
+  rwa: 24 * 3600,
+  rwaMarkets: 6 * 3600,
+  coin: 6 * 3600,
+  tickers: 30 * 60,
+  chart: 24 * 3600,
+  range: 24 * 3600,
+  history: 365 * 24 * 3600,
+  tokenInfo: 24 * 3600,
+  pools: 45 * 60,
+  onchainPrice: 5 * 60,
+  search: 3600,
+  key: 3600,
+};

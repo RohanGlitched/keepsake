@@ -1,0 +1,32 @@
+import type { Metadata } from "next";
+import { viewer } from "@/lib/views";
+import MeClient from "./MeClient";
+
+export const metadata: Metadata = { title: "My gifts", robots: { index: false } };
+export const dynamic = "force-dynamic";
+
+export default async function MePage() {
+  const { fiat } = await viewer();
+  return (
+    <>
+      <section className="table-band" style={{ padding: "40px 0 28px" }}>
+        <div className="col stack">
+          <h1>My gifts</h1>
+          <p className="lede">Gifts you sent, gifts you opened and pots you started, as this browser remembers them. Values are live, in your currency.</p>
+        </div>
+      </section>
+      <section className="section" style={{ paddingTop: 28 }}>
+        <div className="col">
+          <MeClient fiat={fiat} />
+        </div>
+      </section>
+      <section className="section">
+        <div className="col stack">
+          <h2>Why only this browser</h2>
+          <p className="muted">A gift link holds the key that opens the gift, and Keepsake never sees that part. So the list of your links lives here, on this device, and nowhere else. If you clear your browser data, the gifts are still safe on chain: the person holding the link can still open them, and you can still cancel an unopened gift from the same practice wallet.</p>
+          <p className="muted">When sign-in with email arrives, your sent gifts will follow you between devices. The links themselves still won&apos;t be stored by us.</p>
+        </div>
+      </section>
+    </>
+  );
+}

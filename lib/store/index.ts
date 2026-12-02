@@ -1,0 +1,66 @@
+import "server-only";
+import type { Sealed } from "../crypto/seal";
+import type { Receipt } from "../choose";
+import { localStore } from "./local";
+
+// Off-chain index. The chain is the source of truth; every read is re-checked against RPC.
+// One interface, two backends: local JSON files now, Firestore later (same shape).
+
+export type GiftMeta = {
+  address: string; // Gift PDA
+  cluster: "devnet" | "mainnet-beta";
+  kind: "single" | "pot";
+  basket: string;
+  symbol: string;
+  mint: string;
+  program: "token" | "token-2022";
+  decimals: number;
+  mirrors: string; // Coingecko id that prices it
+  amountRaw: string;
+  usdAtGift: number;
+  createdTs: number;
+  unlockTs: number;
+  sender: string;
+  recipientCountry: string;
+  occasion: string;
+  design: number;
+  protected: boolean;
+  note: Sealed | null; // AES-GCM ciphertext; we can't read it
+  receiptHash: string;
+  createSig: string;
+  openSig?: string;
+  openedBy?: string;
+  cancelSig?: string;
+  potSlug?: string;
+  demo?: boolean;
+};
+
+export type Chip = { contributor: string; name: string; note: string; amountRaw: string; usd: number; ts: number; sig: string; country?: string };
+export type PotMeta = {
+  slug: string;
+  gift: string;
+  names: string;
+  occasion: string;
+  dateIso: string;
+  basket: string;
+  goalUsd: number | null;
+  listed: boolean;
+  organiser: string;
+  createdTs: number;
+  chips: Chip[];
+  demo?: boolean;
+};
+
+export interface Store {
+  getGift(address: string): Promise<GiftMeta | null>;
+  putGift(g: GiftMeta): Promise<void>;
+  listGifts(filter?: { sender?: string; limit?: number }): Promise<GiftMeta[]>;
+  getPot(slug: string): Promise<PotMeta | null>;
+  putPot(p: PotMeta): Promise<void>;
+  addChip(slug: string, c: Chip): Promise<PotMeta | null>;
+  listPots(limit?: number): Promise<PotMeta[]>;
+  getReceipt(hash: string): Promise<Receipt | null>;
+  putReceipt(hash: string, r: Receipt): Promise<void>;
+}
+
+export const store: Store = localStore;

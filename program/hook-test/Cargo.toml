@@ -1,0 +1,18 @@
+[package]
+name = "keepsake-test-hook"
+version = "0.1.0"
+edition = "2021"
+description = "Test-only transfer hook: rejects a transfer of exactly 13 raw units, so tests can prove the hook ran"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+pinocchio = { version = "0.12", default-features = false }
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(target_os, values("solana"))'] }
+
+[profile.release]
+overflow-checks = true

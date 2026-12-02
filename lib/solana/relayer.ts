@@ -1,0 +1,257 @@
+import "server-only";
+import crypto from "node:crypto";
+import bs58 from "bs58";
+import { Keypair, PublicKey, Transaction, type Connection, type TransactionInstruction } from "@solana/web3.js";
+import { createMintToCheckedInstruction } from "@solana/spl-token";
+import { giftConn, readMints, CLUSTER } from "../rpc";
+import {
+  ata, chipPda, createAtaIdempotent, decodeContribution, decodeGift, giftPda, ixAccept, ixCancel, ixClosePot, ixCreate, ixDeposit, ixOpen,
+  programId, setComputeLimit, tokenProgramOf, CHIP_SIZE, explainError, type GiftAccount,
+} from "./program";
+import { PRACTICE } from "../catalogue";
+import { uiToRaw } from "../amount";
+
+// The relayer pays fees and rent so senders' and recipients' wallets never need SOL.
+// It only signs transactions this server built, from an allowlisted program set (PLAYBOOK J1/J7).
+
+let relayerKp: Keypair | null = null;
+let faucetKp: Keypair | null = null;
+export const relayer = () => (relayerKp ??= Keypair.fromSecretKey(bs58.decode(process.env.RELAYER_SECRET_KEY || "")));
+const faucet = () => (faucetKp ??= Keypair.fromSecretKey(bs58.decode(process.env.PRACTICE_FAUCET_SECRET_KEY || "")));
+export const relayerConfigured = () => Boolean(process.env.RELAYER_SECRET_KEY);
+
+export const FLOORS = { open: 0.01, create: 0.03, exit: 0.05 } as const;
+const LAMPORTS = 1e9;
+
+let balCache: { at: number; sol: number } | null = null;
+export async function relayerBalance(): Promise<number | null> {
+  if (balCache && Date.now() - balCache.at < 15_000) return balCache.sol;
+  try {
+    const l = await giftConn().getBalance(relayer().publicKey, "confirmed");
+    balCache = { at: Date.now(), sol: l / LAMPORTS };
+    return balCache.sol;
+  } catch {
+    return balCache?.sol ?? null;
+  }
+}
+export async function floorOk(cls: keyof typeof FLOORS) {
+  const b = await relayerBalance();
+  return b == null ? true : b >= FLOORS[cls];
+}
+
+// Pace: per key (IP or wallet) and overall, in memory per instance.
+const hits = new Map<string, number[]>();
+export function paced(key: string, max: number, windowMs: number) {
+  const now = Date.now();
+  const arr = (hits.get(key) ?? []).filter((t) => now - t < windowMs);
+  if (arr.length >= max) return false;
+  arr.push(now);
+  hits.set(key, arr);
+  return true;
+}
+
+async function finalize(ixs: TransactionInstruction[], signers: Keypair[], conn: Connection = giftConn()) {
+  const tx = new Transaction();
+  tx.feePayer = relayer().publicKey;
+  const { blockhash, lastValidBlockHeight } = await conn.getLatestBlockhash("confirmed");
+  tx.recentBlockhash = blockhash;
+  tx.lastValidBlockHeight = lastValidBlockHeight;
+  tx.add(...ixs);
+  tx.partialSign(relayer(), ...signers);
+  return tx;
+}
+
+export async function readGift(address: string): Promise<{ account: GiftAccount | null; lamports: number } | null> {
+  try {
+    const acc = await giftConn().getAccountInfo(new PublicKey(address), "confirmed");
+    if (!acc) return { account: null, lamports: 0 };
+    if (!acc.owner.equals(programId())) return null;
+    return { account: decodeGift(acc.data), lamports: acc.lamports };
+  } catch {
+    return null;
+  }
+}
+
+export async function vaultBalance(gift: string, mint: string, program: "token" | "token-2022"): Promise<string | null> {
+  try {
+    const v = ata(new PublicKey(gift), new PublicKey(mint), tokenProgramOf(program));
+    const b = await giftConn().getTokenAccountBalance(v, "confirmed");
+    return b.value.amount;
+  } catch {
+    return null;
+  }
+}
+
+export async function listChips(gift: string) {
+  try {
+    const accs = await giftConn().getProgramAccounts(programId(), {
+      commitment: "confirmed",
+      filters: [{ dataSize: CHIP_SIZE }, { memcmp: { offset: 8, bytes: gift } }],
+    });
+    return accs.map((a) => ({ address: a.pubkey.toBase58(), ...decodeContribution(a.account.data) }));
+  } catch {
+    return null;
+  }
+}
+
+/** Practice amount: dollars → practice tokens at the real price of the token it mirrors. */
+export async function practiceRaw(basket: string, usd: number, priceUsd: number) {
+  const p = PRACTICE[basket];
+  const st = (await readMints([p.mint], giftConn(), 3600))[p.mint];
+  const mult = st?.multiplier ?? p.multiplier;
+  return { raw: uiToRaw(usd / priceUsd, p.decimals, mult), multiplier: mult, practice: p };
+}
+
+/** Create (+ practice mint standing in for the Jupiter swap) + deposit, in one tx the sender signs once. */
+export async function buildCreate(a: {
+  basket: string; sender: string; claim: string; amountRaw: bigint; kind: number; flags: number; unlockTs: number; receiptHash: Uint8Array;
+}) {
+  const p = PRACTICE[a.basket];
+  const mint = new PublicKey(p.mint);
+  const tp = tokenProgramOf(p.program);
+  const sender = new PublicKey(a.sender);
+  const claim = new PublicKey(a.claim);
+  const [gift] = giftPda(claim);
+  const payer = relayer().publicKey;
+  const ixs: TransactionInstruction[] = [setComputeLimit(260_000), createAtaIdempotent(payer, gift, mint, tp)];
+  ixs.push(ixCreate({ payer, sender, mint, tokenProgram: tp, claim, kind: a.kind, flags: a.flags, unlockTs: a.unlockTs, receiptHash: a.receiptHash }));
+  const signers: Keypair[] = [];
+  if (a.amountRaw > 0n) {
+    const src = ata(sender, mint, tp);
+    ixs.push(createAtaIdempotent(payer, sender, mint, tp));
+    ixs.push(createMintToCheckedInstruction(mint, src, faucet().publicKey, a.amountRaw, p.decimals, [], tp));
+    ixs.push(ixDeposit({ contributor: sender, gift, mint, tokenProgram: tp, source: src, isPot: a.kind === 1, payer, exact: a.amountRaw }));
+    signers.push(faucet());
+  }
+  const tx = await finalize(ixs, signers);
+  return { gift: gift.toBase58(), tx: tx.serialize({ requireAllSignatures: false }).toString("base64") };
+}
+
+/** A guest's chip-in to a pot (practice mint stands in for the swap). The relayer co-signs as rent payer. */
+export async function buildChip(a: { gift: string; contributor: string; basket: string; amountRaw: bigint }) {
+  const p = PRACTICE[a.basket];
+  const mint = new PublicKey(p.mint);
+  const tp = tokenProgramOf(p.program);
+  const who = new PublicKey(a.contributor);
+  const gift = new PublicKey(a.gift);
+  const payer = relayer().publicKey;
+  const src = ata(who, mint, tp);
+  const tx = await finalize(
+    [
+      setComputeLimit(200_000),
+      createAtaIdempotent(payer, who, mint, tp),
+      createMintToCheckedInstruction(mint, src, faucet().publicKey, a.amountRaw, p.decimals, [], tp),
+      ixDeposit({ contributor: who, gift, mint, tokenProgram: tp, source: src, isPot: true, payer, exact: a.amountRaw }),
+    ],
+    [faucet()],
+  );
+  return { chip: chipPda(gift, who)[0].toBase58(), tx: tx.serialize({ requireAllSignatures: false }).toString("base64") };
+}
+
+export async function buildCancel(a: { gift: GiftAccount; giftAddress: string }) {
+  const g = a.gift;
+  const mint = new PublicKey(g.mint);
+  const tp = tokenProgramOf(g.tokenProgram);
+  const sender = new PublicKey(g.sender);
+  const tx = await finalize(
+    [
+      createAtaIdempotent(relayer().publicKey, sender, mint, tp),
+      ixCancel({ sender, gift: new PublicKey(a.giftAddress), mint, tokenProgram: tp, rentPayer: new PublicKey(g.rentPayer) }),
+    ],
+    [],
+  );
+  return tx.serialize({ requireAllSignatures: false }).toString("base64");
+}
+
+export async function buildClosePot(a: { gift: GiftAccount; giftAddress: string }) {
+  const tx = await finalize([ixClosePot({ sender: new PublicKey(a.gift.sender), gift: new PublicKey(a.giftAddress) })], []);
+  return tx.serialize({ requireAllSignatures: false }).toString("base64");
+}
+
+// ---------- claim: prepare → browser signs with the claim key → submit ----------
+
+type Prepared = { hash: string; message: string; at: number; gift: string; action: "open" | "accept"; recipient: string };
+const prepared = new Map<string, Prepared>();
+
+export async function prepareClaim(a: { giftAddress: string; gift: GiftAccount; recipient: string; action: "open" | "accept" }) {
+  const g = a.gift;
+  const claim = new PublicKey(g.claimKey);
+  const recipient = new PublicKey(a.recipient);
+  const mint = new PublicKey(g.mint);
+  const tp = tokenProgramOf(g.tokenProgram);
+  const ixs =
+    a.action === "accept"
+      ? [ixAccept({ claim, recipient })]
+      : [setComputeLimit(200_000), createAtaIdempotent(relayer().publicKey, recipient, mint, tp), ixOpen({ claim, claimSigns: true, mint, tokenProgram: tp, recipient, rentPayer: new PublicKey(g.rentPayer) })];
+  const tx = await finalize(ixs, []);
+  const msg = tx.serializeMessage();
+  const hash = crypto.createHash("sha256").update(msg).digest("hex");
+  for (const [k, v] of prepared) if (Date.now() - v.at > 90_000) prepared.delete(k);
+  prepared.set(a.giftAddress, { hash, message: msg.toString("base64"), at: Date.now(), gift: a.giftAddress, action: a.action, recipient: a.recipient });
+  return { message: msg.toString("base64"), relayer: relayer().publicKey.toBase58() };
+}
+
+export async function submitClaim(a: { giftAddress: string; message: string; signature: string }) {
+  const p = prepared.get(a.giftAddress);
+  if (!p || Date.now() - p.at > 90_000) throw new Error("This step timed out. Tap the button again.");
+  const msg = Buffer.from(a.message, "base64");
+  if (crypto.createHash("sha256").update(msg).digest("hex") !== p.hash) throw new Error("The signed message doesn't match the one we prepared.");
+  prepared.delete(a.giftAddress);
+  const tx = Transaction.populate((await import("@solana/web3.js")).Message.from(msg));
+  const g = await readGift(a.giftAddress);
+  if (!g?.account) throw new Error("This gift has already been opened or cancelled.");
+  tx.addSignature(new PublicKey(g.account.claimKey), Buffer.from(bs58.decode(a.signature)));
+  tx.partialSign(relayer());
+  if (!tx.verifySignatures()) throw new Error("The link's signature didn't check out. Open the link again.");
+  return sendAndConfirm(tx.serialize());
+}
+
+/** An accepted gift past its date can be opened by anyone; the keeper and the recipient's visit both do this. */
+export async function openAccepted(a: { giftAddress: string; gift: GiftAccount }) {
+  const g = a.gift;
+  if (!g.recipient) throw new Error("Not accepted yet");
+  const mint = new PublicKey(g.mint);
+  const tp = tokenProgramOf(g.tokenProgram);
+  const recipient = new PublicKey(g.recipient);
+  const tx = await finalize(
+    [
+      setComputeLimit(200_000),
+      createAtaIdempotent(relayer().publicKey, recipient, mint, tp),
+      ixOpen({ claim: new PublicKey(g.claimKey), claimSigns: false, mint, tokenProgram: tp, recipient, rentPayer: new PublicKey(g.rentPayer) }),
+    ],
+    [],
+  );
+  return sendAndConfirm(tx.serialize());
+}
+
+/** Sends a fully signed transaction, simulating first so failures come back as one sentence. */
+export async function sendAndConfirm(raw: Uint8Array | Buffer): Promise<string> {
+  const conn = giftConn();
+  const tx = Transaction.from(raw);
+  const sim = await conn.simulateTransaction(tx);
+  if (sim.value.err) throw new Error(explainError(JSON.stringify(sim.value.err) + " " + (sim.value.logs ?? []).join("\n")));
+  const sig = await conn.sendRawTransaction(raw, { skipPreflight: true, maxRetries: 3 });
+  const deadline = Date.now() + 45_000;
+  while (Date.now() < deadline) {
+    const st = await conn.getSignatureStatuses([sig]);
+    const s = st.value[0];
+    if (s?.err) throw new Error(explainError(JSON.stringify(s.err)));
+    if (s && (s.confirmationStatus === "confirmed" || s.confirmationStatus === "finalized")) return sig;
+    await new Promise((r) => setTimeout(r, 1200));
+  }
+  throw new Error("The network is slow to confirm. Check the proof link in a minute.");
+}
+
+/** Checks a client-signed tx only touches allowlisted programs and is paid by our relayer, then sends it. */
+export async function relayClientSigned(b64: string) {
+  const raw = Buffer.from(b64, "base64");
+  const tx = Transaction.from(raw);
+  if (!tx.feePayer?.equals(relayer().publicKey)) throw new Error("Unexpected fee payer");
+  const allowed = new Set([programId().toBase58(), "ComputeBudget111111111111111111111111111111", "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL", "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA", "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"]);
+  for (const ix of tx.instructions) if (!allowed.has(ix.programId.toBase58())) throw new Error("Unexpected program in transaction");
+  if (!tx.verifySignatures()) throw new Error("A signature is missing or doesn't check out");
+  return sendAndConfirm(raw);
+}
+
+export const explorer = (kind: "tx" | "address", id: string) =>
+  `https://explorer.solana.com/${kind}/${id}${CLUSTER === "devnet" ? "?cluster=devnet" : ""}`;

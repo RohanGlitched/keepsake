@@ -1,0 +1,36 @@
+import type { Metadata } from "next";
+import { viewer } from "@/lib/views";
+import NewPot from "./NewPot";
+
+export const metadata: Metadata = { title: "Start a group pot" };
+export const dynamic = "force-dynamic";
+
+export default async function NewPotPage() {
+  const { country } = await viewer();
+  return (
+    <>
+      <section className="table-band" style={{ padding: "40px 0 32px" }}>
+        <div className="col stack">
+          <h1>Start a group pot</h1>
+          <p className="lede">One link and one QR for the invitation. Guests chip in from anywhere, each sees the total in their own currency, and the couple opens it on the day.</p>
+        </div>
+      </section>
+      <section className="section" style={{ paddingTop: 32 }}>
+        <div className="col">
+          <NewPot country={country} />
+        </div>
+      </section>
+      <section className="section">
+        <div className="col stack">
+          <h2>How a pot works</h2>
+          <ol className="steps">
+            <li><h3>You make the pot</h3><p className="muted">You get two links: the public pot page for guests, and a private claim link for the couple. Keep the claim link safe; it opens the pot.</p></li>
+            <li><h3>Guests chip in</h3><p className="muted">From the pot page on their phone, or by scanning its QR with a Solana wallet. Each chip-in is recorded on chain with their name and a short note.</p></li>
+            <li><h3>The couple opens it</h3><p className="muted">On the day, with the claim link, exactly like a single gift. If you seal it, the program won&apos;t open it before the date.</p></li>
+          </ol>
+          <p className="small faint">You can close the pot to new chip-ins at any time. The gift program also supports cancelling a pot with pro-rata refunds to every guest; the button for it arrives in the next release.</p>
+        </div>
+      </section>
+    </>
+  );
+}

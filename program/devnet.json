@@ -1,0 +1,54 @@
+{
+  "cluster": "devnet",
+  "programId": "75wErpdomHByXV8fG659YZT9V1q55eJiqH1DtR4oVmTV",
+  "programData": "3ewhJDBqogs4Xw2YassKF9de8ZNyGwCf1VL9f64yadUA",
+  "upgradeAuthority": "C19gQjj8L7Qy2PYj7QxgiMhJhi9dvC89TrU8gA5BK4mM",
+  "deploySignature": "2KbErrAxA1WPUdjpRBsufFoEAx7yJ34DkiXwAveQmhtSVYSqCUdTzFU4G9edM5vMJZFSynPxwEnhuFTF7XPVcnrb",
+  "upgradeSignature": "4Ga7LXXMRdS6f6Y3Rv9SAA8CV4awjUgtzXihHRdPrazFZsKnzm7qqNAang2ewyBSpoAHMZjSt76CFqvxTn295hVE",
+  "deployedSlot": 528624194,
+  "soBytes": 49432,
+  "soSha256": "8618b6a49d872246212f760a81e01bb8dca35628fa075142b6f97bbdd1d63b3e",
+  "programDataRentSol": 0.127732875,
+  "mints": {
+    "practiceSp": {
+      "address": "84ADvV2w8pCrim1i6x3rtotA3xrBP3mX8EntSDw6B17g",
+      "name": "Practice S&P 500",
+      "symbol": "pSPY",
+      "tokenProgram": "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
+      "decimals": 8,
+      "extensions": ["permanentDelegate", "pausableConfig", "scaledUiAmountConfig (1.00747)", "metadataPointer", "tokenMetadata"],
+      "mirrors": "SPYx (xStocks): permanent delegate, pausable, scaled UI amount",
+      "createSignature": "49qksNxVm6PhaBXASobc9LWfpMAFTrr7dgsRwnYzjaV6LJzda26i9dtfhhvgMTx5LajsCPzmEqfpbSrWbkETLsRW"
+    },
+    "practiceGold": {
+      "address": "Gj1AyLzyimN1tUmrUnK8iweWYw2ugxJPqfVVJ1oJHCbe",
+      "name": "Practice Gold",
+      "symbol": "pXAU",
+      "tokenProgram": "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
+      "decimals": 6,
+      "extensions": ["permanentDelegate", "transferFeeConfig (0 bps)", "metadataPointer", "tokenMetadata"],
+      "mirrors": "PAXG: permanent delegate, transfer fee config at 0 bps",
+      "createSignature": "mbEQtwo82RVXYiUbehNcU4o7YBFgkoUscD2xBQAhbZxa349WJ2CXURSwfKqQQ9aPGG9bUDmFXAYBwpdYjpouZ6D"
+    },
+    "practiceUsd": {
+      "address": "DVr3oCtiXYkiTSnZwyoqRtotwJMM3QPExk3ksUTJUmBX",
+      "name": "Practice Dollars",
+      "symbol": "pUSD",
+      "tokenProgram": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+      "decimals": 6,
+      "extensions": [],
+      "mirrors": "USDC: plain SPL Token with a freeze authority",
+      "createSignature": "2E8BLkG8N8bSdKTz2ePqza7fB3mJdN98GDU9zR6jiDggnVvMKCN1ssUbRXnRB55ob7W6v2bEhZ3Kj7aVx2MAD7Lq"
+    }
+  },
+  "wallets": {
+    "deployer": "C19gQjj8L7Qy2PYj7QxgiMhJhi9dvC89TrU8gA5BK4mM",
+    "relayer": "3yHXNoDyJ26p4nyPJFsNo3CqR6PWxLwqcNpP7A1zCEKY",
+    "practiceMintAuthority": "FNGB8PM1F1hCQWvih94rKok8z9v9STHk8YgFZGEVQVH",
+    "demoSender": "2KEzviUwkdDfDzRHK5WvXAVCPJGhW7QaXNBzzV1r84nB",
+    "demoRecipient": "F5xsMVgAtJwb8sadwpWhxEgAaBeoL4ffH9Lkh9qjQFyp",
+    "demoGuest1": "5UUF8YoLb9xggSHWxdEhD9DuhmCbMenUz6eetB53Ltaf",
+    "demoGuest2": "Eg7GBDeyxYexEU9zHAT9kwdG6SDowmVeKaRy7YWegdMe"
+  },
+  "keypairLocation": "WSL ~/.config/long-tail/keepsake/*.json (never in the repo)"
+}

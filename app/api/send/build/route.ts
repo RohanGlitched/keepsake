@@ -1,0 +1,60 @@
+import { PublicKey } from "@solana/web3.js";
+import { choose } from "@/lib/choose";
+import { basketById, PRACTICE } from "@/lib/catalogue";
+import { basketFor } from "@/lib/eligibility";
+import { countryName } from "@/lib/fiat";
+import { getPriceBook, priceIn } from "@/lib/market";
+import { buildCreate, floorOk, paced, practiceRaw, relayerConfigured } from "@/lib/solana/relayer";
+import { body, fail, ipKey, isB58, ok } from "@/lib/api";
+import { rememberBuild } from "@/lib/builds";
+import { KIND_POT, KIND_SINGLE, FLAG_PASSPHRASE } from "@/lib/solana/program";
+
+export const dynamic = "force-dynamic";
+
+type In = { basket: string; usd: number; country: string; sender: string; claim: string; unlockTs?: number; protected?: boolean; kind?: "single" | "pot" };
+
+// Builds the one transaction the sender signs: vault + create + (practice mint in place of the swap) + deposit.
+// The relayer pays fees and rent and signs first; the sender's signature completes it.
+export async function POST(req: Request) {
+  const b = await body<In>(req);
+  if (!b) return fail("Bad request");
+  if (!relayerConfigured()) return fail("Sending is switched off on this server.", 503);
+  if (!(await floorOk("create"))) return fail("New gifts are paused while the fee wallet is topped up. Opening gifts still works.", 503);
+  if (!paced(`send:${await ipKey()}`, 12, 10 * 60_000) || !paced("send:all", 120, 10 * 60_000)) return fail("Too many gifts from here in a short time. Try again in a few minutes.", 429);
+  if (!isB58(b.sender) || !isB58(b.claim)) return fail("Bad wallet or claim key");
+  try { new PublicKey(b.sender); new PublicKey(b.claim); } catch { return fail("Bad wallet or claim key"); }
+  const kind = b.kind === "pot" ? "pot" : "single";
+  const basket = basketById(b.basket);
+  if (!basket) return fail("Unknown basket");
+  const country = (b.country || "IN").toUpperCase().slice(0, 2);
+  const el = basketFor(basket, country, countryName(country));
+  if (!el.ok && !el.swapTo) return fail(el.reason || "Not available");
+  const eff = el.swapTo ? basketById(el.swapTo)! : basket;
+  const usd = kind === "pot" ? 0 : Number(b.usd);
+  if (kind === "single" && (!Number.isFinite(usd) || usd < 5 || usd > 100)) return fail("Gifts are $5 to $100 during the beta.");
+  const now = Math.floor(Date.now() / 1000);
+  const unlockTs = Math.max(0, Math.floor(Number(b.unlockTs) || 0));
+  if (unlockTs && (unlockTs < now - 60 || unlockTs > now + 20 * 365.25 * 86400)) return fail("Pick a seal date between today and 20 years from now.");
+  const p = PRACTICE[eff.id];
+  if (!p) return fail("This box isn't available in practice mode yet.");
+
+  const pick = await choose(eff.id, kind === "pot" ? 25 : usd, country);
+  const book = await getPriceBook();
+  const priceUsd = priceIn(book, p.mirrors, "usd");
+  if (kind === "single" && !priceUsd) return fail("Live prices are unavailable right now, so we can't size the gift. Try again in a minute.", 503);
+  const { raw } = kind === "single" ? await practiceRaw(eff.id, usd, priceUsd!) : { raw: 0n };
+  const receiptHash = pick ? Uint8Array.from(Buffer.from(pick.hash, "hex")) : new Uint8Array(32);
+  try {
+    const built = await buildCreate({
+      basket: eff.id, sender: b.sender, claim: b.claim, amountRaw: raw, kind: kind === "pot" ? KIND_POT : KIND_SINGLE,
+      flags: b.protected ? FLAG_PASSPHRASE : 0, unlockTs, receiptHash,
+    });
+    rememberBuild(built.gift, {
+      basket: eff.id, requested: basket.id, usd, country, amountRaw: raw.toString(), receiptHash: pick?.hash ?? "", sender: b.sender, kind, unlockTs, mirrors: p.mirrors,
+      symbol: pick?.receipt.chosen ?? p.symbol, priceUsd: priceUsd ?? 0,
+    });
+    return ok({ gift: built.gift, tx: built.tx, amountRaw: raw.toString(), practice: p.symbol, chosen: pick?.receipt.chosen ?? null, receiptHash: pick?.hash ?? null, swappedTo: el.swapTo ?? null });
+  } catch (e) {
+    return fail(e instanceof Error ? e.message : "Couldn't build the gift", 500);
+  }
+}
