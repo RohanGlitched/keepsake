@@ -13,3 +13,10 @@ program/test-ledger/
 .data/
 playwright-report/
 test-results/
+
+# infra: secrets, keypairs, local deploy links
+.env*
+!.env.example
+*keypair*.json
+.keys/
+.vercel
