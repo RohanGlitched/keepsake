@@ -142,9 +142,14 @@ What Coingecko is *not* doing here: it does not decide who may hold what (issuer
 
 ## Screens
 
-Screenshots are regenerated after the interface rebuild. Until then see the live app, and run `npm run shots` to capture them locally.
+Captured from the live app (https://keepsake-seven-nu.vercel.app) in practice mode.
 
-<!-- docs/screens/home.png, gift-open.png, send.png, receipt.png: 2 to 4 images, added when the UI rebuild lands -->
+| | |
+|---|---|
+| ![Landing page](docs/screens/home.png) | ![Send a gift, step 1 of 7](docs/screens/send.png) |
+| The landing page | Sending: seven short steps, a live preview and the price pick |
+| ![A sealed gift as the person receives it](docs/screens/gift-open.png) | ![A receipt](docs/screens/receipt.png) |
+| A sealed gift, shown in the recipient's currency | The receipt behind a token pick |
 
 ---
 
