@@ -1,7 +1,9 @@
 import "server-only";
 import crypto from "node:crypto";
 import bs58 from "bs58";
-import { Keypair, PublicKey, Transaction, type Connection, type TransactionInstruction } from "@solana/web3.js";
+import { Keypair, Message, PublicKey, Transaction, type Connection, type TransactionInstruction } from "@solana/web3.js";
+import { checkClaimMessageStrict } from "./verify";
+import { mintAllowed } from "./allow";
 import { createMintToCheckedInstruction } from "@solana/spl-token";
 import { giftConn, readMints, CLUSTER } from "../rpc";
 import {
@@ -170,9 +172,6 @@ export async function buildClosePot(a: { gift: GiftAccount; giftAddress: string 
 
 // ---------- claim: prepare → browser signs with the claim key → submit ----------
 
-type Prepared = { hash: string; message: string; at: number; gift: string; action: "open" | "accept"; recipient: string };
-const prepared = new Map<string, Prepared>();
-
 export async function prepareClaim(a: { giftAddress: string; gift: GiftAccount; recipient: string; action: "open" | "accept" }) {
   const g = a.gift;
   const claim = new PublicKey(g.claimKey);
@@ -186,20 +185,23 @@ export async function prepareClaim(a: { giftAddress: string; gift: GiftAccount; 
   const tx = await finalize(ixs, []);
   const msg = tx.serializeMessage();
   const hash = crypto.createHash("sha256").update(msg).digest("hex");
-  for (const [k, v] of prepared) if (Date.now() - v.at > 90_000) prepared.delete(k);
-  prepared.set(a.giftAddress, { hash, message: msg.toString("base64"), at: Date.now(), gift: a.giftAddress, action: a.action, recipient: a.recipient });
+  // Nothing is remembered: submitClaim re-checks whatever the link's key signed (see checkClaimMessageStrict).
+  void hash;
   return { message: msg.toString("base64"), relayer: relayer().publicKey.toBase58() };
 }
 
-export async function submitClaim(a: { giftAddress: string; message: string; signature: string }) {
-  const p = prepared.get(a.giftAddress);
-  if (!p || Date.now() - p.at > 90_000) throw new Error("This step timed out. Tap the button again.");
-  const msg = Buffer.from(a.message, "base64");
-  if (crypto.createHash("sha256").update(msg).digest("hex") !== p.hash) throw new Error("The signed message doesn't match the one we prepared.");
-  prepared.delete(a.giftAddress);
-  const tx = Transaction.populate((await import("@solana/web3.js")).Message.from(msg));
+export async function submitClaim(a: { giftAddress: string; message: string; signature: string; recipient: string; action: "open" | "accept" }) {
   const g = await readGift(a.giftAddress);
-  if (!g?.account) throw new Error("This gift has already been opened or cancelled.");
+  if (!g) throw new Error("We couldn't reach the network. Try again in a moment.");
+  if (!g.account) throw new Error("This gift has already been opened or cancelled.");
+  if (!mintAllowed(g.account.mint)) throw new Error("This token isn't one Keepsake sponsors.");
+  const check = checkClaimMessageStrict({
+    messageB64: a.message, claim: new PublicKey(g.account.claimKey), recipient: new PublicKey(a.recipient), mint: new PublicKey(g.account.mint),
+    program: g.account.tokenProgram, relayer: relayer().publicKey, action: a.action,
+  });
+  if (!check.ok) throw new Error(`Refused: ${check.reason}`);
+  const msg = Buffer.from(a.message, "base64");
+  const tx = Transaction.populate(Message.from(msg));
   tx.addSignature(new PublicKey(g.account.claimKey), Buffer.from(bs58.decode(a.signature)));
   tx.partialSign(relayer());
   if (!tx.verifySignatures()) throw new Error("The link's signature didn't check out. Open the link again.");
@@ -251,6 +253,27 @@ export async function relayClientSigned(b64: string) {
   for (const ix of tx.instructions) if (!allowed.has(ix.programId.toBase58())) throw new Error("Unexpected program in transaction");
   if (!tx.verifySignatures()) throw new Error("A signature is missing or doesn't check out");
   return sendAndConfirm(raw);
+}
+
+/** A sender's top-up of their own single gift (practice mint stands in for the swap). The relayer pays fees; only the gift's sender can deposit (the program checks). */
+export async function buildTopUp(a: { gift: string; sender: string; basket: string; amountRaw: bigint }) {
+  const p = PRACTICE[a.basket];
+  const mint = new PublicKey(p.mint);
+  const tp = tokenProgramOf(p.program);
+  const who = new PublicKey(a.sender);
+  const gift = new PublicKey(a.gift);
+  const payer = relayer().publicKey;
+  const src = ata(who, mint, tp);
+  const tx = await finalize(
+    [
+      setComputeLimit(200_000),
+      createAtaIdempotent(payer, who, mint, tp),
+      createMintToCheckedInstruction(mint, src, faucet().publicKey, a.amountRaw, p.decimals, [], tp),
+      ixDeposit({ contributor: who, gift, mint, tokenProgram: tp, source: src, isPot: false, payer, exact: a.amountRaw }),
+    ],
+    [faucet()],
+  );
+  return tx.serialize({ requireAllSignatures: false }).toString("base64");
 }
 
 export const explorer = (kind: "tx" | "address", id: string) =>

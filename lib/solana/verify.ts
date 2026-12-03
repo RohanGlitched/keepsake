@@ -47,3 +47,29 @@ export function checkClaimMessage(a: {
   if (!sawMain) return { ok: false, reason: "The message has no gift instruction." };
   return { ok: true };
 }
+
+/**
+ * The server runs the same check the browser does before it co-signs, so it never needs to remember
+ * what it prepared: whatever the link's key signed is acceptable only if it is exactly an open or an
+ * accept for this gift and this recipient, paid by the relayer, with nothing else in it.
+ */
+export function checkClaimMessageStrict(a: Parameters<typeof checkClaimMessage>[0]): ClaimCheck {
+  const base = checkClaimMessage(a);
+  if (!base.ok) return base;
+  const msg = Message.from(Buffer.from(a.messageB64, "base64"));
+  const keys = msg.accountKeys;
+  if (msg.header.numRequiredSignatures !== 2) return { ok: false, reason: "The message needs the wrong signatures." };
+  if (!keys[1]?.equals(a.claim)) return { ok: false, reason: "The message isn't signed by this gift's link key." };
+  let main = 0;
+  for (const ix of msg.instructions) {
+    const pid = keys[ix.programIdIndex];
+    const data = Buffer.from(bs58.decode(ix.data));
+    if (pid.equals(COMPUTE_BUDGET_ID)) {
+      if (data[0] !== 2 || data.length !== 5 || data.readUInt32LE(1) > 400_000) return { ok: false, reason: "The message sets fees we don't allow." };
+    } else if (pid.equals(ATA_PROGRAM_ID)) {
+      if (data[0] !== 1 || !keys[ix.accounts[3]]?.equals(a.mint)) return { ok: false, reason: "The message creates an account for another token." };
+    } else main++;
+  }
+  if (main !== 1) return { ok: false, reason: "The message must hold exactly one gift instruction." };
+  return { ok: true };
+}

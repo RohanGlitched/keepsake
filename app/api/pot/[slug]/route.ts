@@ -56,6 +56,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ slug: string }
     if (!Number.isFinite(usd) || usd < 1 || usd > 100) return fail("Chip in $1 to $100 during the beta.");
     const g = await readGift(pot.gift);
     if (!g?.account) return fail("This pot has been opened already.", 409);
+    if (g.account.mint !== p.mint) return fail("This pot doesn't hold the token it should. Chip-ins are switched off for it.", 403);
     if (g.account.potClosed) return fail("The organiser closed this pot to new chip-ins.", 409);
     const total = Number(g.account.totalIn);
     const book = await getPriceBook();

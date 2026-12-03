@@ -16,7 +16,7 @@ const RELAYER = process.env.NEXT_PUBLIC_RELAYER_PUBKEY;
 /** Prepare → check in this browser → sign with the link key → submit. Returns the tx signature. */
 export async function claimWithKey(a: { gift: string; key: Keypair; recipient: PublicKey; action: "open" | "accept" }): Promise<string> {
   const prep = await post<{ message: string; relayer: string; mint: string; program: "token" | "token-2022"; claim: string }>("/api/claim/prepare", {
-    gift: a.gift, recipient: a.recipient.toBase58(), action: a.action,
+    gift: a.gift, recipient: a.recipient.toBase58(), action: a.action, claim: a.key.publicKey.toBase58(),
   });
   if (prep.claim !== a.key.publicKey.toBase58()) throw new Error("This link doesn't match the gift. Check you copied the whole link.");
   if (RELAYER && prep.relayer !== RELAYER) throw new Error("The server's fee wallet isn't the one this site publishes. Not signing.");
