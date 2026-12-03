@@ -281,3 +281,11 @@ Also for the UI: `/send` crashed with no Coingecko key (it read `recipientFiat.a
 ### Open items
 - Relayer wallet holds about 0.09 devnet SOL; each e2e run costs a few thousandths. Top up with `scripts/fund-relayer.mjs` when it nears the 0.03 floor.
 - Country fallback (xStocks barred in US, UK, EEA, CH, CA, AU): `lib/eligibility.ts` swaps to gold and `/api/send/build` and the practice route apply it (tested in `tests/core.test.ts` and exercised below).
+
+### Round 2 backend fixes (infra agent, Dec 4)
+- Critical: the vault is now required to be the canonical ATA in every instruction, and `create` refuses a non-empty vault (SECURITY.md, `6ace1c3`). 25 LiteSVM tests. Redeployed to devnet as sbpf v3 (devnet no longer takes v0), sha256 `2903cd27...`.
+- Thanks route reads name and note from the stored chip record, is rate limited, and gives up on an unknown signature in about 8 s.
+- Rate limits are shared Firestore counters (`lib/limits.ts` `rateOk`); at most 200 chip-ins per pot; practice gifts 10 per hour per IP.
+- Hooks probe fixed (it needs the four transfer accounts in the probe, and spl-token returns nothing on success). The test now runs the real spl-token resolver against a real validation-account layout; only the RPC is faked.
+- Mint allowlist on `openAccepted` (release and keeper). The e2e capsule is now opened by the VM keeper cron, not by the test.
+- CSP allows `explorer-api.walletconnect.com`.
