@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/cover.png" alt="Keepsake: give a slice of the S&amp;P 500, gold, Bitcoin or dollars, by link. SP500 xStock over one year: +11.7% in Indian rupees, +7.9% in US dollars." width="100%"></p>
+<p align="center"><img src="docs/cover.png" alt="Keepsake: give a slice of the S&amp;P 500, gold, Bitcoin or dollars, by link. SP500 xStock over one year: +11.8% in Indian rupees, +8.0% in US dollars." width="100%"></p>
 
 <p align="center">
 <a href="https://keepsake-seven-nu.vercel.app"><b>Live app</b></a> ·

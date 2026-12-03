@@ -1,7 +1,7 @@
 import { chooseDetailed } from "@/lib/choose";
 import { basketById, PRACTICE } from "@/lib/catalogue";
 import { basketFor } from "@/lib/eligibility";
-import { countryName } from "@/lib/fiat";
+import { countryName, isFiat } from "@/lib/fiat";
 import { getPriceBook, priceIn } from "@/lib/market";
 import { cashOutCost, fiatGap, holdersOf, solanaDepth } from "@/lib/cgdata";
 import { fail, ok } from "@/lib/api";
@@ -24,6 +24,8 @@ export async function GET(req: Request) {
   const fiat = (u.searchParams.get("fiat") || "usd").toLowerCase();
   const rfiat = (u.searchParams.get("rfiat") || fiat).toLowerCase();
   if (!b) return fail("Unknown basket");
+  if (!/^[A-Z]{2}$/.test(country)) return fail("Unknown country code");
+  if (!isFiat(fiat) || !isFiat(rfiat)) return fail("Unknown currency");
   if (!Number.isFinite(usd) || usd < 5 || usd > 100) return fail("Gifts are $5 to $100 during the beta.");
   const cashUsd = Math.min(10_000, Math.max(1, Number(u.searchParams.get("cashout")) || usd));
   const el = basketFor(b, country, countryName(country));
