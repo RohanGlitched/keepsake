@@ -1,7 +1,7 @@
 {
   "base": "https://keepsake-seven-nu.vercel.app",
   "cluster": "devnet",
-  "ranAt": "2026-12-03T20:40:44.497Z",
+  "ranAt": "2026-12-03T21:46:58.993Z",
   "program": "75wErpdomHByXV8fG659YZT9V1q55eJiqH1DtR4oVmTV",
   "relayer": "3yHXNoDyJ26p4nyPJFsNo3CqR6PWxLwqcNpP7A1zCEKY",
   "allPassed": true,
@@ -9,60 +9,60 @@
     {
       "name": "Single gift: create, open with the link key",
       "ok": true,
-      "seconds": 9.6,
+      "seconds": 10.4,
       "signatures": [
         {
           "label": "create + deposit",
-          "signature": "5SYB5kWMmQxwURocDzwLG74xjdH8kZNbP92s4moY8dBTGLPR3PxMoWpCFv5EsFXU7tyqjtoNmUb5Z6ffC6vD4Ur6",
-          "explorer": "https://explorer.solana.com/tx/5SYB5kWMmQxwURocDzwLG74xjdH8kZNbP92s4moY8dBTGLPR3PxMoWpCFv5EsFXU7tyqjtoNmUb5Z6ffC6vD4Ur6?cluster=devnet"
+          "signature": "53NpiXWBBKFkjFewh8ch9xkqGMka8sqqGS5MEmVwMxVwr11whH4XFD56rqsU1hnSAbuVnuSpW2BNSXtuen699H6B",
+          "explorer": "https://explorer.solana.com/tx/53NpiXWBBKFkjFewh8ch9xkqGMka8sqqGS5MEmVwMxVwr11whH4XFD56rqsU1hnSAbuVnuSpW2BNSXtuen699H6B?cluster=devnet"
         },
         {
           "label": "open with the link's key (recipient wallet)",
-          "signature": "4TKTocdnhr9THCed4aDmkJh4ZoC6qPCy9V6491Lx8WwhKoRXLs8k7TJTo2Zakv43GZQDfiS6F9Ye96WTHrQsSJqc",
-          "explorer": "https://explorer.solana.com/tx/4TKTocdnhr9THCed4aDmkJh4ZoC6qPCy9V6491Lx8WwhKoRXLs8k7TJTo2Zakv43GZQDfiS6F9Ye96WTHrQsSJqc?cluster=devnet"
+          "signature": "5XECSV4MSQcRUfBAs2ro7hgHeB7zsicprTMVE8AAh9yVzQpQmnWR7BNGkhReZu7dXB9fgzidzcsxPffECAHHhXNG",
+          "explorer": "https://explorer.solana.com/tx/5XECSV4MSQcRUfBAs2ro7hgHeB7zsicprTMVE8AAh9yVzQpQmnWR7BNGkhReZu7dXB9fgzidzcsxPffECAHHhXNG?cluster=devnet"
         }
       ],
       "checks": [
         "PASS: the gift page for the new link returns 200",
         "PASS: the gift account exists on chain, open",
-        "PASS: recipient holds the gift (1343947 raw units) and the vault is closed",
+        "PASS: recipient holds the gift (1342644 raw units) and the vault is closed",
         "PASS: the gift is gone, so the same link can't open it twice"
       ]
     },
     {
       "name": "Group pot: 3 chip-ins, close, open",
       "ok": true,
-      "seconds": 20.1,
+      "seconds": 18.1,
       "signatures": [
         {
           "label": "create pot",
-          "signature": "iS3yjSqKUwnyA21cYFLPnhN7FYGeK8gskdhCtFTMyZWkzQJfGMYfr86KAMaBo9ARiPwBX88YwNh6uaxaA75E9YQ",
-          "explorer": "https://explorer.solana.com/tx/iS3yjSqKUwnyA21cYFLPnhN7FYGeK8gskdhCtFTMyZWkzQJfGMYfr86KAMaBo9ARiPwBX88YwNh6uaxaA75E9YQ?cluster=devnet"
+          "signature": "3qCvSXHbQe3MvRjN6H6Se3rqZFh6McmYnFf1rFE1TzCAFcwftDkF9UX58sFjCPhZWsepG7hvuDoTh2KmNP68sfFd",
+          "explorer": "https://explorer.solana.com/tx/3qCvSXHbQe3MvRjN6H6Se3rqZFh6McmYnFf1rFE1TzCAFcwftDkF9UX58sFjCPhZWsepG7hvuDoTh2KmNP68sfFd?cluster=devnet"
         },
         {
           "label": "chip-in Rhea $12",
-          "signature": "2VbZGiu5mzbsf6HqhEiNJc9ysgQnShZDLk12TpyToFsCGSCrEW6ykBSw7MW3TtedwwYWXnrPGTcchWh2aWxFrtPr",
-          "explorer": "https://explorer.solana.com/tx/2VbZGiu5mzbsf6HqhEiNJc9ysgQnShZDLk12TpyToFsCGSCrEW6ykBSw7MW3TtedwwYWXnrPGTcchWh2aWxFrtPr?cluster=devnet"
+          "signature": "21CC8Ct43RYtJTtXNsxKPXxaA91TvE9kMTWTAtaqjHqvyX3SbAvGFwRBSECxxJQybx2tMxiH6xVj7aZLg4aHcQZo",
+          "explorer": "https://explorer.solana.com/tx/21CC8Ct43RYtJTtXNsxKPXxaA91TvE9kMTWTAtaqjHqvyX3SbAvGFwRBSECxxJQybx2tMxiH6xVj7aZLg4aHcQZo?cluster=devnet"
         },
         {
           "label": "chip-in Tunde $8",
-          "signature": "5Jt5oBovZ1PVzJwVEFfhJBLgwuUWSBQbHHDzz6nQfEfmKQbqQn689NGaJaUK7vVEP4nDVMZwoHLr3QPwQJrtWt8v",
-          "explorer": "https://explorer.solana.com/tx/5Jt5oBovZ1PVzJwVEFfhJBLgwuUWSBQbHHDzz6nQfEfmKQbqQn689NGaJaUK7vVEP4nDVMZwoHLr3QPwQJrtWt8v?cluster=devnet"
+          "signature": "5CsV3CqKKBuqf681rkKmcx69qGebg5UnQcoLFtFh7scx6jTKqnntDCSVgSzNPE3R6FFgViNsECDYKg8FqjCGkQD8",
+          "explorer": "https://explorer.solana.com/tx/5CsV3CqKKBuqf681rkKmcx69qGebg5UnQcoLFtFh7scx6jTKqnntDCSVgSzNPE3R6FFgViNsECDYKg8FqjCGkQD8?cluster=devnet"
         },
         {
           "label": "chip-in Mia $20",
-          "signature": "SnugDpuWHGwafw4yCruLUisNFae92ubcPk7DcXKU6SdqVZMdTikbT5kS7fHk9Wt8YFSM5uF4mQm68pSLyfjvkpr",
-          "explorer": "https://explorer.solana.com/tx/SnugDpuWHGwafw4yCruLUisNFae92ubcPk7DcXKU6SdqVZMdTikbT5kS7fHk9Wt8YFSM5uF4mQm68pSLyfjvkpr?cluster=devnet"
+          "signature": "5PU6zK1q5ajoJ1LJetzk8kj8pqvjhzDNuaFriYWfWy4gGigRPEjT15Sh4qZUrPdhAa7McBA5gNW61KDkYFbHPsdo",
+          "explorer": "https://explorer.solana.com/tx/5PU6zK1q5ajoJ1LJetzk8kj8pqvjhzDNuaFriYWfWy4gGigRPEjT15Sh4qZUrPdhAa7McBA5gNW61KDkYFbHPsdo?cluster=devnet"
         },
         {
           "label": "close the pot to new chip-ins",
-          "signature": "5hD4dAsnj3uzZ8mdzs5LQSWede4K4fLFNRjvu7KwKpzHt22ETVrxYDe67v4p2BAaf7nA7FcJzyKXgR5BW2GWki3h",
-          "explorer": "https://explorer.solana.com/tx/5hD4dAsnj3uzZ8mdzs5LQSWede4K4fLFNRjvu7KwKpzHt22ETVrxYDe67v4p2BAaf7nA7FcJzyKXgR5BW2GWki3h?cluster=devnet"
+          "signature": "5EnMWbx6QkcpiLLfmwNFNiCPESjMUR6ZC5QvieCZwxQRRf7RYKv5CWUncNfxedLab5vm2mRYigRiYVtnq13YxemN",
+          "explorer": "https://explorer.solana.com/tx/5EnMWbx6QkcpiLLfmwNFNiCPESjMUR6ZC5QvieCZwxQRRf7RYKv5CWUncNfxedLab5vm2mRYigRiYVtnq13YxemN?cluster=devnet"
         },
         {
           "label": "open the pot (couple's wallet)",
-          "signature": "5c3KFthRYrfTpwLPHQCyJ7QYotrH8isRewYYZd9bEYLHqS6cbmcpPCB1cxf2X8w2LLJ2quvKVJZ1ZsRscs2oRGCh",
-          "explorer": "https://explorer.solana.com/tx/5c3KFthRYrfTpwLPHQCyJ7QYotrH8isRewYYZd9bEYLHqS6cbmcpPCB1cxf2X8w2LLJ2quvKVJZ1ZsRscs2oRGCh?cluster=devnet"
+          "signature": "4HLB5xxH7kXvBD2mKpTFHjSCnt5XNvoBxZH117XmfRQoan2e4E2JhJFB9Dbi9ZQA6QNtmdaRRLNCZXaLLP3gwPX2",
+          "explorer": "https://explorer.solana.com/tx/4HLB5xxH7kXvBD2mKpTFHjSCnt5XNvoBxZH117XmfRQoan2e4E2JhJFB9Dbi9ZQA6QNtmdaRRLNCZXaLLP3gwPX2?cluster=devnet"
         }
       ],
       "checks": [
@@ -70,114 +70,85 @@
         "PASS: the wall lists all 3 guests, with a total in naira",
         "PASS: the chain agrees: 3 contributors",
         "PASS: a late chip-in is refused",
-        "PASS: the couple received the whole vault (10734 raw, 0.010734 ui before)"
-      ]
-    },
-    {
-      "name": "Time capsule: sealed, refused early, accepted, then opened by the keeper cron (not by this script)",
-      "ok": true,
-      "seconds": 343.1,
-      "signatures": [
-        {
-          "label": "create sealed gift",
-          "signature": "4xDpfPspan6Kx4Z6oGiV4H4kZD8U5nXBBoqwATTruZ6PixdR9eGu4rvyT7wSR9yM8oCnACt8DTJ3CqsP6sDS4MSB",
-          "explorer": "https://explorer.solana.com/tx/4xDpfPspan6Kx4Z6oGiV4H4kZD8U5nXBBoqwATTruZ6PixdR9eGu4rvyT7wSR9yM8oCnACt8DTJ3CqsP6sDS4MSB?cluster=devnet"
-        },
-        {
-          "label": "accept now (bound to the recipient, can't be redirected)",
-          "signature": "2BqANLPuCsGDTVQoYiSZGDFzLkopPyipkQDemMMMfpWvgAeUkexk5soYDcewisDbkvMVbnWam3bXLXrVMPkshPUQ",
-          "explorer": "https://explorer.solana.com/tx/2BqANLPuCsGDTVQoYiSZGDFzLkopPyipkQDemMMMfpWvgAeUkexk5soYDcewisDbkvMVbnWam3bXLXrVMPkshPUQ?cluster=devnet"
-        },
-        {
-          "label": "opened by the keeper (cron on the VM, no claim key, no API call from the test)",
-          "signature": "2XrmyQMPmgjUhrAvkg8WHX49d3Wr4f6zVpUz5G19XqkkEXaB2BfsAQroyCf6EkkJuux5rQ1qsrpDAFCERBgVqMqv",
-          "explorer": "https://explorer.solana.com/tx/2XrmyQMPmgjUhrAvkg8WHX49d3Wr4f6zVpUz5G19XqkkEXaB2BfsAQroyCf6EkkJuux5rQ1qsrpDAFCERBgVqMqv?cluster=devnet"
-        }
-      ],
-      "checks": [
-        "PASS: opening before the date is refused (409, sealed)",
-        "PASS: release before the date is refused",
-        "PASS: the keeper opened the gift without anyone calling release",
-        "PASS: found the opening transaction on chain",
-        "PASS: recipient holds the gift (5003548 raw)"
+        "PASS: the couple received the whole vault (10756 raw, 0.010756 ui before)"
       ]
     },
     {
       "name": "Cancel and refund: single gift back to the sender",
       "ok": true,
-      "seconds": 7.9,
+      "seconds": 7.6,
       "signatures": [
         {
           "label": "create",
-          "signature": "649BWi62yiJf4xcfYZATEDJmymDBvSk9GpgJfi8ZBnpo8Xxkj8SwuSj2uW41TbzQQVRDc3uC9MSxcVsYJHs8SPyo",
-          "explorer": "https://explorer.solana.com/tx/649BWi62yiJf4xcfYZATEDJmymDBvSk9GpgJfi8ZBnpo8Xxkj8SwuSj2uW41TbzQQVRDc3uC9MSxcVsYJHs8SPyo?cluster=devnet"
+          "signature": "45kHCmJ8ip1FLdF6zyUhxS3uWCFjmnzNHTPFtrTh5prj3UziAX9WLtFLEGeMPV1pvegZzS3bmWxC9SnEKHR64pS1",
+          "explorer": "https://explorer.solana.com/tx/45kHCmJ8ip1FLdF6zyUhxS3uWCFjmnzNHTPFtrTh5prj3UziAX9WLtFLEGeMPV1pvegZzS3bmWxC9SnEKHR64pS1?cluster=devnet"
         },
         {
           "label": "cancel",
-          "signature": "27hQhD2UpAoUXeTYdXqYGf2aNfD6BLX98zTwABRKxB5f36uQRwdTaS2RjjGBK87nQLwyafUTVgMc4cZP1rT6bsSt",
-          "explorer": "https://explorer.solana.com/tx/27hQhD2UpAoUXeTYdXqYGf2aNfD6BLX98zTwABRKxB5f36uQRwdTaS2RjjGBK87nQLwyafUTVgMc4cZP1rT6bsSt?cluster=devnet"
+          "signature": "3BpJ3RUwCxtxuP26FctFYqTc7DmxbP58zxUVDTFZLWhq5MTnmuZePWcsoYqkxWGhN5HX9Skykrp496abDwUwxpYL",
+          "explorer": "https://explorer.solana.com/tx/3BpJ3RUwCxtxuP26FctFYqTc7DmxbP58zxUVDTFZLWhq5MTnmuZePWcsoYqkxWGhN5HX9Skykrp496abDwUwxpYL?cluster=devnet"
         }
       ],
       "checks": [
-        "PASS: the sender got the tokens back (11490 raw)",
+        "PASS: the sender got the tokens back (11161 raw)",
         "PASS: a stranger can't cancel it"
       ]
     },
     {
       "name": "Cancel and refund: pot cancelled by the organiser, every guest refunded",
       "ok": true,
-      "seconds": 16.3,
+      "seconds": 22.4,
       "signatures": [
         {
           "label": "create pot",
-          "signature": "ZAuLHnvPAUQWnghDRgbHBnB7Gyr5pQ7hzg1FUK8waDkU1161SLecNSujR5Qn7AqBMSSgpXojonfuJZnzmh9ToVm",
-          "explorer": "https://explorer.solana.com/tx/ZAuLHnvPAUQWnghDRgbHBnB7Gyr5pQ7hzg1FUK8waDkU1161SLecNSujR5Qn7AqBMSSgpXojonfuJZnzmh9ToVm?cluster=devnet"
+          "signature": "3uSQLLE9w1ajBM75WWYaKTZPMP91xxe5uTVCyA86LGHNkVrEqstBCMBCwLmXnFxEeBwhw32gXeXM2iapjvEmkY91",
+          "explorer": "https://explorer.solana.com/tx/3uSQLLE9w1ajBM75WWYaKTZPMP91xxe5uTVCyA86LGHNkVrEqstBCMBCwLmXnFxEeBwhw32gXeXM2iapjvEmkY91?cluster=devnet"
         },
         {
           "label": "chip-in $7",
-          "signature": "ZGBcPQU8ce9mbZpEMbYLWgL2sv7mgrFDJJTKnMTGpnfFpe8sJQGGyMjrU3Zs6zfSpcDpTSXXpm4o58EdH6VppFG",
-          "explorer": "https://explorer.solana.com/tx/ZGBcPQU8ce9mbZpEMbYLWgL2sv7mgrFDJJTKnMTGpnfFpe8sJQGGyMjrU3Zs6zfSpcDpTSXXpm4o58EdH6VppFG?cluster=devnet"
+          "signature": "5S3wABcwNSNsDLTQ1bDPdGQjnXuDU84Zr1wLLonT68EuV33t6WKWo6BAVAi65BPtbRThkLcCvhF4wZr3oUhgh5gz",
+          "explorer": "https://explorer.solana.com/tx/5S3wABcwNSNsDLTQ1bDPdGQjnXuDU84Zr1wLLonT68EuV33t6WKWo6BAVAi65BPtbRThkLcCvhF4wZr3oUhgh5gz?cluster=devnet"
         },
         {
           "label": "chip-in $9",
-          "signature": "2VBs4dgxoAZF6m3w8EnBG8xD6A6kwVBwB55vT1FR2Y4NtAYkPcS5vHi1w38qZn2CTMBMbxzZQm87QQrsSvJWMPtK",
-          "explorer": "https://explorer.solana.com/tx/2VBs4dgxoAZF6m3w8EnBG8xD6A6kwVBwB55vT1FR2Y4NtAYkPcS5vHi1w38qZn2CTMBMbxzZQm87QQrsSvJWMPtK?cluster=devnet"
+          "signature": "4K8mpZaigEXdXHRmuqJYCPRzkjgLdQTYjtnnKe8VVTvtfmNbu1b6QkHhtjUyB8auZNTXTtS9BW1rUHonvWy21beB",
+          "explorer": "https://explorer.solana.com/tx/4K8mpZaigEXdXHRmuqJYCPRzkjgLdQTYjtnnKe8VVTvtfmNbu1b6QkHhtjUyB8auZNTXTtS9BW1rUHonvWy21beB?cluster=devnet"
         },
         {
           "label": "organiser cancels the pot",
-          "signature": "4XnWHz8qan2JCMdCVWdCtkc1gmZ6BnRczh76HCPHdt5cqcEE8uWZis4cQw8rL4iFdjrCiqaRcoUoACmcjVqEE4k9",
-          "explorer": "https://explorer.solana.com/tx/4XnWHz8qan2JCMdCVWdCtkc1gmZ6BnRczh76HCPHdt5cqcEE8uWZis4cQw8rL4iFdjrCiqaRcoUoACmcjVqEE4k9?cluster=devnet"
+          "signature": "3vStzhXNecnwQRptT8f2VKtDAstgdaGyXQTQ6sfKTnmNBWLXoffs89WkUkQtsM9zMLZYGwBZsf4k1JyTiox9gWqU",
+          "explorer": "https://explorer.solana.com/tx/3vStzhXNecnwQRptT8f2VKtDAstgdaGyXQTQ6sfKTnmNBWLXoffs89WkUkQtsM9zMLZYGwBZsf4k1JyTiox9gWqU?cluster=devnet"
         },
         {
-          "label": "refund Dh8n",
-          "signature": "4ty9u3f3Lg1tQDj4ag5do158KyPeskiUCtBcJ21PsisibdaT9RQHgatoXs883ciKVCVT7Nb9yL6NDE99cNw8uKG7",
-          "explorer": "https://explorer.solana.com/tx/4ty9u3f3Lg1tQDj4ag5do158KyPeskiUCtBcJ21PsisibdaT9RQHgatoXs883ciKVCVT7Nb9yL6NDE99cNw8uKG7?cluster=devnet"
+          "label": "refund CbBA",
+          "signature": "4842ZjM983thFAJSSxGWhPsHhfH3NN4v5dQDooqYYW7fVGdXDEWJmtTR8j1Yf7pbgLRssiFKNYSp2NnZyk2TtErY",
+          "explorer": "https://explorer.solana.com/tx/4842ZjM983thFAJSSxGWhPsHhfH3NN4v5dQDooqYYW7fVGdXDEWJmtTR8j1Yf7pbgLRssiFKNYSp2NnZyk2TtErY?cluster=devnet"
         },
         {
-          "label": "refund BxiK",
-          "signature": "2iT44fw4WVy4MvpUzcVSS1zUSovJp3A1pgrJBz7AtggdsYQBCdUkKyceosTE8kgbRBZiBexQkjN34aBw1J3ZiEFe",
-          "explorer": "https://explorer.solana.com/tx/2iT44fw4WVy4MvpUzcVSS1zUSovJp3A1pgrJBz7AtggdsYQBCdUkKyceosTE8kgbRBZiBexQkjN34aBw1J3ZiEFe?cluster=devnet"
+          "label": "refund 3teY",
+          "signature": "zbvb2yVT4GpyAdwEuLoth6oXHmPrxS8oykpp3adcsyfJiHb61svWWnK6DjMmechWhoosJTrvmCfFcHSBrNRwjHm",
+          "explorer": "https://explorer.solana.com/tx/zbvb2yVT4GpyAdwEuLoth6oXHmPrxS8oykpp3adcsyfJiHb61svWWnK6DjMmechWhoosJTrvmCfFcHSBrNRwjHm?cluster=devnet"
         }
       ],
       "checks": [
         "PASS: guests hold nothing before the refund (the chip-in moved it all)",
-        "PASS: both guests were refunded (6475486, 8325624 raw)"
+        "PASS: both guests were refunded (6474767, 8324700 raw)"
       ]
     },
     {
       "name": "Country fallback: a stock gift to a restricted country becomes gold",
       "ok": true,
-      "seconds": 12.2,
+      "seconds": 11.1,
       "signatures": [
         {
           "label": "create (sent as gold)",
-          "signature": "2zdzJHb4jjbgquuZNqPPF7PJFjNQAZQ5dsfK34xHT1Cdd4AoWSLc6GBLCaiRy4wuhx5vEpQLZbmmiXEWJGGbNS6",
-          "explorer": "https://explorer.solana.com/tx/2zdzJHb4jjbgquuZNqPPF7PJFjNQAZQ5dsfK34xHT1Cdd4AoWSLc6GBLCaiRy4wuhx5vEpQLZbmmiXEWJGGbNS6?cluster=devnet"
+          "signature": "29c1LZVz4AMakEP393GJZ8NYt5DVE2LcE9puuozCce2GW9xFdhqxgqBmojFHAGYaDqXMAs7RaGaoAhRLZYNdvEHn",
+          "explorer": "https://explorer.solana.com/tx/29c1LZVz4AMakEP393GJZ8NYt5DVE2LcE9puuozCce2GW9xFdhqxgqBmojFHAGYaDqXMAs7RaGaoAhRLZYNdvEHn?cluster=devnet"
         },
         {
           "label": "open",
-          "signature": "iNFE1aRfDZR9Wb5KJf7LV3RVfmUVaaGpeqGjzyRosmPfX3LXhLYiTre2dLDeBRvEJXd5rBh6XbhYzKZ9FWS8feA",
-          "explorer": "https://explorer.solana.com/tx/iNFE1aRfDZR9Wb5KJf7LV3RVfmUVaaGpeqGjzyRosmPfX3LXhLYiTre2dLDeBRvEJXd5rBh6XbhYzKZ9FWS8feA?cluster=devnet"
+          "signature": "4jW7XECTK1H5Sgv7bAm9Pysmw9PY2gJxyXFn96T3Ragz6e9AhJSL4i2w8WW1egN8tzvoAcZNMZPwEzU3EctvwHNY",
+          "explorer": "https://explorer.solana.com/tx/4jW7XECTK1H5Sgv7bAm9Pysmw9PY2gJxyXFn96T3Ragz6e9AhJSL4i2w8WW1egN8tzvoAcZNMZPwEzU3EctvwHNY?cluster=devnet"
         }
       ],
       "checks": [
@@ -196,24 +167,59 @@
     {
       "name": "Escape hatch: open a gift with scripts/open-gift.mjs, talking only to the program",
       "ok": true,
-      "seconds": 7.5,
+      "seconds": 6.8,
       "signatures": [
         {
           "label": "create (through the site)",
-          "signature": "gU54LUbwNpzqviw7vahKAS6uEr7LD7yo6eSUfethWMBpwhzuMCSxWmKFRejAAvQVYNEJVMdtE7gSki3kgVeZdqB",
-          "explorer": "https://explorer.solana.com/tx/gU54LUbwNpzqviw7vahKAS6uEr7LD7yo6eSUfethWMBpwhzuMCSxWmKFRejAAvQVYNEJVMdtE7gSki3kgVeZdqB?cluster=devnet"
+          "signature": "5TGgyojZTvwasydNT4g8iZAucXTL56kxo25HAHT7QAcMcq3av52E5x9XQgDyRh9qjMQcbRifCk3ZDR7hBKCTbaPQ",
+          "explorer": "https://explorer.solana.com/tx/5TGgyojZTvwasydNT4g8iZAucXTL56kxo25HAHT7QAcMcq3av52E5x9XQgDyRh9qjMQcbRifCk3ZDR7hBKCTbaPQ?cluster=devnet"
         },
         {
           "label": "opened by the script: standard wallet, link key, no Keepsake server involved",
-          "signature": "26TdWF1aG44w982ouQrWrgqaMeGPhQfq5xQn2F1HKqFo99CVx7b8fh3rkHC1ZueqJtM9jqozJoLA5vSKAN6U4WXV",
-          "explorer": "https://explorer.solana.com/tx/26TdWF1aG44w982ouQrWrgqaMeGPhQfq5xQn2F1HKqFo99CVx7b8fh3rkHC1ZueqJtM9jqozJoLA5vSKAN6U4WXV?cluster=devnet"
+          "signature": "5RzzstRsPJAd6KWMhFHVXC4KqxGPzDhAtXFdsduxJHSuUzKfeNu3nKFrmeKC6mHaYRFvTCdwYPheohpSQ7ZYdxb9",
+          "explorer": "https://explorer.solana.com/tx/5RzzstRsPJAd6KWMhFHVXC4KqxGPzDhAtXFdsduxJHSuUzKfeNu3nKFrmeKC6mHaYRFvTCdwYPheohpSQ7ZYdxb9?cluster=devnet"
         }
       ],
       "checks": [
         "PASS: the script opened the gift and printed a signature",
-        "PASS: the wallet holds the gift (5003459 raw)",
+        "PASS: the wallet holds the gift (5004086 raw)",
         "PASS: the gift account is closed on chain"
       ]
+    },
+    {
+      "name": "Time capsule: sealed, refused early, accepted, then opened by the keeper cron (not by this script)",
+      "ok": true,
+      "seconds": 397.2,
+      "signatures": [
+        {
+          "label": "create sealed gift",
+          "signature": "4KgeT35RfKqSMkuncZoeqNTVqutRAY4qBf7oKkvqaAUbhvKvDtjJcCs62P35ao7RpPJoRTKUKmm1FsDzpAZJND23",
+          "explorer": "https://explorer.solana.com/tx/4KgeT35RfKqSMkuncZoeqNTVqutRAY4qBf7oKkvqaAUbhvKvDtjJcCs62P35ao7RpPJoRTKUKmm1FsDzpAZJND23?cluster=devnet"
+        },
+        {
+          "label": "accept now (bound to the recipient, can't be redirected)",
+          "signature": "418s3iSBQAtjqiqsXwCbsdL864hEQytHB2y77R1gkKtQhJauMwEocwZgsEwuAfv43xDURKaz4hcefqJA776Z1FBo",
+          "explorer": "https://explorer.solana.com/tx/418s3iSBQAtjqiqsXwCbsdL864hEQytHB2y77R1gkKtQhJauMwEocwZgsEwuAfv43xDURKaz4hcefqJA776Z1FBo?cluster=devnet"
+        },
+        {
+          "label": "opened by the keeper (cron on the VM, no claim key, no API call from the test; the keeper recorded this signature itself)",
+          "signature": "2cDteHfNtiv4BzaLtTzTcpgyqQV56kWz8QjCaQmZhPMBfAqo6CEHLwqf7KB5bEBhC8nzBZA3aTs9XSVWJXnPp3kq",
+          "explorer": "https://explorer.solana.com/tx/2cDteHfNtiv4BzaLtTzTcpgyqQV56kWz8QjCaQmZhPMBfAqo6CEHLwqf7KB5bEBhC8nzBZA3aTs9XSVWJXnPp3kq?cluster=devnet"
+        }
+      ],
+      "checks": [
+        "PASS: opening before the date is refused (409, sealed)",
+        "PASS: release before the date is refused",
+        "PASS: the keeper opened the gift without anyone calling release",
+        "PASS: found the opening transaction on chain",
+        "PASS: the keeper's own log names this transaction as the one that opened it",
+        "PASS: recipient holds the gift (5004055 raw)"
+      ]
     }
-  ]
+  ],
+  "binary": {
+    "sha256": "2903cd274f4823cfd0359926b1bcbb23c2803112787b7b9760a9686aefbefdc5",
+    "deployedSlot": 529144276
+  },
+  "note": "Assembled from a full run plus single-step re-runs (E2E_ONLY=capsule, E2E_ONLY=escape) merged into this file on Dec 4, so ranAt is the first run and later steps carry later block times. Every signature is after the deploy slot."
 }
