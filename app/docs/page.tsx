@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { cgMeta, TTL } from "@/lib/cg";
+import { cgMetaShared, TTL } from "@/lib/cg";
 import { choose } from "@/lib/choose";
 import { RULE, MIN_POOLS_USD, MAX_COST_PCT, TIE_PCT } from "@/lib/pick";
 import { BASKETS, PRACTICE } from "@/lib/catalogue";
@@ -14,7 +14,7 @@ import DocsNav, { type DocSection } from "./DocsNav";
 import GuardBox from "./GuardBox";
 
 export const metadata: Metadata = { title: "Care booklet", description: "How Keepsake works, what keeps a gift safe, where every number comes from, and what isn't finished yet." };
-export const dynamic = "force-dynamic";
+export const revalidate = 600;
 
 const SECTIONS: DocSection[] = [
   { id: "how", label: "How it works", glyph: "knot" },
@@ -68,7 +68,7 @@ const TESTS = [
 ];
 
 export default async function DocsPage() {
-  const meta = cgMeta();
+  const meta = await cgMetaShared();
   const pid = programId().toBase58();
   const [nvda, bal] = await Promise.all([choose("nvidia", 25, "IN").catch(() => null), relayerConfigured() ? relayerBalance() : Promise.resolve(null)]);
   const stockSwaps = NO_STOCKS.map((c) => countryName(c)).sort();

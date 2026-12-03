@@ -1,15 +1,15 @@
 import type { Metadata } from "next";
-import { viewer } from "@/lib/views";
+import { viewerFrom } from "@/lib/views";
 import { BASKETS, PRACTICE } from "@/lib/catalogue";
 import { getPriceBook, priceIn } from "@/lib/market";
 import SendFlow from "./SendFlow";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 300;
 export const metadata: Metadata = { title: "Send a gift" };
 
-export default async function SendPage({ searchParams }: { searchParams: Promise<{ basket?: string; cur?: string }> }) {
-  const sp = await searchParams;
-  const { fiat, country } = await viewer(sp.cur);
+export default async function SendPage({ params }: { params: Promise<{ vc: string }> }) {
+  const { fiat, country, basket: qb } = viewerFrom((await params).vc);
+  const sp = { basket: qb ?? undefined };
   const book = await getPriceBook();
   const baskets = BASKETS.map((b) => {
     const p = PRACTICE[b.id];

@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
-import { viewer } from "@/lib/views";
+import { viewerFrom } from "@/lib/views";
 import MeClient from "./MeClient";
 
 export const metadata: Metadata = { title: "My gifts", robots: { index: false } };
-export const dynamic = "force-dynamic";
+export const revalidate = 300;
 
-export default async function MePage() {
-  const { fiat } = await viewer();
+export default async function MePage({ params }: { params: Promise<{ vc: string }> }) {
+  const { fiat } = viewerFrom((await params).vc);
   return (
     <>
       <section className="table-band" style={{ padding: "40px 0 28px" }}>

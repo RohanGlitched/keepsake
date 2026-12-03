@@ -2,9 +2,11 @@ import "server-only";
 import type { Sealed } from "../crypto/seal";
 import type { Receipt } from "../choose";
 import { localStore } from "./local";
+import { firestoreStore } from "./firestore";
+import { firestoreOn } from "./fs";
 
 // Off-chain index. The chain is the source of truth; every read is re-checked against RPC.
-// One interface, two backends: local JSON files now, Firestore later (same shape).
+// One interface, two backends: Firestore (keepsake_* collections) and local JSON files.
 
 export type GiftMeta = {
   address: string; // Gift PDA
@@ -63,4 +65,5 @@ export interface Store {
   putReceipt(hash: string, r: Receipt): Promise<void>;
 }
 
-export const store: Store = localStore;
+// Firestore on Vercel (keyless, via workload identity); local JSON files on a laptop unless STORE_DRIVER=firestore.
+export const store: Store = firestoreOn() ? firestoreStore : localStore;

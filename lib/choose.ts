@@ -110,7 +110,7 @@ export async function choose(basketId: string, amountUsd: number, country: strin
   if (!b) return null;
   const amt = Math.round(amountUsd * 100) / 100;
   const key = `${basketId}:${amt}:${country}`;
-  const hit = cacheGet<{ receipt: Receipt; hash: string }>("choose", key);
+  const hit = await cacheGet<{ receipt: Receipt; hash: string }>("choose", key, 60_000);
   if (hit && Date.now() - hit.fetchedAt < 60_000) return hit.data;
   const { facts, refUsd, refSources } = await gather(b, amt, country);
   const d = decide(facts, refUsd, { noSwap: b.family === "cash" });
@@ -129,7 +129,7 @@ export async function choose(basketId: string, amountUsd: number, country: strin
     endpoints: ENDPOINTS,
   };
   const out = { receipt, hash: receiptHash(receipt) };
-  cacheSet("choose", key, out);
+  await cacheSet("choose", key, out);
   await store.putReceipt(out.hash, receipt).catch(() => {});
   return out;
 }

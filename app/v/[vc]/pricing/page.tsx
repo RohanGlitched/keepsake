@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { viewer } from "@/lib/views";
+import { viewerFrom } from "@/lib/views";
 import { cgSafe } from "@/lib/cg";
 import { cacheGet, cacheSet } from "@/lib/cache";
 import { mainnetConn } from "@/lib/rpc";
@@ -9,27 +9,27 @@ import Attr from "@/components/Attr";
 import CurrencyPicker from "@/components/CurrencyPicker";
 
 export const metadata: Metadata = { title: "Pricing", description: "Free to send. 1% of the gift (at least $0.25) plus $0.25 postage, which covers the network costs we pay for the recipient." };
-export const dynamic = "force-dynamic";
+export const revalidate = 300;
 
 // Account sizes the gift program creates. Rent is read from Solana, not assumed.
 const SIZES = { gift: 232, vault: 179, recipient: 179, chip: 128 } as const;
 
 async function rents(): Promise<Record<keyof typeof SIZES, number> | null> {
-  const hit = cacheGet<Record<keyof typeof SIZES, number>>("rent", "v1");
+  const hit = await cacheGet<Record<keyof typeof SIZES, number>>("rent", "v1", 24 * 3600_000);
   if (hit && Date.now() - hit.fetchedAt < 24 * 3600_000) return hit.data;
   try {
     const c = mainnetConn();
     const e = await Promise.all(Object.values(SIZES).map((s) => c.getMinimumBalanceForRentExemption(s)));
     const r = Object.fromEntries(Object.keys(SIZES).map((k, i) => [k, e[i] / 1e9])) as Record<keyof typeof SIZES, number>;
-    cacheSet("rent", "v1", r);
+    await cacheSet("rent", "v1", r);
     return r;
   } catch {
     return hit?.data ?? null;
   }
 }
 
-export default async function PricingPage({ searchParams }: { searchParams: Promise<{ cur?: string }> }) {
-  const { fiat } = await viewer((await searchParams).cur);
+export default async function PricingPage({ params }: { params: Promise<{ vc: string }> }) {
+  const { fiat } = viewerFrom((await params).vc);
   const [sol, rent] = await Promise.all([cgSafe<{ solana?: Record<string, number> }>(`/simple/price?ids=solana&vs_currencies=usd,${fiat}`, 60), rents()]);
   const solUsd = sol.data?.solana?.usd ?? null;
   const solFiat = sol.data?.solana?.[fiat] ?? null;

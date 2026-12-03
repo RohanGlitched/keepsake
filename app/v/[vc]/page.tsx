@@ -4,7 +4,7 @@ import Attr from "@/components/Attr";
 import CurrencyPicker from "@/components/CurrencyPicker";
 import CountryCheck from "@/components/CountryCheck";
 import ReceiptLine from "@/components/ReceiptLine";
-import { viewer, shelf, chartFor } from "@/lib/views";
+import { viewerFrom, shelf, chartFor } from "@/lib/views";
 import { choose } from "@/lib/choose";
 import { priceIn } from "@/lib/market";
 import { formatFiat, formatPct, fiatName, countryName } from "@/lib/fiat";
@@ -14,10 +14,10 @@ import { explorer } from "@/lib/solana/relayer";
 import { rawToUi } from "@/lib/amount";
 import { PRACTICE } from "@/lib/catalogue";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 300;
 
-export default async function Home() {
-  const { fiat, country } = await viewer();
+export default async function Home({ params }: { params: Promise<{ vc: string }> }) {
+  const { fiat, country } = viewerFrom((await params).vc);
   const [{ items, book }, hero, nv, gifts, pots] = await Promise.all([
     shelf(fiat, country),
     chartFor("sp500-xstock", fiat),

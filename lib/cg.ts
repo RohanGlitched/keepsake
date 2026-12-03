@@ -1,5 +1,6 @@
 import "server-only";
 import { cacheGet, cacheSet, readJson, writeJson } from "./cache";
+import { COL, firestoreOn, fsBump, fsGetMap } from "./store/fs";
 
 // The one Coingecko client. Server only: the key never reaches a browser.
 // Gate: at most 4 requests in flight, starts spaced >= 120 ms, and <= 100 starts per rolling minute
@@ -53,7 +54,7 @@ function family(p: string) {
     .replace(/\/tokens\/[^/]+/, "/tokens/{mint}")
     .replace(/\/token_price\/[^/]+/, "/token_price/{mints}");
 }
-function record(p: string) {
+function record(p: string): Promise<void> {
   const month = new Date().toISOString().slice(0, 7);
   meta ??= readJson<Meta>(META_FILE, { month, calls: 0, byEndpoint: {} });
   if (meta.month !== month) meta = { month, calls: 0, byEndpoint: {} };
@@ -63,6 +64,19 @@ function record(p: string) {
   e.calls++;
   e.last = Date.now();
   writeJson(META_FILE, meta);
+  // Shared counter (all instances), so the docs page shows the real month-to-date total.
+  return firestoreOn() ? fsBump(COL.meta, `cg-${month}`, ["calls", `by.\`${f}\``], [`last.\`${f}\``]).catch(() => {}) : Promise.resolve();
+}
+/** Month-to-date usage across every instance (Firestore), falling back to this instance's file. */
+export async function cgMetaShared(): Promise<Meta> {
+  const month = new Date().toISOString().slice(0, 7);
+  if (firestoreOn()) {
+    try {
+      const m = (await fsGetMap(COL.meta, `cg-${month}`)) as { calls?: number; by?: Record<string, number>; last?: Record<string, number> } | null;
+      if (m) return { month, calls: m.calls ?? 0, byEndpoint: Object.fromEntries(Object.entries(m.by ?? {}).map(([k, v]) => [k, { calls: v, last: m.last?.[k] ?? 0 }])) };
+    } catch {}
+  }
+  return cgMeta();
 }
 export function cgMeta(): Meta {
   const month = new Date().toISOString().slice(0, 7);
@@ -75,10 +89,9 @@ async function fetchOnce(p: string): Promise<unknown> {
     await acquire();
     let res: Response;
     try {
-      record(p);
+      await record(p);
       res = await fetch(BASE + p, {
         headers: { "x-cg-pro-api-key": KEY, accept: "application/json" },
-        cache: "no-store",
         signal: AbortSignal.timeout(12_000),
       });
     } catch (e) {
@@ -102,7 +115,7 @@ async function fetchOnce(p: string): Promise<unknown> {
 
 /** GET a Coingecko path (starting with "/"), cached for `ttlSec`. */
 export async function cg<T>(p: string, ttlSec: number): Promise<CgResult<T>> {
-  const hit = cacheGet<T>("cg", p);
+  const hit = await cacheGet<T>("cg", p, ttlSec * 1000);
   if (hit && Date.now() - hit.fetchedAt < ttlSec * 1000) return { data: hit.data, fetchedAt: hit.fetchedAt, stale: false };
   if (!KEY) {
     if (hit) return { data: hit.data, fetchedAt: hit.fetchedAt, stale: true };
@@ -113,7 +126,7 @@ export async function cg<T>(p: string, ttlSec: number): Promise<CgResult<T>> {
   const job = (async () => {
     try {
       const data = (await fetchOnce(p)) as T;
-      const e = cacheSet("cg", p, data);
+      const e = await cacheSet("cg", p, data);
       return { data, fetchedAt: e.fetchedAt, stale: false };
     } catch (err) {
       if (hit) return { data: hit.data, fetchedAt: hit.fetchedAt, stale: true };

@@ -44,5 +44,5 @@ export async function GET(req: Request) {
     senderFiat: { code: fiat, rate: fx(fiat) },
     recipientFiat: { code: rfiat, rate: fx(rfiat), amount: fx(rfiat) ? usd * fx(rfiat)! : null },
     fetchedAt: book.fetchedAt,
-  });
+  }, { headers: { "cache-control": "public, s-maxage=30, stale-while-revalidate=120" } });
 }

@@ -19,7 +19,7 @@ const slugify = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[^a-z0
 export async function POST(req: Request) {
   const b = await body<In>(req);
   if (!b?.gift || !b.tx) return fail("Bad request");
-  const build = recallBuild(b.gift);
+  const build = await recallBuild(b.gift);
   if (!build) return fail("This gift took too long to wrap. Start again; nothing was sent.");
   let sig: string;
   try {

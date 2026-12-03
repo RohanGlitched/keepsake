@@ -11,7 +11,7 @@ export async function GET(_: Request, ctx: { params: Promise<{ address: string }
   if (!isB58(address)) return fail("Bad address");
   const g = await readGift(address);
   if (!g) return fail("Network unavailable", 503);
-  return ok({ account: g.account }, { headers: { "cache-control": "no-store" } });
+  return ok({ account: g.account }, { headers: { "cache-control": "public, s-maxage=5, stale-while-revalidate=30" } });
 }
 
 export async function POST(req: Request, ctx: { params: Promise<{ address: string }> }) {

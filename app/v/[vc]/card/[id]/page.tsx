@@ -1,16 +1,16 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { giftView, sampleGift } from "@/lib/gifts";
-import { viewer } from "@/lib/views";
+import { viewerFrom } from "@/lib/views";
 import { fiatName } from "@/lib/fiat";
 import CardClient from "./CardClient";
 
 export const metadata: Metadata = { title: "Print the card", robots: { index: false } };
-export const dynamic = "force-dynamic";
+export const revalidate = 15;
 
-export default async function CardPage({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
-  const { fiat } = await viewer();
+export default async function CardPage({ params }: { params: Promise<{ id: string; vc: string }> }) {
+  const { id, vc } = await params;
+  const { fiat } = viewerFrom(vc);
   const v = id === "sample" ? await sampleGift(fiat) : await giftView(id, fiat).catch(() => null);
   if (!v) {
     return (
@@ -39,4 +39,8 @@ export default async function CardPage({ params }: { params: Promise<{ id: strin
       occasion={v.meta.occasion}
     />
   );
+}
+
+export function generateStaticParams() {
+  return [];
 }

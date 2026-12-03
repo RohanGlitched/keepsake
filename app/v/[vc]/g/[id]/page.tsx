@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { giftView, sampleGift } from "@/lib/gifts";
-import { viewer } from "@/lib/views";
+import { viewerFrom } from "@/lib/views";
 import { store } from "@/lib/store";
 import { guard } from "@/lib/guard";
 import { candidateByCgId } from "@/lib/catalogue";
@@ -9,7 +9,7 @@ import { explorer } from "@/lib/solana/relayer";
 import { programId } from "@/lib/solana/program";
 import GiftClient from "./GiftClient";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 15;
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params;
@@ -20,10 +20,9 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   };
 }
 
-export default async function GiftPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ cur?: string }> }) {
-  const { id } = await params;
-  const { cur } = await searchParams;
-  const { fiat, country } = await viewer(cur);
+export default async function GiftPage({ params }: { params: Promise<{ id: string; vc: string }> }) {
+  const { id, vc } = await params;
+  const { fiat, country } = viewerFrom(vc);
   const view = id === "sample" ? await sampleGift(fiat) : await giftView(id, fiat).catch(() => null);
   if (!view) {
     return (
@@ -59,4 +58,8 @@ export default async function GiftPage({ params, searchParams }: { params: Promi
       }}
     />
   );
+}
+
+export function generateStaticParams() {
+  return [];
 }

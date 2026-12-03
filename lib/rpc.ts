@@ -49,7 +49,7 @@ export async function readMints(mints: string[], conn: Connection = mainnetConn(
   const out: Record<string, MintState | null> = {};
   const todo: string[] = [];
   for (const m of mints) {
-    const hit = cacheGet<MintState | null>(ns, m);
+    const hit = await cacheGet<MintState | null>(ns, m, ttlSec * 1000);
     if (hit && Date.now() - hit.fetchedAt < ttlSec * 1000) out[m] = hit.data;
     else todo.push(m);
   }
@@ -57,16 +57,16 @@ export async function readMints(mints: string[], conn: Connection = mainnetConn(
     const chunk = todo.slice(i, i + 100);
     try {
       const res = await conn.getMultipleParsedAccounts(chunk.map((m) => new PublicKey(m)));
-      res.value.forEach((acc, j) => {
+      for (const [j, acc] of res.value.entries()) {
         const m = chunk[j];
         const raw = acc?.data as unknown;
         const data = raw && !(raw instanceof Buffer) ? (raw as { parsed?: { type: string; info: Record<string, unknown> } }) : null;
         const st = acc && data?.parsed?.type === "mint" ? parseMint(m, acc.owner.toBase58(), data.parsed) : null;
         out[m] = st;
-        cacheSet(ns, m, st);
-      });
+        await cacheSet(ns, m, st);
+      }
     } catch {
-      for (const m of chunk) out[m] = cacheGet<MintState | null>(ns, m)?.data ?? null;
+      for (const m of chunk) out[m] = (await cacheGet<MintState | null>(ns, m))?.data ?? null;
     }
   }
   return out;

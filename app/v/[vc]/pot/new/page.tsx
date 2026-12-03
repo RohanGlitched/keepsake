@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
-import { viewer } from "@/lib/views";
+import { viewerFrom } from "@/lib/views";
 import NewPot from "./NewPot";
 
 export const metadata: Metadata = { title: "Start a group pot" };
-export const dynamic = "force-dynamic";
+export const revalidate = 300;
 
-export default async function NewPotPage() {
-  const { country } = await viewer();
+export default async function NewPotPage({ params }: { params: Promise<{ vc: string }> }) {
+  const { country } = viewerFrom((await params).vc);
   return (
     <>
       <section className="table-band" style={{ padding: "40px 0 32px" }}>

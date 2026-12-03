@@ -6,8 +6,8 @@ export type Build = {
   basket: string; requested: string; usd: number; country: string; amountRaw: string; receiptHash: string; sender: string;
   kind: "single" | "pot"; unlockTs: number; mirrors: string; symbol: string; priceUsd: number;
 };
-export const rememberBuild = (gift: string, b: Build) => cacheSet("build", gift, b);
-export function recallBuild(gift: string): Build | null {
-  const e = cacheGet<Build>("build", gift);
+export const rememberBuild = async (gift: string, b: Build) => { await cacheSet("build", gift, b); };
+export async function recallBuild(gift: string): Promise<Build | null> {
+  const e = await cacheGet<Build>("build", gift, 15 * 60_000);
   return e && Date.now() - e.fetchedAt < 15 * 60_000 ? e.data : null;
 }

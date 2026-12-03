@@ -35,7 +35,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ slug: string }>
       wall: pot.chips.slice().reverse().map((c) => ({ name: c.name, note: c.note, usd: c.usd, ts: c.ts, proof: explorer("tx", c.sig), value: px != null ? rawToUi(c.amountRaw, p.decimals, p.multiplier) * px : null })),
       fetchedAt: book.fetchedAt,
     },
-    { headers: { "cache-control": "no-store" } },
+    { headers: { "cache-control": "public, s-maxage=10, stale-while-revalidate=30" } },
   );
 }
 
@@ -64,11 +64,11 @@ export async function POST(req: Request, ctx: { params: Promise<{ slug: string }
     if (rawToUi(total, p.decimals, p.multiplier) * pu + usd > 1000) return fail("This pot is at its $1,000 beta cap.");
     const { raw } = await practiceRaw(pot.basket, usd, pu);
     const built = await buildChip({ gift: pot.gift, contributor: b.contributor, basket: pot.basket, amountRaw: raw });
-    cacheSet("chip", `${slug}:${b.contributor}`, { usd, raw: raw.toString(), name: (b.name || "A guest").slice(0, 40), note: (b.note || "").slice(0, 140), country: (b.country || "").slice(0, 2) });
+    await cacheSet("chip", `${slug}:${b.contributor}`, { usd, raw: raw.toString(), name: (b.name || "A guest").slice(0, 40), note: (b.note || "").slice(0, 140), country: (b.country || "").slice(0, 2) });
     return ok({ tx: built.tx, chip: built.chip });
   }
   if (b.action === "submit") {
-    const pending = cacheGet<{ usd: number; raw: string; name: string; note: string; country: string }>("chip", `${slug}:${b.contributor}`);
+    const pending = await cacheGet<{ usd: number; raw: string; name: string; note: string; country: string }>("chip", `${slug}:${b.contributor}`, 15 * 60_000);
     if (!pending || !b.tx) return fail("This chip-in took too long. Start again; nothing was sent.");
     try {
       const sig = await relayClientSigned(b.tx);

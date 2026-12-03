@@ -9,5 +9,5 @@ export async function GET(req: Request) {
   const mint = new URL(req.url).searchParams.get("mint")?.trim() ?? "";
   if (!isB58(mint)) return fail("Paste a Solana token address (32 to 44 letters and numbers).");
   if (!paced(`guard:${await ipKey()}`, 20, 60_000)) return fail("Too many checks. Wait a minute.", 429);
-  return ok(await guard(mint));
+  return ok(await guard(mint), { headers: { "cache-control": "public, s-maxage=300, stale-while-revalidate=3600" } });
 }

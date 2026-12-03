@@ -49,7 +49,7 @@ export async function POST(req: Request) {
       basket: eff.id, sender: b.sender, claim: b.claim, amountRaw: raw, kind: kind === "pot" ? KIND_POT : KIND_SINGLE,
       flags: b.protected ? FLAG_PASSPHRASE : 0, unlockTs, receiptHash,
     });
-    rememberBuild(built.gift, {
+    await rememberBuild(built.gift, {
       basket: eff.id, requested: basket.id, usd, country, amountRaw: raw.toString(), receiptHash: pick?.hash ?? "", sender: b.sender, kind, unlockTs, mirrors: p.mirrors,
       symbol: pick?.receipt.chosen ?? p.symbol, priceUsd: priceUsd ?? 0,
     });

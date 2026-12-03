@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { store } from "@/lib/store";
-import { viewer, tokenizedContext } from "@/lib/views";
+import { viewerFrom, tokenizedContext } from "@/lib/views";
 import { basketById, PRACTICE } from "@/lib/catalogue";
 import { getPriceBook, priceIn } from "@/lib/market";
 import { readGift, vaultBalance, explorer } from "@/lib/solana/relayer";
@@ -13,16 +13,16 @@ import Attr from "@/components/Attr";
 import CurrencyPicker from "@/components/CurrencyPicker";
 import PotClient from "./PotClient";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 15;
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const pot = await store.getPot((await params).slug);
   return { title: pot ? `${pot.names}'s pot` : "Pot not found", description: "Chip in to a first portfolio. Every guest sees the total in their own currency." };
 }
 
-export default async function PotPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ cur?: string }> }) {
-  const { slug } = await params;
-  const { fiat, country } = await viewer((await searchParams).cur);
+export default async function PotPage({ params }: { params: Promise<{ slug: string; vc: string }> }) {
+  const { slug, vc } = await params;
+  const { fiat, country } = viewerFrom(vc);
   const pot = await store.getPot(slug);
   if (!pot) {
     return (
@@ -90,4 +90,8 @@ export default async function PotPage({ params, searchParams }: { params: Promis
       </section>
     </>
   );
+}
+
+export function generateStaticParams() {
+  return [];
 }

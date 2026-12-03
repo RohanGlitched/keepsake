@@ -8,7 +8,7 @@ import { readGift, explorer } from "@/lib/solana/relayer";
 import Attr from "@/components/Attr";
 
 export const metadata: Metadata = { title: "Why this token", description: "The full record of how Keepsake picked the token inside a gift." };
-export const dynamic = "force-dynamic";
+export const revalidate = 600;
 
 const usd = (v: number | null) => (v == null ? "—" : v >= 1000 ? `$${v.toLocaleString("en", { maximumFractionDigits: 2 })}` : `$${v.toFixed(v < 1 ? 4 : 2)}`);
 const big = (v: number | null) => (v == null ? "—" : v >= 1e6 ? `$${(v / 1e6).toFixed(2)}M` : v >= 1e3 ? `$${Math.round(v / 1e3)}k` : `$${Math.round(v)}`);
@@ -116,4 +116,8 @@ export default async function ReceiptPage({ params }: { params: Promise<{ hash: 
       </section>
     </>
   );
+}
+
+export function generateStaticParams() {
+  return [];
 }

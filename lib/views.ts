@@ -1,19 +1,19 @@
 import "server-only";
-import { cookies, headers } from "next/headers";
 import { BASKETS, basketById, candidateByCgId, type Basket } from "./catalogue";
 import { choose } from "./choose";
 import { getChart, getPriceBook, getRwaMarkets, growth, lttb, priceIn, change24h, type PriceBook } from "./market";
-import { fiatForCountry, isFiat } from "./fiat";
+import { isFiat } from "./fiat";
 import { basketFor } from "./eligibility";
 import { countryName } from "./fiat";
 
-export async function viewer(searchCur?: string | null) {
-  const h = await headers();
-  const c = await cookies();
-  const country = (h.get("x-vercel-ip-country") || c.get("keepsake.cc")?.value || "IN").toUpperCase();
-  const cur = (searchCur && isFiat(searchCur) && searchCur) || c.get("keepsake.cur")?.value || fiatForCountry(country);
-  return { country, fiat: (isFiat(cur) ? cur : "usd").toLowerCase() };
+/** The viewer, read from the route key the proxy picked ("fiat.COUNTRY[.basket]"), so pages stay static/ISR. */
+export function viewerFrom(vc: string) {
+  const [f, cc, basket] = decodeURIComponent(vc).split(".");
+  return { fiat: f && isFiat(f) ? f.toLowerCase() : "usd", country: (cc || "IN").toUpperCase().slice(0, 2), basket: basket || null };
 }
+
+/** Pages are regenerated at most this often (seconds); the CDN serves the stored copy in between. */
+export const ISR_SECONDS = 300;
 
 export type ShelfItem = {
   basket: Pick<Basket, "id" | "plain" | "short" | "what" | "family">;

@@ -45,7 +45,7 @@ export default function PotClient(p: { slug: string; gift: string; organiser: st
       const r = await post<{ signature: string }>(`/api/pot/${p.slug}`, { action: "submit", contributor: w.publicKey.toBase58(), usd, tx });
       setFresh(r.signature);
       setNote("");
-      const j = await (await fetch(`/api/pot/${p.slug}?fiat=${p.fiat}`, { cache: "no-store" })).json();
+      const j = await (await fetch(`/api/pot/${p.slug}?fiat=${p.fiat}&_=${Date.now()}`, { cache: "no-store" })).json();
       setWall(j.wall);
       router.refresh();
     } catch (e) {

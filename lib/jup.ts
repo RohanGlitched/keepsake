@@ -15,18 +15,17 @@ export async function quoteUsdcTo(mint: string, usd: number): Promise<QuoteResul
   if (mint === USDC_MINT) return { outRaw: BigInt(Math.round(usd * 1e6)), impactPct: 0, route: "no swap", hops: 0, fetchedAt: Date.now() };
   const amount = Math.round(usd * 1e6);
   const key = `${mint}:${amount}`;
-  const hit = cacheGet<JupQuote>("jup", key);
+  const hit = await cacheGet<JupQuote>("jup", key, 60_000);
   let q = hit && Date.now() - hit.fetchedAt < 60_000 ? hit.data : null;
   let fetchedAt = hit?.fetchedAt ?? 0;
   if (!q) {
     try {
       const res = await fetch(`${JUP}/quote?inputMint=${USDC_MINT}&outputMint=${mint}&amount=${amount}&slippageBps=50&swapMode=ExactIn`, {
-        cache: "no-store",
         signal: AbortSignal.timeout(8000),
       });
       if (res.ok) {
         q = (await res.json()) as JupQuote;
-        fetchedAt = cacheSet("jup", key, q).fetchedAt;
+        fetchedAt = (await cacheSet("jup", key, q)).fetchedAt;
       }
     } catch {
       /* fall through to stale */
