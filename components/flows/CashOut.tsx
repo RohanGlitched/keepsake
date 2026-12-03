@@ -2,7 +2,9 @@
 // The receiver's ending: "if this were real, selling today returns about X after costs" from a read-only
 // Jupiter sell quote (via /api/quote), plain steps, and a practice cash-out receipt. Nothing is sold.
 import { useState } from "react";
-import { formatFiat } from "@/lib/fiat";
+import { countryName, fiatForCountry, fiatName, formatFiat } from "@/lib/fiat";
+import Details from "./Details";
+import { fiatWord } from "./copy";
 import "./flows.css";
 
 export type GiftQuote = {
@@ -28,22 +30,32 @@ export function useGiftQuote(basket: string, usd: number | null, country: string
   return { q, state, load };
 }
 
-export default function CashOut({ q, state, load, usdNow, valueNow, fiat, tokenLabel }: { q: GiftQuote | null; state: "idle" | "loading" | "done" | "fail"; load: () => void; usdNow: number | null; valueNow: number | null; fiat: string; tokenLabel: string }) {
+const BANK: Record<string, string> = { IN: "UPI or a bank transfer", NG: "a bank transfer", AE: "a bank transfer", PH: "GCash or a bank transfer", KE: "M-Pesa or a bank transfer", ID: "a bank transfer or e-wallet", GB: "a bank transfer", US: "a bank transfer (ACH)" };
+
+export default function CashOut({ q, state, load, usdNow, valueNow, fiat, country, tokenLabel }: { q: GiftQuote | null; state: "idle" | "loading" | "done" | "fail"; load: () => void; usdNow: number | null; valueNow: number | null; fiat: string; country: string; tokenLabel: string }) {
   const [shown, setShown] = useState(false);
   const co = q?.cashOut;
   const at = co?.fetchedAt ? new Date(co.fetchedAt) : null;
+  const cn = countryName(country);
+  const local = fiatWord(fiatName(fiatForCountry(country))).many;
+  const bank = BANK[country] ?? "your bank's usual transfer";
+  // Never show more than the gift is worth: a quote a cent above the gift is rounding, not a gain.
+  const getUsd = co ? Math.min(co.receiveUsd, co.usd) : 0;
   return (
-    <div className="fl-card fl-cash">
-      <h3>Turn it into money</h3>
-      <p className="muted">Selling means swapping the gift for dollars on Solana, then moving those dollars to a bank or an exchange. This is how it goes.</p>
-      <ol className="fl-steps-n">
-        <li><span><strong>Sell it for dollars.</strong> One tap. You see the cost first and confirm.</span></li>
-        <li><span><strong>Send the dollars to an exchange or bank app</strong> that accepts USDC on Solana. It gives you a deposit address to paste.</span></li>
-        <li><span><strong>Withdraw to your bank</strong> in your own currency, the way you normally do.</span></li>
-      </ol>
-      {!shown ? (
-        <button className="btn btn-quiet" onClick={() => { load(); setShown(true); }}>Try a practice cash-out</button>
-      ) : (
+    <div className="fl-cash">
+      <p className="muted">Selling means swapping the gift for dollars on Solana, then moving those dollars to a bank. Nothing is sold in this practice version, but here is what it would look like.</p>
+      <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+        {!shown && <button className="btn btn-quiet" onClick={() => { load(); setShown(true); }}>Try a practice cash-out</button>}
+      </div>
+      <Details title={`Show me how, in ${cn}`}>
+        <ol className="fl-steps-n">
+          <li><span><strong>Sell the gift for dollars.</strong> One tap here. You see the cost first and confirm.</span></li>
+          <li><span><strong>Open an exchange app that serves {cn}</strong> and accepts USDC on the Solana network. Choose Deposit, then USDC, then Solana, and copy the address it shows. Send your dollars to that address.</span></li>
+          <li><span><strong>Sell the USDC for {local}</strong> inside the exchange, and withdraw to your bank with {bank}.</span></li>
+        </ol>
+        <p className="small muted">Exchanges differ by country and change their rules, so check that yours accepts USDC on Solana before you send anything. Keepsake does not run an exchange and earns nothing from this step.</p>
+      </Details>
+      {shown && (
         <div className="fl-receipt" role="status" aria-live="polite">
           <span className="stamp">Practice cash-out. Nothing was sold.</span>
           {state === "loading" && <span className="muted">Asking the market what it would pay…</span>}
@@ -51,11 +63,11 @@ export default function CashOut({ q, state, load, usdNow, valueNow, fiat, tokenL
           {state === "done" && co && (
             <>
               <div className="rrow"><span>The gift today</span><span>{formatFiat(valueNow, fiat)}{usdNow != null && fiat !== "usd" ? ` (about $${usdNow.toFixed(2)})` : ""}</span></div>
-              <div className="rrow"><span>Cost of selling</span><span>{co.costPct <= 0.005 ? "about nothing" : `${co.costPct.toFixed(2)}%`}</span></div>
-              <div className="rrow tot"><span>You would get about</span><span>${co.receiveUsd.toFixed(2)}</span></div>
+              <div className="rrow"><span>Cost of selling</span><span>{co.costPct <= 0.05 ? "about nothing" : `${co.costPct.toFixed(2)}%`}</span></div>
+              <div className="rrow tot"><span>You would get about</span><span>${getUsd.toFixed(2)}</span></div>
               <span className="small muted">
-                If this were real, selling today gives about ${co.receiveUsd.toFixed(2)} in dollars after costs. Priced on the real {tokenLabel || "token"}
-                {co.route ? `, through ${co.route}` : ""}
+                If this were real, selling today gives about ${getUsd.toFixed(2)} in dollars after costs, from the live market for {tokenLabel || "this token"}
+                {co.route ? ` (through ${co.route})` : ""}
                 {at ? `, at ${at.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "UTC" })} UTC` : ""}. Practice gifts cannot be sold, so no money moved.
               </span>
             </>

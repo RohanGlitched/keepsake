@@ -6,7 +6,9 @@ import { COUNTRIES, countryName, fiatForCountry, fiatName, formatFiat } from "@/
 import { formatTokenAmount } from "@/lib/amount";
 import type { AssetFamily } from "@/lib/catalogue";
 import { assetForBasket, ASSET_META, MarkGlyph } from "@/components/Pass";
-import { OCCASIONS, occasionById, PLAIN, PRACTICE_LINE } from "@/components/flows/copy";
+import { OCCASIONS, occasionById, PLAIN, PRACTICE_LINE, fiatWord } from "@/components/flows/copy";
+import { PassLine, MiniLine, usePriceLine } from "@/components/flows/PriceLine";
+import { PRACTICE } from "@/lib/catalogue";
 import { STEP_LABELS, STEP_ORDER, wrapGift, type Step, type Wrapped } from "@/components/flows/wrapGift";
 import SharePanel from "@/components/flows/SharePanel";
 import Details from "@/components/flows/Details";
@@ -32,7 +34,8 @@ const FIN_BG: Record<string, string> = {
 
 export default function SendFlow({ baskets, fiat, country, rate, initialBasket }: { baskets: B[]; fiat: string; country: string; rate: number | null; initialBasket: string; fetchedAt: number }) {
   const [step, setStep] = useState(0);
-  const [occasion, setOccasion] = useState("birthday");
+  const [occasion, setOccasion] = useState("");
+  const [showWhy, setShowWhy] = useState(false);
   const [basket, setBasket] = useState(initialBasket);
   const [amount, setAmount] = useState(() => String(rate ? Math.round(25 * rate) : 25));
   const [name, setName] = useState("");
@@ -62,7 +65,14 @@ export default function SendFlow({ baskets, fiat, country, rate, initialBasket }
   const amountOk = Number.isFinite(usd) && usd >= 5 && usd <= 100;
   const b = baskets.find((x) => x.id === basket)!;
   const rfiat = fiatForCountry(rc);
-  const occ = occasionById(occasion);
+  const occ = occasionById(occasion || "just-because");
+  const line = usePriceLine(PRACTICE[basket]?.mirrors, fiat, 30);
+  const money = (n: number) => formatFiat(n, fiat, { whole: true });
+  const minLocal = Math.ceil(5 * (rate ?? 1));
+  const maxLocal = Math.floor(100 * (rate ?? 1));
+  const niceRound = (v: number) => { const st = v >= 5000 ? 500 : v >= 1000 ? 100 : v >= 100 ? 10 : 1; return Math.round(v / st) * st; };
+  const chipVals = Array.from(new Set([10, 25, 50].map((u) => Math.min(Math.max(niceRound(u * (rate ?? 1)), minLocal), maxLocal)).concat(maxLocal)));
+  const they = name.trim() ? name.trim() : "they";
   const who = name.trim() || "them";
   const asset = assetForBasket(basket);
   // The dropdown always contains the current country, so the text under it can never disagree with it.
@@ -89,7 +99,7 @@ export default function SendFlow({ baskets, fiat, country, rate, initialBasket }
   const eligible = !!quote && (quote.eligibility.ok || !!quote.eligibility.swapTo);
   const checks: boolean[] = [amountOk && !!quote && quote.status !== "blocked", name.trim().length > 0 && eligible, !usePass || !passphraseProblem(pass), !seal || unlockTs > Date.now() / 1000, true];
   const canNext = checks[step];
-  const range = `${formatFiat(Math.ceil(5 * (rate ?? 1)), fiat)} to ${formatFiat(Math.floor(100 * (rate ?? 1)), fiat)}`;
+  const range = `${money(Math.ceil(5 * (rate ?? 1)))} to ${money(Math.floor(100 * (rate ?? 1)))}`;
   // Why Continue is off, in words, right above the button.
   const why: (string | null)[] = [
     amountOk ? (quote ? null : qErr ?? "Getting a live price. This takes a second.") : `Pick an amount from ${range}. Gifts are limited to that range while Keepsake is in beta.`,
@@ -99,7 +109,7 @@ export default function SendFlow({ baskets, fiat, country, rate, initialBasket }
     null,
   ];
   const reason = canNext ? null : why[step];
-  const go = (n: number) => { moved.current = true; setStep((x) => Math.max(0, Math.min(STEPS.length - 1, x + n))); };
+  const go = (n: number) => { moved.current = true; setShowWhy(false); setStep((x) => Math.max(0, Math.min(STEPS.length - 1, x + n))); };
 
   const wrap = async (kind: "device" | "phantom") => {
     setErr(null);
@@ -107,7 +117,7 @@ export default function SendFlow({ baskets, fiat, country, rate, initialBasket }
       const w = kind === "phantom" ? await phantomWallet() : deviceWallet(true)!;
       setWallet(w);
       const out = await wrapGift({
-        wallet: w, basket, usd, country: rc, name: name.trim(), from: from.trim(), message: message.trim(), occasion, design, unlockTs, passphrase: usePass ? pass : undefined, basketShort: b.short,
+        wallet: w, basket, usd, country: rc, name: name.trim(), from: from.trim(), message: message.trim(), occasion: occasion || "just-because", design, unlockTs, passphrase: usePass ? pass : undefined, basketShort: b.short,
       }, setProgress);
       setDone(out);
       setProgress(null);
@@ -122,7 +132,7 @@ export default function SendFlow({ baskets, fiat, country, rate, initialBasket }
   const miniAmt = amountOk ? formatFiat(quote?.recipientFiat?.amount != null && rfiat === fiat ? quote.recipientFiat.amount : Number(amount), fiat) : "—";
   const mini = (
     <div className="fl-mini" aria-hidden="true" style={{ ["--mc" as string]: (FIN_BG[asset] ?? FIN_COLOR[asset]) }}>
-      <i style={{ background: (FIN_BG[asset] ?? FIN_COLOR[asset]) }} />
+      <i style={{ background: (FIN_BG[asset] ?? FIN_COLOR[asset]) }}><MiniLine vals={line} color="#fff" /></i>
       <span><b>{miniAmt}</b> of {quote?.eligibility.swapTo ? "gold" : b.short}</span>
       <span className="s">{name ? `for ${name}` : "for someone special"}{quote ? `, you pay ${formatFiat(quote.fees.totalUsd * (rate ?? 1), fiat)}` : ""}</span>
     </div>
@@ -134,12 +144,13 @@ export default function SendFlow({ baskets, fiat, country, rate, initialBasket }
           <span className="pass-brand"><i><MarkGlyph /></i>{ASSET_META[asset].name}</span>
           <span className="pill">Preview</span>
         </div>
+        <PassLine vals={line} />
         <div className="pass-bot">
           <div>
             <div className="pass-for">{name ? `For ${name}` : "For someone special"}</div>
             <div className="pass-amt" style={{ ["--s" as string]: "0.9" }}>{amountOk ? formatFiat(quote?.recipientFiat?.amount != null && rfiat === fiat ? quote.recipientFiat.amount : Number(amount), fiat) : "—"}</div>
           </div>
-          <div className="pass-side">{seal && unlockTs > 0 ? <>Opens<small>{new Date(unlockTs * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })}</small></> : <>{occ.label}</>}</div>
+          <div className="pass-side">{seal && unlockTs > 0 ? <>Opens<small>{new Date(unlockTs * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })}</small></> : <>{occasion ? occ.label : "Practice"}</>}</div>
         </div>
       </div>
       <div className="fl-card">
@@ -147,8 +158,8 @@ export default function SendFlow({ baskets, fiat, country, rate, initialBasket }
         <p className="muted">{amountOk ? `${formatFiat(Number(amount), fiat)} of ${quote?.eligibility.swapTo ? "gold" : b.short}` : "Pick an amount"}{name ? `, for ${name}` : ""}</p>
         {quote ? (
           <dl className="fl-kv">
-            <dt>Keepsake fee</dt><dd>{formatFiat(quote.fees.feeUsd * (rate ?? 1), fiat)}</dd>
-            <dt>Delivery (network) charge</dt><dd>{formatFiat(quote.fees.postageUsd * (rate ?? 1), fiat)}</dd>
+            <dt>Keepsake fee (1%, at least 25 cents)</dt><dd>{formatFiat(quote.fees.feeUsd * (rate ?? 1), fiat)}</dd>
+            <dt>Network delivery (fixed, 25 cents)</dt><dd>{formatFiat(quote.fees.postageUsd * (rate ?? 1), fiat)}</dd>
             <dt><strong>You pay</strong></dt><dd><strong>{formatFiat(quote.fees.totalUsd * (rate ?? 1), fiat)}</strong></dd>
             <dt>{name || "They"} will see</dt><dd>{quote.recipientFiat?.amount != null ? `about ${formatFiat(quote.recipientFiat.amount, rfiat)}` : "a live price once it is wrapped"}</dd>
           </dl>
@@ -188,15 +199,15 @@ export default function SendFlow({ baskets, fiat, country, rate, initialBasket }
             <>
               <h1 ref={h1Ref} tabIndex={-1}>What would you like to give?</h1>
               <div className="field">
-                <label htmlFor="amt">How much, in {fiatName(fiat)}</label>
+                <label htmlFor="amt">How much, in {fiatWord(fiatName(fiat)).many}</label>
                 <div className="money-input">
-                  <input id="amt" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ""))} aria-describedby="amt-hint" />
+                  <input id="amt" inputMode="decimal" value={amount ? Number(amount).toLocaleString("en", { maximumFractionDigits: 2 }) + (amount.endsWith(".") ? "." : "") : ""} onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ""))} onBlur={() => setShowWhy(true)} aria-describedby="amt-hint" />
                   <span className="cur">{fiat.toUpperCase()}</span>
                 </div>
                 <span id="amt-hint" className="hint">{amountOk ? `That is $${usd.toFixed(2)}. ` : ""}Gifts are {range} during the beta.</span>
               </div>
               <div className="chips" role="group" aria-label="Quick amounts">
-                {[10, 25, 50, 100].map((u) => <button key={u} className="chip" aria-pressed={Math.abs(usd - u) < 0.5} onClick={() => setAmount(String(Math.round(u * (rate ?? 1))))}>{formatFiat(Math.round(u * (rate ?? 1)), fiat)}</button>)}
+                {chipVals.map((n) => <button key={n} className="chip" aria-pressed={Math.abs(Number(amount) - n) < 1} onClick={() => setAmount(String(n))}>{money(n)}</button>)}
               </div>
               <ul className="fl-pick" aria-label="What to give">
                 {baskets.map((x) => {
@@ -205,7 +216,7 @@ export default function SendFlow({ baskets, fiat, country, rate, initialBasket }
                     <li key={x.id}>
                       <button aria-pressed={basket === x.id} aria-disabled={!x.practice} onClick={() => x.practice && setBasket(x.id)} style={{ ["--fin" as string]: FIN_COLOR[a] }}>
                         <span className="t">{x.plain}</span>
-                        <span className="s">{x.practice ? `Live price ${formatFiat(x.price, fiat)} a unit` : "Not in the practice version yet"}</span>
+                        <span className="s">{x.practice ? `Live price ${formatFiat(x.price, fiat)} per ${x.family === "gold" ? "ounce" : x.family === "stock" ? "share" : x.family === "bitcoin" ? "coin" : "dollar"}` : "Not in the practice version yet"}</span>
                       </button>
                     </li>
                   );
@@ -219,7 +230,7 @@ export default function SendFlow({ baskets, fiat, country, rate, initialBasket }
               <h1 ref={h1Ref} tabIndex={-1}>Who is it for?</h1>
               <div className="field">
                 <label htmlFor="nm">Their first name</label>
-                <input id="nm" className="input" value={name} onChange={(e) => setName(e.target.value.slice(0, 40))} placeholder="For example, Maya" autoComplete="off" />
+                <input id="nm" className="input" value={name} onChange={(e) => setName(e.target.value.slice(0, 40))} onBlur={() => setShowWhy(true)} placeholder="For example, Maya" autoComplete="off" />
                 <span className="hint">It goes on the gift tag. It is scrambled so only someone with the link can read it.</span>
               </div>
               <div className="field">
@@ -228,7 +239,7 @@ export default function SendFlow({ baskets, fiat, country, rate, initialBasket }
                   {countries.map((c) => <option key={c.code} value={c.code}>{c.name} ({fiatName(fiatForCountry(c.code))})</option>)}
                 </select>
                 <span className="hint">We ask because some countries cannot hold some gifts, and because it sets the currency {who === "them" ? "they" : name.trim()} see first.</span>
-                <span className="hint" role="status">If {who} opens it in {countryName(rc)}, the gift shows in {fiatName(rfiat)}. {who === "them" ? "They" : name.trim()} can switch currency on the gift page.</span>
+                <span className="hint" role="status">If {they} {name.trim() ? "opens" : "open"} it in {countryName(rc)}, the gift shows in {fiatWord(fiatName(rfiat)).many}. {name.trim() ? name.trim() : "They"} can switch currency on the gift page.</span>
               </div>
               {quote && !quote.eligibility.ok && <div className="fl-note"><p>{quote.eligibility.reason}</p></div>}
             </>
@@ -239,7 +250,7 @@ export default function SendFlow({ baskets, fiat, country, rate, initialBasket }
               <div className="field">
                 <span className="label" id="occ-l">Occasion (optional)</span>
                 <div className="chips" role="group" aria-labelledby="occ-l">
-                  {OCCASIONS.map((o) => <button key={o.id} className="chip" aria-pressed={occasion === o.id} onClick={() => setOccasion(o.id)}>{o.label}</button>)}
+                  {OCCASIONS.map((o) => <button key={o.id} className="chip" aria-pressed={occasion === o.id} onClick={() => setOccasion(occasion === o.id ? "" : o.id)}>{o.label}</button>)}
                 </div>
               </div>
               <div className="field">
@@ -321,10 +332,10 @@ export default function SendFlow({ baskets, fiat, country, rate, initialBasket }
               {err && <div className="fl-error" role="alert"><p>{err}</p><p className="small">Nothing was sent. Tap Wrap the gift to try again.</p></div>}
             </>
           )}
-          {reason && <p className="fl-why" id="why" role="status">{reason}</p>}
+          {reason && showWhy && <p className="fl-why" id="why" role="status">{reason}</p>}
           <div className="fl-bar">
             <button className="btn btn-quiet" onClick={() => step > 0 && !progress && go(-1)} aria-disabled={step === 0 || !!progress}>Back</button>
-            {step < STEPS.length - 1 && <button className="btn btn-primary" onClick={() => canNext && go(1)} aria-disabled={!canNext} aria-describedby={reason ? "why" : undefined}>Continue</button>}
+            {step < STEPS.length - 1 && <button className="btn btn-primary" onClick={() => (canNext ? go(1) : setShowWhy(true))} aria-disabled={!canNext} aria-describedby={reason && showWhy ? "why" : undefined}>Continue</button>}
           </div>
         </div>
       </div>

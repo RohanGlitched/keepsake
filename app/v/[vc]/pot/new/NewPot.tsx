@@ -8,6 +8,7 @@ import { claimLinkFile, deviceWallet, downloadTextFile, hasPhantom, phantomWalle
 import { post, saveGift, signServerTx } from "@/lib/client";
 import { dialToUrl, potActionUrl, solanaPayUrl } from "@/lib/actions";
 import Details from "@/components/flows/Details";
+import DatePick from "@/components/flows/DatePick";
 import IssuerNote from "@/components/flows/IssuerNote";
 import { PRACTICE_LINE } from "@/components/flows/copy";
 import "@/components/flows/flows.css";
@@ -116,8 +117,7 @@ export default function NewPot({ country }: { country: string }) {
         <div className="chips" role="group" aria-label="Occasion">{OCC.map(([id, l]) => <button key={id} className="chip" aria-pressed={occasion === id} onClick={() => setOccasion(id)}>{l}</button>)}</div>
       </div>
       <div className="field">
-        <label htmlFor="pd">The day</label>
-        <input id="pd" type="date" className="input" value={date} onChange={(e) => setDate(e.target.value)} min={new Date().toISOString().slice(0, 10)} />
+        <DatePick label="The day" value={date} onChange={setDate} />
         <label className="fl-check">
           <input type="checkbox" checked={seal} onChange={(e) => setSeal(e.target.checked)} />
           <span>Lock the pot until this day</span>

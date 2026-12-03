@@ -12,7 +12,7 @@ export default async function NewPotPage({ params }: { params: Promise<{ vc: str
       <section className="table-band" style={{ padding: "40px 0 32px" }}>
         <div className="col stack">
           <h1>Start a group pot</h1>
-          <p className="lede">One link and one QR for the invitation. In one sentence: friends put money into one shared gift, and the couple opens it on the day. In this practice version guests chip in from their phones with no wallet; the real version takes dollars (USDC) from a Solana wallet, and card payment is planned.</p>
+          <p className="lede">Friends put money into one shared gift, and the couple opens it on the day. You get one link and one QR for the invitation.</p>
         </div>
       </section>
       <section className="fl-page" style={{ paddingTop: 32 }}>

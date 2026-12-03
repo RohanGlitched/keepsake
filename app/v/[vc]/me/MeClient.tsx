@@ -87,6 +87,7 @@ export default function MeClient({ fiat }: { fiat: string }) {
           return <button key={id} role="tab" className="chip" aria-selected={tab === id} aria-controls="me-panel" id={`me-tab-${id}`} onClick={() => setTab(id)}>{l}{saved ? ` (${n})` : ""}</button>;
         })}
       </div>
+      <div role="tabpanel" id="me-panel" aria-labelledby={`me-tab-${tab}`} className="stack" style={{ gap: 22 }}>
       {loadErr && <div className="error-box" role="alert"><p>{loadErr}</p></div>}
       {done && <p className="small" role="status">Cancelled. The tokens are back in your wallet. <a href={done} target="_blank" rel="noreferrer">See it on chain</a></p>}
 
@@ -95,7 +96,7 @@ export default function MeClient({ fiat }: { fiat: string }) {
       ) : rows.length === 0 ? (
         <Empty tab={tab} />
       ) : (
-        <ul className="me-list" role="tabpanel" id="me-panel" aria-labelledby={`me-tab-${tab}`}>
+        <ul className="me-list">
           {rows.map((g) => {
             const st = status[g.gift];
             const frag = g.link.includes("#") ? g.link.split("#")[1] : null;
@@ -131,6 +132,7 @@ export default function MeClient({ fiat }: { fiat: string }) {
           })}
         </ul>
       )}
+      </div>
 
       {confirm && (
         <Sheet title="Cancel this gift" onClose={() => !busy && setConfirm(null)}>

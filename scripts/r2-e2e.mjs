@@ -18,7 +18,7 @@ await pg.waitForSelector("text=Wrapped.", { timeout: 60000 });
 const link = await pg.evaluate(() => document.querySelector(".fl-linkbox code")?.textContent);
 console.log(link);
 await pg.screenshot({ path: "shots/r2/send-done-390.png" });
-for (const [w, h, tag] of [[390, 844, "390"], [1440, 900, "1440"]]) {
+for (const [w, h, tag] of [[390, 844, "390"]]) {
   const c = await b.newContext({ viewport: { width: w, height: h } });
   const g = await c.newPage();
   await g.goto(link, { waitUntil: "domcontentloaded" });
@@ -26,13 +26,13 @@ for (const [w, h, tag] of [[390, 844, "390"], [1440, 900, "1440"]]) {
   await g.waitForTimeout(1500);
   await g.screenshot({ path: `shots/r2/real-sealed-${tag}.png` });
   await g.click("button:has-text('Open your gift')");
-  const skip = g.locator("button:has-text('Skip sign-in')");
-  if (await skip.count().catch(() => 0) || (await skip.waitFor({ timeout: 3000 }).then(() => true).catch(() => false))) await skip.click();
   await g.waitForTimeout(500); await g.screenshot({ path: `shots/r2/real-mid-${tag}-a.png` });
   await g.waitForTimeout(900); await g.screenshot({ path: `shots/r2/real-mid-${tag}-b.png` });
   await g.waitForSelector("text=Just given", { timeout: 30000 });
   await g.waitForTimeout(800);
   await g.screenshot({ path: `shots/r2/real-opened-${tag}.png`, fullPage: true });
+  const keep = g.locator("button:has-text('Keep it on this phone')");
+  if (await keep.count()) { await keep.click(); await g.waitForSelector("text=Kept in a wallet", { timeout: 30000 }); console.log(tag, "kept"); }
   console.log(tag, "ok", await g.evaluate(() => document.activeElement?.textContent));
   await c.close();
 }

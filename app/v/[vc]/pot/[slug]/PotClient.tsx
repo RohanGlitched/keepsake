@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import QRCode from "qrcode";
 import { deviceWallet, hasPhantom, phantomWallet, type GiftWallet } from "@/lib/wallet";
@@ -33,7 +33,23 @@ export default function PotClient(p: { head: Head; slug: string; gift: string; o
   const [total, setTotal] = useState<number | null>(p.head.total);
   const [guests, setGuests] = useState(p.head.guests);
   const [ui, setUi] = useState(p.head.ui);
-  const take = (j: { wall: Slip[]; potClosed: boolean; total: number | null; contributors: number; tokenUi: number }) => { setWall(j.wall); setClosed(j.potClosed); if (j.total != null) setTotal(j.total); setGuests(Math.max(j.contributors ?? 0, j.wall.length)); if (j.tokenUi != null) setUi(j.tokenUi); };
+  // Right after our own chip-in the chain can lag behind: keep the larger of what we know and what the server says.
+  const hold = useRef({ until: 0, total: 0, guests: 0 });
+  const take = (j: { wall: Slip[]; potClosed: boolean; total: number | null; contributors: number; tokenUi: number }) => {
+    setWall(j.wall);
+    setClosed(j.potClosed);
+    const holding = Date.now() < hold.current.until;
+    if (j.total != null) setTotal(holding ? Math.max(j.total, hold.current.total) : j.total);
+    const g = Math.max(j.contributors ?? 0, j.wall.length);
+    setGuests(holding ? Math.max(g, hold.current.guests) : g);
+    if (j.tokenUi != null) setUi((u) => (holding ? Math.max(u, j.tokenUi) : j.tokenUi));
+  };
+  const bump = () => {
+    const nt = (total ?? 0) + usd * rate;
+    hold.current = { until: Date.now() + 30_000, total: nt, guests: guests + 1 };
+    setTotal(nt);
+    setGuests(guests + 1);
+  };
   const [cancelled, setCancelled] = useState(false);
   const [share, setShare] = useState<{ link: string; qr: string; payQr: string; blink: string } | null>(null);
   const [copied, setCopied] = useState(false);
@@ -48,12 +64,14 @@ export default function PotClient(p: { head: Head; slug: string; gift: string; o
     Promise.all([QRCode.toDataURL(link, { margin: 1, width: 320, color: { dark: "#0f1222", light: "#ffffff" } }), QRCode.toDataURL(solanaPayUrl(action), { margin: 1, width: 320, color: { dark: "#0f1222", light: "#ffffff" } })])
       .then(([qr, payQr]) => setShare({ link, qr, payQr, blink: dialToUrl(action) }))
       .catch(() => {});
-    const t = setInterval(async () => {
+    const poll = async () => {
       try {
-        const r = await fetch(`/api/pot/${p.slug}?fiat=${p.fiat}`, { cache: "no-store" });
+        const r = await fetch(`/api/pot/${p.slug}?fiat=${p.fiat}&_=${Date.now()}`, { cache: "no-store" });
         if (r.ok) take(await r.json());
       } catch {}
-    }, 10_000);
+    };
+    poll();
+    const t = setInterval(poll, 10_000);
     return () => clearInterval(t);
   }, [p.slug, p.fiat]);
 
@@ -71,6 +89,7 @@ export default function PotClient(p: { head: Head; slug: string; gift: string; o
       const r = await post<{ signature: string }>("/api/practice/chip", { slug: p.slug, usd, name: name.trim() || "A guest", note: note.trim(), country: p.country });
       setFresh(r.signature);
       setNote("");
+      bump();
       await refresh();
     } catch (e) {
       setErr((e as Error).message);
@@ -92,6 +111,7 @@ export default function PotClient(p: { head: Head; slug: string; gift: string; o
       const r = await post<{ signature: string }>(`/api/pot/${p.slug}`, { action: "submit", contributor: w.publicKey.toBase58(), usd, tx });
       setFresh(r.signature);
       setNote("");
+      bump();
       await refresh();
     } catch (e) {
       setErr((e as Error).message);
@@ -184,6 +204,14 @@ export default function PotClient(p: { head: Head; slug: string; gift: string; o
           <p className="small fl-faint">{PRACTICE_LINE} You are chipping in practice money, and it shows on the wall like a real one.</p>
           {fresh && <p className="fl-note" role="status"><span><strong>It is in the pot.</strong> Your slip is on the wall below. <a href={`https://explorer.solana.com/tx/${fresh}?cluster=devnet`} target="_blank" rel="noreferrer">See it on the Solana test network</a></span></p>}
           {err && <div className="fl-error" role="alert"><p>{err}</p></div>}
+          <Details title="How a guest pays for real">
+            <ol className="fl-steps-n">
+              <li><span><strong>Get dollars as USDC.</strong> Buy USDC on a crypto exchange that serves your country.</span></li>
+              <li><span><strong>Send it on the Solana network</strong> to this pot: scan the payment code below with a wallet app, or open the chip-in as a Blink.</span></li>
+              <li><span><strong>Your name lands on the wall</strong> with your note, and the pot total goes up.</span></li>
+            </ol>
+            <p className="small muted">Card and bank payment are planned, not built yet. Practice chip-ins above need none of this.</p>
+          </Details>
           <Details title="Other ways to chip in">
             <p className="small muted">If you already use a Solana wallet, you can chip in from it. The real version takes dollars (USDC) from a Solana wallet. Paying by card or bank is planned, not built yet.</p>
             {phantom && <button className="btn btn-quiet" onClick={() => chipWallet("phantom")} disabled={!!busy}>Chip in with Phantom (test network)</button>}
