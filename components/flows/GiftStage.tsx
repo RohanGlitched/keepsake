@@ -1,7 +1,8 @@
 "use client";
-// The gift ceremony: a sealed pass tied with a ribbon and bow. Opening takes about 2.7 seconds:
-// the bow loosens and the ribbon slides away (1 s), the pass lifts, its price line draws and the amount counts up.
-// Reduced motion skips the ribbon and swaps straight to the opened pass with a short fade.
+// The gift ceremony: a sealed pass under frosted glass that hides the amount and the price line, with the sender's
+// name crisp on top. Opening takes about 2.5 s: the frost clears left to right while the real price history draws
+// itself across the pass, the amount counts up, and the pass settles with a small lift. The price line is the
+// only flourish. Reduced motion clears the frost at once with a short fade.
 import { useEffect, useRef, useState } from "react";
 import Pass, { type PassProps } from "@/components/Pass";
 import "./flows.css";
@@ -9,7 +10,9 @@ import "./flows.css";
 type Props = Omit<PassProps, "state" | "onOpened" | "autoplay"> & {
   phase: "closed" | "opening" | "opened";
   onOpened: () => void;
-  /** Gifts that cannot be opened (cancelled, paused) are shown without a bow. */
+  /** The sender's name, shown crisp on the frosted pass. */
+  from?: string | null;
+  /** Gifts that cannot be opened (cancelled, paused) are shown without frost. */
   tied?: boolean;
 };
 
@@ -17,35 +20,36 @@ const reduced = () => {
   try { return matchMedia("(prefers-reduced-motion: reduce)").matches; } catch { return false; }
 };
 
-export default function GiftStage({ phase, onOpened, tied = true, ...pass }: Props) {
+export default function GiftStage({ phase, onOpened, tied = true, from, ...pass }: Props) {
   const [wrap, setWrap] = useState<"tied" | "untying" | "free">(phase === "opened" || !tied ? "free" : "tied");
-  const timer = useRef<number>(0);
+  const [passOpen, setPassOpen] = useState(phase === "opened");
+  const timers = useRef<number[]>([]);
   useEffect(() => {
-    window.clearTimeout(timer.current);
-    if (phase === "closed") { setWrap(tied ? "tied" : "free"); return; }
-    if (wrap === "free") return;
-    if (reduced()) { setWrap("free"); return; }
+    timers.current.forEach(clearTimeout);
+    timers.current = [];
+    if (phase === "closed") { setWrap(tied ? "tied" : "free"); setPassOpen(false); return; }
+    if (wrap === "free") { setPassOpen(true); return; }
+    if (reduced()) { setWrap("free"); setPassOpen(true); return; }
+    // About 2.5 s: the frost clears from left to right (1.5 s) while, a moment in, the real price line draws and the
+    // amount counts up; the pass then settles with a small lift.
     setWrap("untying");
-    timer.current = window.setTimeout(() => setWrap("free"), 1000);
-    return () => window.clearTimeout(timer.current);
+    timers.current.push(window.setTimeout(() => setPassOpen(true), 400), window.setTimeout(() => setWrap("free"), 1800));
+    return () => { timers.current.forEach(clearTimeout); timers.current = []; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, tied]);
 
   return (
     <div className={`gs${wrap === "untying" ? " is-untying" : ""}${phase === "opened" ? " is-open" : ""}`} data-wrap={wrap}>
       <div className="gs-lift">
-        <Pass {...pass} state={wrap === "free" && phase !== "closed" ? "opened" : "sealed"} onOpened={onOpened} />
+        <Pass {...pass} state={passOpen && phase !== "closed" ? "opened" : "sealed"} onOpened={onOpened} />
         {wrap !== "free" && (
           <div className="gs-wrap" aria-hidden="true">
-            <i className="gs-rib gs-v" />
-            <i className="gs-rib gs-h" />
-            <svg className="gs-bow" viewBox="0 0 120 84" fill="none">
-              <path className="gs-loop l" d="M60 46C44 20 14 12 12 30c-2 16 28 20 48 16Z" />
-              <path className="gs-loop r" d="M60 46c16-26 46-34 48-16 2 16-28 20-48 16Z" />
-              <path className="gs-tail l" d="M56 50 40 78l14-6 8 8 4-30Z" />
-              <path className="gs-tail r" d="M64 50l16 28-14-6-8 8-4-30Z" />
-              <rect className="gs-knot" x="49" y="37" width="22" height="20" rx="7" />
-            </svg>
+            <div className="gs-frost">
+              <span className="gs-from">
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="2" /><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" /></svg>
+                {from ? `From ${from}` : "A sealed gift"}
+              </span>
+            </div>
           </div>
         )}
       </div>

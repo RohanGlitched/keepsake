@@ -262,7 +262,7 @@ function GiftInner({ view, viewerCountry, realToken, verdict, links, homes }: Pr
             {stockBarred && <p className="fl-note"><span><strong>Sent as gold.</strong> Tokenised stocks aren&apos;t offered where you live, so a stock gift to {countryName(v.meta.recipientCountry)} is sent as gold instead.</span></p>}
           </div>
 
-          <div className="fl-gift-a">
+          <div className={`fl-gift-a${phase === "opened" ? "" : " stick"}`}>
             <CurrencyChips value={fiat} />
             {unlockable && (
               <GiftStage
@@ -277,6 +277,7 @@ function GiftInner({ view, viewerCountry, realToken, verdict, links, homes }: Pr
                 forLine={`For ${to}${from ? `, from ${from}` : ""}`}
                 big
                 phase={phase}
+                from={from}
                 tied={!dead}
                 sealedNote={state === "sealed" || state === "accepted" ? ["Opens", new Date(sealedUntil * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" })] : [`From ${from ?? "a friend"}`]}
                 pill={state === "paused" || state === "emptied" ? "Unavailable" : undefined}
@@ -437,6 +438,11 @@ function GiftInner({ view, viewerCountry, realToken, verdict, links, homes }: Pr
               )}
             </SafeBlock>
           </div>
+          {openedNow && (
+            <div className="fl-gift-c">
+              <OpenedAside v={v} homes={homes} quote={quote} realToken={realToken} />
+            </div>
+          )}
         </div>
       </div>
     </section>
@@ -478,7 +484,6 @@ function Opened({ v, proof, wallet, links, err, retry, busy, rw, since, homes, f
   const hRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => { hRef.current?.focus({ preventScroll: true }); }, []);
   useEffect(() => { quote.load(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
-  const held = quote.q?.heldBy;
   // A gift opened a year ago says nothing new in a separate "last year" line: the hero already covers that span.
   const yearLine = v.ageHours < 24 * 300 ? v.gap?.sentence ?? null : null;
   return (
@@ -504,19 +509,25 @@ function Opened({ v, proof, wallet, links, err, retry, busy, rw, since, homes, f
       {!v.sample && wallet && <RecoveryCard rw={rw} kind={wallet.kind} />}
 
       <div className="fl-card">
-        <h3>The last two weeks, hour by hour</h3>
-        <HistoryChart cg={v.meta.mirrors} fiat={fiat} name={v.basket.short} />
-        {held?.count != null && held.count > 0 && <p className="fl-held">Held by <b>{held.count.toLocaleString("en")}</b> {held.count === 1 ? "person" : "people"} on Solana{realToken ? ` (${realToken.symbol})` : ""}.</p>}
-      </div>
-
-      <FourHomes homes={homes} current={fiat} />
-
-      <div className="fl-card">
         <h3>What you can do with it</h3>
         <p className="muted"><strong>Keep it.</strong> It stays in your wallet. Come back to this page any time to see what it is worth in {fiatName(fiat)}.</p>
       </div>
       <CashOut q={quote.q} state={quote.state} load={quote.load} usdNow={v.usdNow} valueNow={v.valueNow} fiat={fiat} tokenLabel={realToken ? `${v.basket.short} token (${realToken.symbol})` : v.basket.short} />
     </div>
+  );
+}
+
+function OpenedAside({ v, homes, quote, realToken }: { v: GiftView; homes: Props["homes"]; quote: ReturnType<typeof useGiftQuote>; realToken: Props["realToken"] }) {
+  const held = quote.q?.heldBy;
+  return (
+    <>
+      <div className="fl-card">
+        <h3>The last two weeks, hour by hour</h3>
+        <HistoryChart cg={v.meta.mirrors} fiat={v.fiat} name={v.basket.short} />
+        {held?.count != null && held.count > 0 && <p className="fl-held">Held by <b>{held.count.toLocaleString("en")}</b> {held.count === 1 ? "person" : "people"} on Solana{realToken ? ` (${realToken.symbol})` : ""}.</p>}
+      </div>
+      <FourHomes homes={homes} current={v.fiat} />
+    </>
   );
 }
 
