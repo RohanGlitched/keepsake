@@ -199,7 +199,7 @@ Fixes from the R1 coingecko-engineer and rival-scout reports. Code: `lib/cgdata.
 - The quote's `pricedAs` field is the id to use.
 
 ### Coingecko calls used (Dec 4)
-- This laptop's counter: 323 calls so far in December (dev, spikes and my tests). Production counter: see `GET /api/health` -> `coingecko.calls`.
+- Production (shared counter, Docs and `/api/health` agree): 123 calls in December as of Dec 4 about 01:25 IST, budget 72,000. This laptop's own counter, from dev and tests: 323.
 
 
 ## Backend, storage and protocol (owner: infra agent, Dec 3 to 4)
