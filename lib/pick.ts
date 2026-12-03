@@ -103,6 +103,6 @@ export function oneLine(d: Decision, amountUsd: number, short: string): string {
   let s = `${many ? "Best of the tokens that passed" : "Only token that passed"}: ${c.symbol}. ${amt} of it trades ${costWord}`;
   if (c.depthUsd) s += `, and ${money(c.depthUsd)} can trade within 2% of the price on Solana`;
   const thin = d.rows.find((r) => r.mint !== c.mint && r.excluded?.startsWith("Thin pool: "));
-  if (thin) s += `. ${thin.symbol} was left out: ${thin.excluded!.replace("Thin pool: ", "").replace(/^./, (x) => x.toLowerCase())}`;
+  if (thin) s += `. ${thin.symbol} was left out: ${thin.excluded!.replace("Thin pool: ", "")}`;
   return s + ".";
 }

@@ -70,7 +70,7 @@ Example of what `/api/quote` returned on Dec 4 2026 (abridged; live numbers move
 {
   "status": "ok",
   "chosen": "SPYx",
-  "line": "Best of the tokens that passed: SPYx. $25 of it trades 0.05% under the reference price, and $63k can trade within 2% of the price on Solana. SPYon was left out: coingecko lists no Solana market for it, so we can't measure it.",
+  "line": "Only token that passed: SPYx. $25 of it trades 0.07% under the reference price, and $62k can trade within 2% of the price on Solana. SPYon was left out: $265 of depth within 2% on Solana, under the $2,500 needed.",
   "reference": { "usd": 738.38, "sources": 7, "thin": false },
   "recipientFiat": { "code": "inr", "tokenPrice": 68576, "amount": 2322.89, "source": "Coingecko /simple/price sp500-xstock" },
   "gap": { "sentence": "+11.7% in Indian rupee terms vs +7.9% in US dollar terms, because the Indian rupee weakened 3.5% against the dollar" },
@@ -131,7 +131,7 @@ Server only, through one client (`lib/cg.ts`): a request gate (4 in flight, 120 
 ### What the data decides
 
 - **The token inside a gift.** Candidates are the tokens we have reviewed for the asset; the registry is a gate on them, not the source of them. The reference price is built only from sources that are *not* Solana candidates: the same asset issued by other companies on other chains (for gold, spot gold implied by bitcoin in USD and XAU). The registry's all-issuers price is displayed as a cross-check and left out of the median, because it includes the Solana candidates. Bitcoin, Euros and Dollars each have one reference source (bitcoin itself, EUR/USD implied by bitcoin, the 1:1 peg) and there is no choice to make for them: the receipt says so. A candidate is judged by what a live Jupiter quote would pay for the gift against that reference, and by its Solana depth. The cheapest token that passes wins. The pick changes when the data changes: a thin pool is dropped, a delisted token is dropped, and the depth floor grows with the gift (`tests/pick.test.ts`).
-- **One line, not a table.** The gift shows a single receipt line ("Best of the tokens that passed: SPYx. $25 of it trades 0.05% under the reference price, and $63k can trade within 2%…"). The evidence is on `/r/<hash>` behind a fold, and the receipt's SHA-256 is stored in the gift on chain. An unknown hash is a real 404.
+- **One line, not a table.** The gift shows a single receipt line ("Best of the tokens that passed: SPYx. $25 of it trades 0.05% under the reference price, and $62k can trade within 2%…"). The evidence is on `/r/<hash>` behind a fold, and the receipt's SHA-256 is stored in the gift on chain. An unknown hash is a real 404.
 - **The fake-token guard.** If Solana RPC or GeckoTerminal return nothing, Coingecko still answers: USDC is "real", Nasdaq xStock (QQQx) is "real", and a read that failed is never reported as "not a token". The headline and its detail lines come from the same facts.
 - **Honest counters.** Calls this month are one number across every instance, in Docs, `/api/health` and `PROGRESS.md`.
 
