@@ -157,3 +157,47 @@ Live on devnet, proof in `docs/actions-e2e-proof.json`, full map in `docs/SOLANA
 - Solana Actions and Blinks: `/api/actions/pot/<slug>` (chip-in, parameters, chained thank-you card with the wall), `/api/actions/gift/<address>` (sealed card, sender-only top-up and cancel), `/actions.json`; headers per Actions 2.4 with the devnet chain id.
 - Solana Pay: the same pot endpoint as a transaction request, QR data from `/api/actions/pot/<slug>/pay`.
 - Fee wallet pays fees and rent (sponsored, partially signed); practice mints mirror real Token-2022 and SPL tokens. Mainnet is read-only.
+
+## Data and Coingecko (owner: data agent, Dec 4)
+
+Fixes from the R1 coingecko-engineer and rival-scout reports. Code: `lib/cgdata.ts` (fetchers), `lib/cgmath.ts` (pure maths, tested), `lib/pick.ts`, `lib/choose.ts`, `lib/guard.ts`, `lib/cg.ts`, `app/api/quote`, `app/api/quote/history`, `app/api/health`, `app/r/[hash]`, `README.md`, `scripts/*.mjs`. Tests: `tests/pick.test.ts` (16), run with `npm test`.
+
+**Pick is data-driven now**
+- Candidates come from `/rwas/{id}?tokens=true`: every Solana token in the registry is a row. A catalogue token the registry does not list is dropped (`listedByRwa === false`); a registry token we have not reviewed is shown with the reason and never picked (`vetted: false`).
+- Identity fails closed: if Coingecko's identity data is missing the token is left out (before, null passed).
+- Reference price = median of sources that are NOT Solana candidates: the registry asset price (`/rwas/markets`) plus the same asset issued by other companies on other chains (one `/simple/price` call); gold adds spot gold implied by bitcoin in USD and XAU; euros use EUR/USD implied by bitcoin; dollars use the 1:1 peg and show no cost. Sources more than 10% from the median are dropped (per-gram and per-mg gold tokens), and the receipt says so.
+- Depth = Solana ±2% depth from `/coins/{id}/tickers?depth=true` (`cost_to_move_up/down_usd`, Solana venues only), not both-sided pool TVL. Floor = max($2,500, 50 x the gift). Plus Jupiter price impact (<= 1%) and cost (<= 1% over the reference).
+- The pick changes with the data (tests): thin xStock depth flips NVDAx to NVDAon; a $25 gold gift picks PAXG for a US recipient, a $100 one picks XAUt0 for anyone because PAXG's $4.4k depth is under the $5k floor; a registry delisting drops a token.
+- No more "2.2x the price" headline; a thin pool reads "Thin pool, not recommended".
+- Dec 4 live picks (IN, $25): S&P SPYx, NVIDIA NVDAx, Apple AAPLx, Tesla TSLAx, gold XAUt0 (US: PAXG), Bitcoin cbBTC, dollars USDC, euros EURC.
+- `choose()` returns null when there is nothing real to record (key missing, Coingecko down) and never stores a receipt for it; `chooseDetailed()` says which. Receipts are no longer minted for blocked countries.
+
+**Guard**: contract lookup `/coins/solana/contract/{mint}` is the identity source; RPC (with a fallback endpoint) and GeckoTerminal only add facts. USDC and QQQx (Nasdaq xStock) now come back "real"; a failed read is "unknown", never "not a token". Headline and detail come from the same facts.
+
+**Fiat**: every number from the chosen token's own `/simple/price` row in the recipient's currency; no USDC-implied FX. `gap` field (quote and gift view) = year in local currency vs dollars with the sentence "+11.7% in Indian rupee terms vs +7.9% in US dollar terms, because the Indian rupee weakened 3.5% against the dollar".
+
+**Analyst plan use**: cash-out cost (Jupiter sell quote + ticker depth), "held by N people" (`holders` from token info), hourly history (`/api/quote/history`, `hourlyHistory()`; verified 337 hourly points for 14 days).
+
+**Counters**: one monthly counter across all instances (Firestore on Vercel, `.data/cg-meta.json` locally), the same number in Docs and `/api/health`. Hard stop at `CG_MONTHLY_BUDGET` (72,000). Price TTL raised to 2 min, tickers to 1 h (pool TVL fetch removed). Worst-case estimate with constant traffic: about 25k to 35k calls a month. Gift value uses the practice mint's real on-chain multiplier (`lib/gifts.ts`, `mintMultiplier`).
+
+**Receipts**: `/r/<hash>` is a real 404 for unknown hashes; stored through `store.putReceipt` (Firestore on Vercel), so it resolves on any instance.
+
+**Keys**: `scripts/setup-keys.mjs`, `scripts/fund-relayer.mjs`, `scripts/create-practice-mints.mjs` (tested on devnet: makes the 8 mints; `PRACTICE_MINTS_JSON` overrides the mint addresses in `lib/catalogue.ts`). The public RPC faucet is closed on devnet: use https://faucet.solana.com.
+
+### Data -> UI (copy and wiring for the UI agents)
+1. **Home "Why this token" and Docs "How we choose a token"**: demote. Show `receipt.line` plus a link to `/r/<hash>`; drop the issuer comparison rows from the home page (Builder Kit "issuers side by side" risk). `components/ReceiptLine.tsx` still renders `receipt.rows`: switch it to the line only. Lead with price, history, FX, guard and receipt.
+2. **Renames**: `Facts.poolsUsd` and `MIN_POOLS_USD` are deprecated aliases; use `depthUsd` (Solana depth within 2%) and `MIN_DEPTH_USD`, `DEPTH_MULT` (50), `depthFloor(amount)`. Docs "Depth" bullet should say: at least 50 times the gift and $2,500 of depth within 2% of the price on Solana.
+3. **Gift page**: lead with `giftView.gap.sentence` (null for dollars). `yearAgo` remains.
+4. **Quote response** (`GET /api/quote?basket=&usd=&country=&rfiat=&cashout=`): `status` is `ok | no-token | blocked | key-missing | data-unavailable` with `message`. Show "Coingecko key missing" for `key-missing` (never "paused"), the country reason for `blocked`, "paused" only for `no-token`. New fields: `recipientFiat.{tokenPrice,amount,perUsd}`, `gap`, `heldBy.{count,top10Pct}`, `cashOut.{receiveUsd,costPct}`, `depth`, `reference`. `amount` works as an alias of `usd`.
+5. **Banner**: read `GET /api/health` -> `capabilities.off` (array of strings) and `capabilities.sending`; show a site banner when non-empty (read-only mode).
+6. **Sealed-gift timeline**: `GET /api/quote/history?cg=<coingecko id>&fiat=inr&days=14` returns hourly `points: [ms, price][]`.
+7. **Copy bugs from the reports**: send step 3 "Where does they live?", receipt copy "paused" for a blocked country (fixed at the API; the page should show `message`), dollars "above the reference price" no longer appears.
+8. **README screenshots**: add 2 to 4 images under `docs/screens/` and replace the placeholder comment in the Screens section.
+
+### For the protocol agent
+- `send/build` should price a gift by the chosen token's Coingecko id (`pick.receipt.rows` entry with `symbol === pick.receipt.chosen`, field `cgId`) instead of `PRACTICE[basket].mirrors`, so a US gold gift (PAXG) is not valued as XAUt0. `choose()` can return null (no live decision): refuse or pause rather than send a zero receipt hash.
+- The quote's `pricedAs` field is the id to use.
+
+### Coingecko calls used (Dec 4)
+- This laptop's counter: 323 calls so far in December (dev, spikes and my tests). Production counter: see `GET /api/health` -> `coingecko.calls`.
+

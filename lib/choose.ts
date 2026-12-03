@@ -2,7 +2,8 @@ import "server-only";
 import crypto from "node:crypto";
 import { basketById, type Basket, USDC_MINT } from "./catalogue";
 import { candidateAllowed } from "./eligibility";
-import { getCoin, getPools, getPriceBook, getRwa, getTickers, getTokenInfo, median, priceIn } from "./market";
+import { getCoin, getPriceBook, getRwa, getTokenInfo, priceIn } from "./market";
+import { referenceFor, solanaDepth, type Reference } from "./cgdata";
 import { quoteUsdcTo } from "./jup";
 import { readMints } from "./rpc";
 import { rawToUi } from "./amount";
@@ -11,13 +12,19 @@ import { cacheGet, cacheSet } from "./cache";
 import { store } from "./store";
 
 export type Receipt = {
-  v: 1;
+  v: 1 | 2;
   basket: string;
   amountUsd: number;
   country: string;
   at: string;
   refUsd: number | null;
-  refSources: { kind: "issuer" | "exchange"; label: string; usd: number }[];
+  /** v1 receipts: issuer | exchange. v2: aggregate | other-issuer | spot | peg. */
+  refSources: { kind: "issuer" | "exchange" | "aggregate" | "other-issuer" | "spot" | "peg"; label: string; usd: number }[];
+  /** v2: how the reference was built, and whether it rests on fewer sources than we want. */
+  refMethod?: string;
+  refThin?: boolean;
+  /** v2: the depth floor the pick applied, USD. */
+  depthFloorUsd?: number;
   rule: string;
   chosen: string | null;
   line: string;
@@ -26,102 +33,119 @@ export type Receipt = {
 };
 
 const ENDPOINTS = [
-  "Coingecko /rwas/{id}?tokens=true",
-  "Coingecko /coins/{id}",
-  "Coingecko /simple/price",
-  "Coingecko /coins/{id}/tickers?depth=true",
-  "GeckoTerminal /onchain/networks/solana/tokens/{mint}/info",
-  "GeckoTerminal /onchain/networks/solana/tokens/{mint}/pools",
-  "Jupiter /swap/v1/quote (USDC → token)",
+  "Coingecko /rwas/{id}?tokens=true (candidates and the registry gate)",
+  "Coingecko /rwas/markets (asset-level reference price)",
+  "Coingecko /simple/price (other issuers on other chains; bitcoin in USD, EUR and XAU)",
+  "Coingecko /coins/{id} (mint and decimals of each listing)",
+  "Coingecko /coins/{id}/tickers?depth=true (Solana depth within 2%)",
+  "Coingecko /onchain/networks/solana/tokens/{mint}/info (verification, holders)",
+  "Jupiter /swap/v1/quote (USDC to token, read only)",
   "Solana RPC getMultipleAccounts (mint extensions, pause flag, UI multiplier)",
 ];
 
-async function gather(b: Basket, amountUsd: number, country: string): Promise<{ facts: Facts[]; refUsd: number | null; refSources: Receipt["refSources"] }> {
-  const [book, rwa, mints] = await Promise.all([
-    getPriceBook(),
+export type ChooseStatus = "ok" | "no-token" | "key-missing" | "data-unavailable";
+export const cgKeyPresent = () => Boolean(process.env.COINGECKO_API_KEY);
+
+async function gather(b: Basket, amountUsd: number, country: string): Promise<{ facts: Facts[]; ref: Reference; anyCoingecko: boolean }> {
+  const [rwa, mints, ref, price] = await Promise.all([
     b.rwaId ? getRwa(b.rwaId) : Promise.resolve(null),
     readMints(b.candidates.map((c) => c.mint)),
+    referenceFor(b),
+    getPriceBook(),
   ]);
-  const rwaMints = new Set((rwa?.data?.tokens ?? []).map((t) => t.platforms?.solana).filter(Boolean));
+  const registry = (rwa?.data?.tokens ?? []).filter((t) => t.platforms?.solana);
+  const registryMints = new Set(registry.map((t) => t.platforms.solana));
   const facts = await Promise.all(
     b.candidates.map(async (c): Promise<Facts> => {
-      const isCash = c.mint === USDC_MINT;
-      const [coin, info, pools, q] = await Promise.all([
+      const [coin, info, depth, q] = await Promise.all([
         getCoin(c.cgId),
         getTokenInfo(c.mint),
-        isCash ? Promise.resolve(null) : getPools(c.mint),
+        c.mint === USDC_MINT ? Promise.resolve(null) : solanaDepth(c.cgId, c.mint),
         quoteUsdcTo(c.mint, amountUsd),
       ]);
       const st = mints[c.mint];
       const plat = coin.data?.detail_platforms?.solana;
       const mult = st?.multiplier ?? 1;
       const ui = q ? rawToUi(q.outRaw, c.decimals, mult) : 0;
+      const depthUsd = c.mint === USDC_MINT ? null : depth?.depthUsd ?? null;
       return {
         symbol: c.symbol, name: c.name, cgId: c.cgId, mint: c.mint, issuer: c.issuer, decimals: c.decimals, program: c.program,
+        vetted: true,
         termsPublished: c.termsPublished,
         eligible: candidateAllowed(c, country),
         paused: st ? st.paused : null,
         identity: {
           cgMintMatch: plat ? plat.contract_address === c.mint : coin.data ? false : null,
-          decimalsMatch: plat?.decimal_place != null && st ? plat.decimal_place === st.decimals : null,
+          decimalsMatch: plat?.decimal_place != null ? plat.decimal_place === c.decimals : null,
           gtVerified: info.data ? Boolean(info.data.gt_verified) : null,
-          listedByRwa: b.rwaId ? (rwa?.data ? rwaMints.has(c.mint) : null) : null,
+          listedByRwa: b.rwaId ? (rwa?.data ? registryMints.has(c.mint) : null) : null,
         },
-        cgUsd: priceIn(book, c.cgId, "usd"),
+        cgUsd: priceIn(price, c.cgId, "usd"),
         fillUsd: ui > 0 ? amountUsd / ui : null,
         impactPct: q?.impactPct ?? null,
         route: q?.route ?? null,
         hops: q?.hops ?? null,
-        poolsUsd: pools?.data ? pools.data.reduce((s, p) => s + Number(p.reserve_in_usd || 0), 0) : null,
+        depthUsd, depthVenues: depth?.venues ?? null, poolsUsd: depthUsd,
         holders: info.data?.holders?.count ?? null,
         multiplier: mult,
       };
     }),
   );
-
-  // Reference price: median of every issuer's Coingecko price for this asset, plus the top
-  // centralised-exchange prices for the lead token (volume order), so no single issuer sets it.
-  const refSources: Receipt["refSources"] = [];
-  for (const c of b.candidates) {
-    const p = priceIn(book, c.cgId, "usd");
-    if (p) refSources.push({ kind: "issuer", label: `${c.symbol} on Coingecko`, usd: p });
+  // Registry tokens on Solana that we have not reviewed: shown with the reason, never picked.
+  const known = new Set(b.candidates.map((c) => c.mint));
+  for (const t of registry) {
+    const mint = t.platforms.solana;
+    if (known.has(mint)) continue;
+    facts.push({
+      symbol: t.symbol.toUpperCase(), name: t.name, cgId: t.id, mint, issuer: t.issuer_details?.name ?? "Unknown issuer", decimals: 0, program: "token-2022",
+      vetted: false, termsPublished: false, eligible: true, paused: null,
+      identity: { cgMintMatch: true, decimalsMatch: null, gtVerified: null, listedByRwa: true },
+      cgUsd: null, fillUsd: null, impactPct: null, route: null, hops: null, depthUsd: null, depthVenues: null, poolsUsd: null, holders: null, multiplier: 1,
+    });
   }
-  for (const id of b.referenceIds ?? []) {
-    const p = priceIn(book, id, "usd");
-    if (p) refSources.push({ kind: "issuer", label: `${id} spot on Coingecko`, usd: p });
-  }
-  if (b.family !== "cash") {
-    const t = await getTickers(b.candidates[0].cgId);
-    const cex = (t.data?.tickers ?? [])
-      .filter((x) => !x.is_anomaly && !x.is_stale && x.converted_last?.usd > 0 && !/swap|dex|raydium|orca|meteora|jupiter|uniswap|phoenix/i.test(x.market.identifier + x.market.name))
-      .slice(0, 3);
-    for (const x of cex) refSources.push({ kind: "exchange", label: `${x.market.name} ${x.base}/${x.target}`, usd: x.converted_last.usd });
-  }
-  return { facts, refUsd: median(refSources.map((r) => r.usd)), refSources };
+  const anyCoingecko = facts.some((f) => f.cgUsd != null) || (rwa?.data != null);
+  return { facts, ref, anyCoingecko };
 }
 
 export function receiptHash(r: Receipt) {
   return crypto.createHash("sha256").update(JSON.stringify(r)).digest("hex");
 }
 
-/** Decide which token fills a basket for this amount and country, and write the receipt. Cached 60 s. */
-export async function choose(basketId: string, amountUsd: number, country: string): Promise<{ receipt: Receipt; hash: string } | null> {
+export type Chosen = { receipt: Receipt; hash: string };
+export type ChooseOutcome =
+  | { status: "ok" | "no-token"; receipt: Receipt; hash: string }
+  | { status: "key-missing" | "data-unavailable"; message: string };
+
+/**
+ * Decide which token fills a basket for this amount and country, and write the receipt (cached 60 s).
+ * A receipt is only minted for a real decision: with the Coingecko key missing or Coingecko unreachable there is
+ * nothing to record, and the outcome says which of the two it is.
+ */
+export async function chooseDetailed(basketId: string, amountUsd: number, country: string): Promise<ChooseOutcome | null> {
   const b = basketById(basketId);
   if (!b) return null;
+  if (!cgKeyPresent()) return { status: "key-missing", message: "Coingecko key missing: set COINGECKO_API_KEY to see live picks and prices." };
   const amt = Math.round(amountUsd * 100) / 100;
-  const key = `${basketId}:${amt}:${country}`;
-  const hit = await cacheGet<{ receipt: Receipt; hash: string }>("choose", key, 60_000);
-  if (hit && Date.now() - hit.fetchedAt < 60_000) return hit.data;
-  const { facts, refUsd, refSources } = await gather(b, amt, country);
-  const d = decide(facts, refUsd, { noSwap: b.family === "cash" });
+  const key = `v2:${basketId}:${amt}:${country}`;
+  const hit = await cacheGet<Chosen>("choose", key, 60_000);
+  if (hit && Date.now() - hit.fetchedAt < 60_000) return { status: hit.data.receipt.chosen ? "ok" : "no-token", ...hit.data };
+  const { facts, ref, anyCoingecko } = await gather(b, amt, country);
+  if (!anyCoingecko || ref.refUsd == null) {
+    return { status: "data-unavailable", message: "Coingecko didn't answer, so there is no live pick right now. Try again in a minute." };
+  }
+  const noSwap = b.candidates.every((c) => c.mint === USDC_MINT);
+  const d = decide(facts, ref.refUsd, { noSwap, amountUsd: amt });
   const receipt: Receipt = {
-    v: 1,
+    v: 2,
     basket: b.id,
     amountUsd: amt,
     country,
     at: new Date().toISOString(),
-    refUsd,
-    refSources,
+    refUsd: ref.refUsd,
+    refSources: ref.sources,
+    refMethod: ref.method,
+    refThin: ref.thin,
+    depthFloorUsd: d.depthFloorUsd,
     rule: d.rule,
     chosen: d.chosen?.symbol ?? null,
     line: oneLine(d, amt, b.short),
@@ -130,6 +154,19 @@ export async function choose(basketId: string, amountUsd: number, country: strin
   };
   const out = { receipt, hash: receiptHash(receipt) };
   await cacheSet("choose", key, out);
-  await store.putReceipt(out.hash, receipt).catch(() => {});
-  return out;
+  for (let i = 0; i < 2; i++) {
+    try {
+      await store.putReceipt(out.hash, receipt);
+      break;
+    } catch {
+      /* retry once, then carry on: the pick is still valid for the person asking */
+    }
+  }
+  return { status: d.chosen ? "ok" : "no-token", ...out };
+}
+
+/** The pick and its receipt, or null when there is no live decision to record (key missing, Coingecko down, unknown basket). */
+export async function choose(basketId: string, amountUsd: number, country: string): Promise<Chosen | null> {
+  const r = await chooseDetailed(basketId, amountUsd, country);
+  return r && (r.status === "ok" || r.status === "no-token") ? { receipt: r.receipt, hash: r.hash } : null;
 }

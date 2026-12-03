@@ -1,0 +1,116 @@
+// Pure maths for the Coingecko-driven parts of a gift. No network, no server-only: unit-tested.
+import type { AssetFamily } from "./catalogue";
+import type { Ticker } from "./market";
+
+export type RefSource = { kind: "aggregate" | "other-issuer" | "spot" | "peg"; label: string; usd: number };
+export type Reference = { refUsd: number | null; sources: RefSource[]; thin: boolean; method: string };
+
+export type RefInputs = {
+  family: AssetFamily;
+  /** Coingecko's asset-level price for the RWA (all issuers together), when the asset has an RWA entry. */
+  aggregateUsd: number | null;
+  /** The same asset issued by other companies on other chains. NaN or <= 0 entries are dropped. */
+  others: { label: string; usd: number }[];
+  btcUsd: number | null;
+  btcXau: number | null;
+  btcEur: number | null;
+  /** Euro basket: the reference is the EUR/USD rate, not the dollar peg. */
+  euro?: boolean;
+};
+
+/** Sources further than this from the median of all sources are dropped (per-gram or per-share variants, stale quotes). */
+export const OUTLIER_PCT = 10;
+
+const ok = (n: number | null | undefined): n is number => typeof n === "number" && Number.isFinite(n) && n > 0;
+function med(xs: number[]) {
+  const s = xs.slice().sort((a, b) => a - b);
+  if (!s.length) return null;
+  const m = Math.floor(s.length / 2);
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+}
+
+/**
+ * Reference price from sources that are not the Solana candidates, so no candidate sets its own yardstick.
+ * Stocks and ETFs: the registry's asset price plus the same asset issued elsewhere (median of all).
+ * Gold: spot gold implied by bitcoin in USD and in XAU, plus other gold tokens. Bitcoin: bitcoin itself.
+ * Dollars: the 1:1 peg. Euros: EUR/USD implied by bitcoin in USD and EUR.
+ */
+export function buildReference(i: RefInputs): Reference {
+  const sources: RefSource[] = [];
+  let method = "";
+  if (i.family === "cash") {
+    if (i.euro && ok(i.btcUsd) && ok(i.btcEur)) {
+      sources.push({ kind: "spot", label: "EUR/USD implied by bitcoin's price in dollars and in euros", usd: i.btcUsd / i.btcEur });
+      method = "Euro rate implied by bitcoin's price in USD and in EUR, both from /simple/price.";
+    } else {
+      sources.push({ kind: "peg", label: "1 US dollar", usd: 1 });
+      method = "The 1:1 dollar peg.";
+    }
+    return { refUsd: sources[0].usd, sources, thin: false, method };
+  }
+  if (i.family === "bitcoin") {
+    if (ok(i.btcUsd)) sources.push({ kind: "spot", label: "Bitcoin on Coingecko", usd: i.btcUsd });
+    return { refUsd: med(sources.map((s) => s.usd)), sources, thin: sources.length < 1, method: "Bitcoin's own Coingecko price. The wrapped tokens are measured against it." };
+  }
+  if (i.family === "gold") {
+    if (ok(i.btcUsd) && ok(i.btcXau)) sources.push({ kind: "spot", label: "Spot gold implied by bitcoin in USD and in XAU", usd: i.btcUsd / i.btcXau });
+  }
+  if (ok(i.aggregateUsd)) sources.push({ kind: "aggregate", label: "Coingecko RWA asset price, all issuers", usd: i.aggregateUsd });
+  for (const o of i.others) if (ok(o.usd)) sources.push({ kind: "other-issuer", label: o.label, usd: o.usd });
+  const m0 = med(sources.map((x) => x.usd));
+  const kept = m0 == null ? sources : sources.filter((x) => Math.abs(x.usd / m0 - 1) * 100 <= OUTLIER_PCT);
+  const dropped = sources.length - kept.length;
+  sources.length = 0;
+  sources.push(...kept);
+  const min = i.family === "stock" ? 3 : 2;
+  method =
+    i.family === "gold"
+      ? "Median of spot gold (bitcoin's price in USD divided by its price in XAU), Coingecko's tokenized-gold asset price, and other issuers' gold tokens on other chains."
+      : "Median of Coingecko's asset-level RWA price and the same asset issued by other companies on other chains. No Solana candidate is in it.";
+  if (dropped) method += ` ${dropped} source${dropped > 1 ? "s" : ""} more than ${OUTLIER_PCT}% from the median (other units or stale quotes) ${dropped > 1 ? "were" : "was"} dropped.`;
+  return { refUsd: med(sources.map((s) => s.usd)), sources, thin: sources.length < min, method };
+}
+
+/**
+ * Solana depth within about 2% of the price: for every ticker that trades this mint, the smaller of the
+ * cost to move the price up or down 2%, summed. Anomalous and stale tickers are skipped.
+ */
+export function depthOf(tickers: Ticker[], mint: string): { depthUsd: number; venues: number } {
+  const m = mint.toUpperCase();
+  let depthUsd = 0;
+  let venues = 0;
+  for (const t of tickers) {
+    if (t.is_anomaly || t.is_stale) continue;
+    if (t.base?.toUpperCase() !== m && t.target?.toUpperCase() !== m) continue;
+    const up = t.cost_to_move_up_usd;
+    const down = t.cost_to_move_down_usd;
+    if (typeof up !== "number" || typeof down !== "number") continue;
+    depthUsd += Math.min(up, down);
+    venues++;
+  }
+  return { depthUsd, venues };
+}
+
+export type FiatGapOut = {
+  fiat: string; yearPctFiat: number | null; yearPctUsd: number | null; fxMovePct: number | null; sentence: string | null; from: number | null; to: number | null;
+};
+
+const pct = (v: number) => `${v >= 0 ? "+" : "-"}${Math.abs(v).toFixed(1)}%`;
+
+/** Year growth in a local currency against dollars, and how much of the difference is the currency moving. */
+export function fiatGapOf(fiat: string, fiatLabel: string, local: [number, number][], usd: [number, number][]): FiatGapOut {
+  const empty = { fiat, yearPctFiat: null, yearPctUsd: null, fxMovePct: null, sentence: null, from: null, to: null };
+  if (local.length < 2 || usd.length < 2) return empty;
+  const lf = local[0][1], ll = local[local.length - 1][1];
+  const uf = usd[0][1], ul = usd[usd.length - 1][1];
+  if (!(lf > 0 && ll > 0 && uf > 0 && ul > 0)) return empty;
+  const yearPctFiat = (ll / lf - 1) * 100;
+  const yearPctUsd = (ul / uf - 1) * 100;
+  const fxMovePct = ((ll / ul) / (lf / uf) - 1) * 100;
+  let sentence: string | null = null;
+  if (fiat !== "usd") {
+    const w = Math.abs(fxMovePct) < 0.3 ? "stayed about level against the dollar" : `${fxMovePct > 0 ? "weakened" : "strengthened"} ${Math.abs(fxMovePct).toFixed(1)}% against the dollar`;
+    sentence = `${pct(yearPctFiat)} in ${fiatLabel} terms vs ${pct(yearPctUsd)} in US dollar terms, because the ${fiatLabel} ${w}`;
+  }
+  return { fiat, yearPctFiat, yearPctUsd, fxMovePct, sentence, from: local[0][0], to: local[local.length - 1][0] };
+}

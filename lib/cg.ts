@@ -12,6 +12,10 @@ const KEY = process.env.COINGECKO_API_KEY || "";
 const MAX_IN_FLIGHT = 4;
 const MIN_SPACING_MS = 120;
 const MAX_PER_MINUTE = 100;
+/** Hard stop for the month, shared by every instance through the Firestore counter. The plan has 500k; we promise ourselves far less. */
+export const MONTHLY_BUDGET = Number(process.env.CG_MONTHLY_BUDGET) || 72_000;
+/** A Demo key lives on api.coingecko.com and uses another header. The RWA and onchain endpoints need a paid (Pro) key. */
+const DEMO = /\/\/api\.coingecko\.com/.test(BASE);
 
 let inFlight = 0;
 let lastStart = 0;
@@ -83,15 +87,26 @@ export function cgMeta(): Meta {
   return meta ?? readJson<Meta>(META_FILE, { month, calls: 0, byEndpoint: {} });
 }
 
+let budgetSeen: { at: number; calls: number } = { at: 0, calls: 0 };
+/** Throws once this month's calls reach the budget. The shared count is re-read at most once a minute. */
+async function checkBudget() {
+  if (Date.now() - budgetSeen.at > 60_000) {
+    const m = await cgMetaShared().catch(() => cgMeta());
+    budgetSeen = { at: Date.now(), calls: m.calls };
+  }
+  if (budgetSeen.calls >= MONTHLY_BUDGET) throw new Error(`Coingecko monthly budget of ${MONTHLY_BUDGET} calls reached`);
+}
+
 async function fetchOnce(p: string): Promise<unknown> {
   let delay = 1000;
+  await checkBudget();
   for (let attempt = 0; ; attempt++) {
     await acquire();
     let res: Response;
     try {
       await record(p);
       res = await fetch(BASE + p, {
-        headers: { "x-cg-pro-api-key": KEY, accept: "application/json" },
+        headers: { [DEMO ? "x-cg-demo-api-key" : "x-cg-pro-api-key"]: KEY, accept: "application/json" },
         signal: AbortSignal.timeout(12_000),
       });
     } catch (e) {
@@ -149,11 +164,11 @@ export async function cgSafe<T>(p: string, ttlSec: number): Promise<CgResult<T |
 }
 
 export const TTL = {
-  price: 60,
+  price: 120,
   rwa: 24 * 3600,
   rwaMarkets: 6 * 3600,
   coin: 6 * 3600,
-  tickers: 30 * 60,
+  tickers: 60 * 60,
   chart: 24 * 3600,
   range: 24 * 3600,
   history: 365 * 24 * 3600,

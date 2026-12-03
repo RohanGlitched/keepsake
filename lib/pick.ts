@@ -1,5 +1,11 @@
 // Issuer choice ("why this token"), SPEC 5.1. Pure: takes measured facts, returns a decision.
 // The gathering of those facts (Coingecko, Jupiter, RPC) lives in lib/choose.ts.
+//
+// What drives the decision, all of it measured:
+//  - the candidates come from Coingecko's RWA registry (/rwas/{id}?tokens=true): a token the registry
+//    does not list for the asset is out, and a registry token we have not reviewed is shown but never picked;
+//  - cost is a live Jupiter fill against a reference price built only from sources that are not candidates;
+//  - depth is Solana depth within 2% of the price (Coingecko tickers, cost_to_move), not pool TVL.
 
 export type Facts = {
   symbol: string;
@@ -9,6 +15,8 @@ export type Facts = {
   issuer: string;
   decimals: number;
   program: "token" | "token-2022";
+  /** Keepsake has reviewed this issuer's terms and the token's powers (catalogue). Registry-only tokens are not vetted. */
+  vetted: boolean;
   termsPublished: boolean;
   eligible: boolean;
   paused: boolean | null;
@@ -19,34 +27,52 @@ export type Facts = {
   impactPct: number | null;
   route: string | null;
   hops: number | null;
+  /** Solana depth within about 2% of the price, USD (sum over Coingecko's Solana tickers of the cost to move the price). */
+  depthUsd: number | null;
+  depthVenues: number | null;
+  /** Deprecated alias of depthUsd, kept so older UI code still compiles. */
   poolsUsd: number | null;
   holders: number | null;
   multiplier: number;
 };
 
 export type Row = Facts & { costVsRefPct: number | null; excluded: string | null };
-export type Decision = { chosen: Row | null; rows: Row[]; refUsd: number | null; rule: string };
+export type Decision = { chosen: Row | null; rows: Row[]; refUsd: number | null; rule: string; depthFloorUsd: number };
 
-export const MIN_POOLS_USD = 100_000;
+export const MIN_DEPTH_USD = 2_500;
+/** The Solana depth within 2% must be at least this many times the gift. */
+/** Deprecated alias for MIN_DEPTH_USD, kept so the older Docs page compiles. */
+export const MIN_POOLS_USD = MIN_DEPTH_USD;
+export const DEPTH_MULT = 50;
 export const MAX_COST_PCT = 1;
+export const MAX_IMPACT_PCT = 1;
 export const TIE_PCT = 0.05;
 
-export const RULE =
-  "Keep tokens whose issuer publishes holder terms, whose Coingecko listing matches the mint and decimals, that GeckoTerminal verifies, " +
-  "that aren't paused and that the recipient may hold. Drop any whose Solana pools hold under $100k or whose cost is more than 1% above the " +
-  "reference price. Pick the lowest cost against the reference; within 0.05%, the deeper pools win, then more holders.";
+export const depthFloor = (amountUsd: number) => Math.max(MIN_DEPTH_USD, DEPTH_MULT * amountUsd);
 
-export function decide(facts: Facts[], refUsd: number | null, opts: { noSwap?: boolean } = {}): Decision {
+export const RULE =
+  "Candidates come from Coingecko's RWA registry for the asset. Keep tokens that the registry lists, whose Coingecko listing matches the mint and decimals, " +
+  "that GeckoTerminal doesn't flag, whose issuer terms we have reviewed, that aren't paused and that the recipient may hold. Drop any with less Solana depth " +
+  "within 2% of the price than 50 times the gift (at least $2,500), a price impact over 1%, or a cost more than 1% over the reference price. " +
+  "The reference is built only from sources that are not candidates. Pick the lowest cost; within 0.05%, the deeper Solana market wins, then more holders.";
+
+export function decide(facts: Facts[], refUsd: number | null, opts: { noSwap?: boolean; amountUsd?: number } = {}): Decision {
+  const floor = depthFloor(opts.amountUsd ?? 25);
   const rows: Row[] = facts.map((f) => {
-    const cost = f.fillUsd != null && refUsd ? (f.fillUsd / refUsd - 1) * 100 : null;
+    const cost = !opts.noSwap && f.fillUsd != null && refUsd ? (f.fillUsd / refUsd - 1) * 100 : null;
     let excluded: string | null = null;
-    if (!f.eligible) excluded = "Not offered where the recipient lives";
+    if (!f.vetted) excluded = "In Coingecko's registry, but Keepsake hasn't reviewed this issuer's terms";
+    else if (!f.eligible) excluded = "Not offered where the recipient lives";
+    else if (f.identity.listedByRwa === false) excluded = "Coingecko's RWA registry doesn't list this mint for the asset";
+    else if (f.identity.listedByRwa === null && f.identity.cgMintMatch === null) excluded = "Couldn't check Coingecko's registry, so it is left out";
+    else if (f.identity.cgMintMatch !== true || f.identity.decimalsMatch === false) excluded = "Coingecko's listing doesn't match this mint";
+    else if (f.identity.gtVerified === false) excluded = "Flagged by GeckoTerminal";
     else if (f.paused) excluded = "The issuer has paused transfers";
     else if (!f.termsPublished) excluded = "Issuer terms for gift recipients aren't published";
-    else if (f.identity.cgMintMatch === false || f.identity.decimalsMatch === false) excluded = "Coingecko's listing doesn't match this mint";
-    else if (f.identity.gtVerified === false) excluded = "Not verified on GeckoTerminal";
     else if (f.fillUsd == null) excluded = "No live route for this amount";
-    else if (!opts.noSwap && (f.poolsUsd ?? 0) < MIN_POOLS_USD) excluded = `Solana pools hold under $${MIN_POOLS_USD / 1000}k`;
+    else if (!opts.noSwap && (f.depthUsd == null || f.depthUsd < floor))
+      excluded = f.depthUsd == null ? "No depth data, so it is left out" : f.depthVenues ? `Thin pool, not recommended: ${money(f.depthUsd)} of depth within 2% on Solana` : "Thin pool, not recommended: Coingecko lists no Solana market for it";
+    else if (!opts.noSwap && f.impactPct != null && f.impactPct > MAX_IMPACT_PCT) excluded = `Moves the price ${f.impactPct.toFixed(1)}% at this amount`;
     else if (cost != null && cost > MAX_COST_PCT) excluded = `Costs more than ${MAX_COST_PCT}% over the reference price`;
     return { ...f, costVsRefPct: cost, excluded };
   });
@@ -55,35 +81,27 @@ export function decide(facts: Facts[], refUsd: number | null, opts: { noSwap?: b
     const ca = a.costVsRefPct ?? 0;
     const cb = b.costVsRefPct ?? 0;
     if (Math.abs(ca - cb) > TIE_PCT) return ca - cb;
-    const pa = a.poolsUsd ?? 0, pb = b.poolsUsd ?? 0;
+    const pa = a.depthUsd ?? 0, pb = b.depthUsd ?? 0;
     if (pa !== pb) return pb - pa;
     return (b.holders ?? 0) - (a.holders ?? 0);
   });
-  return { chosen: ok[0] ?? null, rows, refUsd, rule: RULE };
+  return { chosen: ok[0] ?? null, rows, refUsd, rule: RULE, depthFloorUsd: floor };
 }
 
-const money = (v: number) =>
+export const money = (v: number) =>
   v >= 1e6 ? `$${(v / 1e6).toFixed(1)}M` : v >= 1e3 ? `$${Math.round(v / 1e3)}k` : `$${Math.round(v)}`;
 
 /** One plain sentence for the receipt, built only from the numbers in the decision. */
 export function oneLine(d: Decision, amountUsd: number, short: string): string {
   const c = d.chosen;
   if (!c) return `No token for ${short} passes our checks right now, so this basket is paused.`;
-  const others = d.rows.filter((r) => r.mint !== c.mint);
   const amt = `$${amountUsd % 1 === 0 ? amountUsd : amountUsd.toFixed(2)}`;
-  const costWord = (p: number | null) =>
-    p == null ? "" : Math.abs(p) < 0.01 ? "right at the reference price" : `${Math.abs(p).toFixed(2)}% ${p < 0 ? "below" : "above"} the reference price`;
-  let s = `We chose ${c.symbol}: ${amt} of it costs ${costWord(c.costVsRefPct)}`;
-  if (c.poolsUsd) s += `, and its Solana pools hold ${money(c.poolsUsd)}`;
-  const worst = others.filter((o) => o.fillUsd != null && o.costVsRefPct != null).sort((a, b) => (b.costVsRefPct ?? 0) - (a.costVsRefPct ?? 0))[0];
-  if (worst && worst.costVsRefPct != null && c.costVsRefPct != null) {
-    const gap = worst.costVsRefPct - c.costVsRefPct;
-    if (gap > 5 && worst.fillUsd && c.fillUsd) {
-      s += `. The same ${amt} of ${worst.symbol} would cost ${(worst.fillUsd / (d.refUsd ?? c.fillUsd)).toFixed(1)}× the price`;
-      if (worst.poolsUsd != null) s += `: its pools hold ${money(worst.poolsUsd)}`;
-    } else if (gap > 0.01) {
-      s += `. ${worst.symbol} would cost ${gap.toFixed(2)}% more`;
-    }
-  }
+  if (c.costVsRefPct == null) return `We chose ${c.symbol}. ${amt} stays ${c.symbol} one for one, with no swap.`;
+  const p = c.costVsRefPct;
+  const costWord = Math.abs(p) < 0.01 ? "right at the reference price" : `${Math.abs(p).toFixed(2)}% ${p < 0 ? "below" : "above"} the reference price`;
+  let s = `We chose ${c.symbol}: ${amt} of it costs ${costWord}`;
+  if (c.depthUsd) s += `, and ${money(c.depthUsd)} can trade within 2% of the price on Solana`;
+  const thin = d.rows.find((r) => r.mint !== c.mint && r.excluded?.startsWith("Thin pool"));
+  if (thin) s += `. ${thin.symbol} is a thin pool, not recommended`;
   return s + ".";
 }

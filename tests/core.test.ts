@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { effectiveMultiplier, rawToUi, uiToRaw } from "@/lib/amount";
-import { decide, oneLine, type Facts } from "@/lib/pick";
 import { lttb, growth, median } from "@/lib/market";
 import { FIATS, formatFiat } from "@/lib/fiat";
 import { basketFor, candidateAllowed } from "@/lib/eligibility";
@@ -27,46 +26,6 @@ describe("scaled UI amount", () => {
     const pEff = 100 / rawToUi(outRaw, 8, 1.007474126658766);
     const pStale = 100 / rawToUi(outRaw, 8, 1.0057321559499792);
     expect(pStale - pEff).toBeGreaterThan(1);
-  });
-});
-
-const base = (o: Partial<Facts>): Facts => ({
-  symbol: "A", name: "A", cgId: "a", mint: "m", issuer: "i", decimals: 8, program: "token-2022", termsPublished: true, eligible: true, paused: false,
-  identity: { cgMintMatch: true, decimalsMatch: true, gtVerified: true, listedByRwa: true },
-  cgUsd: 100, fillUsd: 100, impactPct: 0, route: "x", hops: 1, poolsUsd: 1_000_000, holders: 1000, multiplier: 1, ...o,
-});
-
-describe("issuer choice", () => {
-  it("picks the cheapest eligible token and explains shallow pools", () => {
-    const d = decide(
-      [
-        base({ symbol: "NVDAx", fillUsd: 153.56, poolsUsd: 5_230_000 }),
-        base({ symbol: "NVDAon", mint: "n2", fillUsd: 341.07, poolsUsd: 11_000 }),
-      ],
-      153.77,
-    );
-    expect(d.chosen?.symbol).toBe("NVDAx");
-    expect(d.rows.find((r) => r.symbol === "NVDAon")?.excluded).toMatch(/pools/);
-    const line = oneLine(d, 100, "NVIDIA");
-    expect(line).toMatch(/We chose NVDAx/);
-    expect(line).toMatch(/2\.2× the price/);
-  });
-  it("breaks ties within 0.05% on pool depth", () => {
-    const d = decide([base({ symbol: "A", fillUsd: 100.0, poolsUsd: 200_000 }), base({ symbol: "B", mint: "b", fillUsd: 100.03, poolsUsd: 4_000_000 })], 100);
-    expect(d.chosen?.symbol).toBe("B");
-  });
-  it("never picks an issuer without published terms, a paused mint, or one the recipient can't hold", () => {
-    const d = decide(
-      [base({ symbol: "SPY", fillUsd: 99.9, termsPublished: false }), base({ symbol: "P", mint: "p", paused: true }), base({ symbol: "E", mint: "e", eligible: false }), base({ symbol: "OK", mint: "ok", fillUsd: 100.1 })],
-      100,
-    );
-    expect(d.chosen?.symbol).toBe("OK");
-    expect(d.rows.filter((r) => r.excluded).length).toBe(3);
-  });
-  it("returns nothing when no token passes", () => {
-    const d = decide([base({ fillUsd: 110 })], 100);
-    expect(d.chosen).toBeNull();
-    expect(oneLine(d, 25, "gold")).toMatch(/paused/);
   });
 });
 

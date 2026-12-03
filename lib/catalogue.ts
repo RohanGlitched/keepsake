@@ -167,4 +167,12 @@ export const PRACTICE: Record<string, PracticeMint> = {
   bitcoin: { mint: "NhLP5yQrcmyg4DFbRnCpQrjykyGRSqJ8FyWVWJdav8n", symbol: "pBTC", program: "token", decimals: 8, mirrors: "coinbase-wrapped-btc", multiplier: 1 },
   euros: { mint: "9nPN61HWomr7bdiDfHJP6MZrkwcwAKvEZGADDZu1fDqM", symbol: "pEUR", program: "token", decimals: 6, mirrors: "euro-coin", multiplier: 1 },
 };
+// Another deployment can run its own practice mints: PRACTICE_MINTS_JSON={"sp500":"<mint>",...} (see scripts/create-practice-mints.mjs).
+// Only the addresses change; decimals, program and multiplier stay as above. Server side only.
+try {
+  const override = JSON.parse(process.env.PRACTICE_MINTS_JSON || "{}") as Record<string, unknown>;
+  for (const [k, v] of Object.entries(override)) if (PRACTICE[k] && typeof v === "string" && v.length >= 32) PRACTICE[k] = { ...PRACTICE[k], mint: v };
+} catch {
+  /* ignore a malformed override */
+}
 export const practiceByMint = (mint: string) => Object.entries(PRACTICE).find(([, p]) => p.mint === mint);

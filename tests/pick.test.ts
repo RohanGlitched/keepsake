@@ -1,0 +1,146 @@
+import { describe, expect, it } from "vitest";
+import { decide, oneLine, depthFloor, type Facts } from "@/lib/pick";
+import { buildReference, depthOf, fiatGapOf } from "@/lib/cgmath";
+import type { Ticker } from "@/lib/market";
+
+const base = (o: Partial<Facts>): Facts => ({
+  symbol: "A", name: "A", cgId: "a", mint: "m", issuer: "i", decimals: 8, program: "token-2022", vetted: true, termsPublished: true, eligible: true, paused: false,
+  identity: { cgMintMatch: true, decimalsMatch: true, gtVerified: true, listedByRwa: true },
+  cgUsd: 100, fillUsd: 100, impactPct: 0, route: "x", hops: 1, depthUsd: 80_000, depthVenues: 10, poolsUsd: 80_000, holders: 1000, multiplier: 1, ...o,
+});
+
+describe("data-driven pick", () => {
+  const xstock = base({ symbol: "NVDAx", mint: "x", fillUsd: 149.6, depthUsd: 100_000 });
+  const ondo = base({ symbol: "NVDAon", mint: "o", fillUsd: 149.9, depthUsd: 40_000, holders: 2000 });
+
+  it("picks the cheapest token and says nothing about multiples", () => {
+    const d = decide([xstock, ondo], 149.8, { amountUsd: 25 });
+    expect(d.chosen?.symbol).toBe("NVDAx");
+    expect(oneLine(d, 25, "NVIDIA")).not.toMatch(/×|2\.2/);
+  });
+
+  it("changes the pick when the depth data changes", () => {
+    const before = decide([xstock, ondo], 149.8, { amountUsd: 25 });
+    expect(before.chosen?.symbol).toBe("NVDAx");
+    // the xStock's Solana pools thin out: its depth falls under the floor, Ondo's is still fine
+    const after = decide([{ ...xstock, depthUsd: 900, poolsUsd: 900 }, ondo], 149.8, { amountUsd: 25 });
+    expect(after.chosen?.symbol).toBe("NVDAon");
+    expect(after.rows.find((r) => r.symbol === "NVDAx")?.excluded).toMatch(/Thin pool, not recommended/);
+    expect(oneLine(after, 25, "NVIDIA")).toMatch(/We chose NVDAon/);
+  });
+
+  it("changes the pick with the amount, because the depth floor scales with the gift", () => {
+    const mid = base({ symbol: "PAXG", mint: "p", fillUsd: 3743, depthUsd: 4_400 });
+    const deep = base({ symbol: "XAUt0", mint: "t", fillUsd: 3750, depthUsd: 21_000 });
+    expect(depthFloor(25)).toBe(2_500);
+    expect(depthFloor(100)).toBe(5_000);
+    expect(decide([mid, deep], 3739, { amountUsd: 25 }).chosen?.symbol).toBe("PAXG");
+    expect(decide([mid, deep], 3739, { amountUsd: 100 }).chosen?.symbol).toBe("XAUt0");
+  });
+
+  it("uses Coingecko's registry as a gate", () => {
+    const delisted = { ...xstock, identity: { ...xstock.identity, listedByRwa: false } };
+    const d = decide([delisted, ondo], 149.8, { amountUsd: 25 });
+    expect(d.chosen?.symbol).toBe("NVDAon");
+    expect(d.rows[0].excluded).toMatch(/registry/);
+  });
+
+  it("fails closed when Coingecko's identity data is missing, and never picks an unvetted registry token", () => {
+    const blind = { ...xstock, identity: { cgMintMatch: null, decimalsMatch: null, gtVerified: null, listedByRwa: null } };
+    expect(decide([blind], 149.8, { amountUsd: 25 }).chosen).toBeNull();
+    const stranger = base({ symbol: "NVDA", mint: "s", vetted: false, fillUsd: 100 });
+    const d = decide([stranger], 149.8, { amountUsd: 25 });
+    expect(d.chosen).toBeNull();
+    expect(d.rows[0].excluded).toMatch(/hasn't reviewed/);
+  });
+
+  it("drops a token that costs far more than the reference, even with deep pools", () => {
+    const d = decide([base({ fillUsd: 222, depthUsd: 500_000 })], 149.8, { amountUsd: 25 });
+    expect(d.chosen).toBeNull();
+    expect(d.rows[0].excluded).toMatch(/more than 1%/);
+  });
+
+  it("breaks ties within 0.05% on depth, then holders", () => {
+    const a = base({ symbol: "A", mint: "a", fillUsd: 100.0, depthUsd: 20_000 });
+    const b = base({ symbol: "B", mint: "b", fillUsd: 100.03, depthUsd: 90_000 });
+    expect(decide([a, b], 100, { amountUsd: 25 }).chosen?.symbol).toBe("B");
+  });
+
+  it("never picks a paused mint, a token the recipient can't hold, or one without published terms", () => {
+    const d = decide([base({ symbol: "P", mint: "p", paused: true }), base({ symbol: "E", mint: "e", eligible: false }), base({ symbol: "T", mint: "t", termsPublished: false }), base({ symbol: "OK", mint: "ok", fillUsd: 100.1 })], 100, { amountUsd: 25 });
+    expect(d.chosen?.symbol).toBe("OK");
+    expect(d.rows.filter((r) => r.excluded).length).toBe(3);
+  });
+
+  it("says the basket is paused when nothing passes", () => {
+    const d = decide([base({ fillUsd: 110 })], 100, { amountUsd: 25 });
+    expect(d.chosen).toBeNull();
+    expect(oneLine(d, 25, "gold")).toMatch(/paused/);
+  });
+
+  it("holds dollars one for one with no swap and no price comparison", () => {
+    const d = decide([base({ symbol: "USDC", mint: "u", fillUsd: 1, depthUsd: null, poolsUsd: null })], 1, { noSwap: true, amountUsd: 25 });
+    expect(d.chosen?.symbol).toBe("USDC");
+    expect(d.chosen?.costVsRefPct).toBeNull();
+    expect(oneLine(d, 25, "dollars")).toMatch(/one for one, with no swap/);
+  });
+});
+
+describe("reference price", () => {
+  it("is built from non-candidate sources and drops other-unit variants", () => {
+    const r = buildReference({
+      family: "gold", aggregateUsd: 3739.4, btcUsd: 51_567, btcXau: 13.73, btcEur: 47_660,
+      others: [{ label: "XAUT", usd: 3738.9 }, { label: "KAU per gram", usd: 120.9 }, { label: "GGBR per mg", usd: 3.74 }, { label: "GLDY", usd: 3753.3 }],
+    });
+    expect(r.sources.some((s) => s.usd < 1000)).toBe(false);
+    expect(r.refUsd).toBeGreaterThan(3735);
+    expect(r.refUsd).toBeLessThan(3760);
+    expect(r.method).toMatch(/dropped/);
+    expect(r.thin).toBe(false);
+  });
+  it("flags a stock reference resting on too few sources", () => {
+    const r = buildReference({ family: "stock", aggregateUsd: 150, others: [], btcUsd: null, btcXau: null, btcEur: null });
+    expect(r.thin).toBe(true);
+  });
+  it("uses the 1:1 peg for dollars and EUR/USD implied by bitcoin for euros", () => {
+    const usd = buildReference({ family: "cash", aggregateUsd: null, others: [], btcUsd: 51_567, btcXau: null, btcEur: 47_660 });
+    expect(usd.refUsd).toBe(1);
+    const eur = buildReference({ family: "cash", euro: true, aggregateUsd: null, others: [], btcUsd: 51_567, btcXau: null, btcEur: 47_660 });
+    expect(eur.refUsd).toBeCloseTo(1.0820, 3);
+  });
+});
+
+describe("Solana depth from tickers", () => {
+  const T = (o: Partial<Ticker>): Ticker => ({ base: "X", target: "Y", market: { name: "m", identifier: "m" }, converted_last: { usd: 1 }, converted_volume: { usd: 1 }, bid_ask_spread_percentage: 0.1, ...o });
+  it("sums the smaller side over Solana venues only, skipping anomalies, stale and other chains", () => {
+    const mint = "Xsc9qvGR1efVDFGLrVsmkzv3qi45LTBjeUKSPmx9qEh";
+    const d = depthOf(
+      [
+        T({ base: mint.toUpperCase(), cost_to_move_up_usd: 50_000, cost_to_move_down_usd: 40_000 }),
+        T({ base: "SOL", target: mint.toUpperCase(), cost_to_move_up_usd: 7_000, cost_to_move_down_usd: 9_000 }),
+        T({ base: mint.toUpperCase(), cost_to_move_up_usd: 99_999, cost_to_move_down_usd: 99_999, is_anomaly: true }),
+        T({ base: "NVDAX", target: "USD", cost_to_move_up_usd: 299_000, cost_to_move_down_usd: 250_000 }),
+        T({ base: "0XC845", target: "0XA0B8", cost_to_move_up_usd: 20_000, cost_to_move_down_usd: 20_000 }),
+      ],
+      mint,
+    );
+    expect(d).toEqual({ depthUsd: 47_000, venues: 2 });
+  });
+});
+
+describe("currency gap", () => {
+  it("explains a rupee gain bigger than the dollar gain by the rupee weakening", () => {
+    // price in USD rises 7.9%; the rupee goes from 84.00 to 87.00 per dollar (about 3.6% weaker)
+    const usd: [number, number][] = [[0, 100], [1, 107.9]];
+    const inr: [number, number][] = [[0, 100 * 84], [1, 107.9 * 87]];
+    const g = fiatGapOf("inr", "Indian rupee", inr, usd);
+    expect(g.yearPctUsd).toBeCloseTo(7.9, 1);
+    expect(g.yearPctFiat).toBeCloseTo(11.7, 0);
+    expect(g.fxMovePct).toBeCloseTo(3.57, 1);
+    expect(g.sentence).toMatch(/\+11\.\d% in Indian rupee terms vs \+7\.9% in US dollar terms, because the Indian rupee weakened 3\.\d% against the dollar/);
+  });
+  it("has no sentence for dollars", () => {
+    const s: [number, number][] = [[0, 100], [1, 110]];
+    expect(fiatGapOf("usd", "US dollar", s, s).sentence).toBeNull();
+  });
+});

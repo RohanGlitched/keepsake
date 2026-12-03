@@ -1,0 +1,165 @@
+import "server-only";
+import { cgSafe, TTL } from "./cg";
+import { USDC_MINT, type Basket } from "./catalogue";
+import { getChart, getRwa, median, type RwaToken, type Ticker } from "./market";
+import { fiatName } from "./fiat";
+import { uiToRaw } from "./amount";
+import { cacheGet, cacheSet } from "./cache";
+import { depthOf, buildReference, fiatGapOf, type RefInputs, type Reference } from "./cgmath";
+
+// Coingecko data the gift needs beyond the price book: the independent reference price, real
+// Solana depth, "held by N people", hourly history, the currency gap, and the cost to cash out.
+// Pure maths lives in lib/cgmath.ts so it can be tested without the network.
+
+export { depthOf, buildReference, fiatGapOf } from "./cgmath";
+export type { Reference, RefSource } from "./cgmath";
+
+/* ------------------------------------------------------------------ reference book */
+
+type Row = Record<string, number>;
+const OTHER_CAP = 8;
+
+/** Issuer tokens of the same asset that are NOT Solana tokens (so never a candidate) and not wrapped copies. */
+export function otherIssuerTokens(rwaTokens: RwaToken[], excludeIds: Set<string>): RwaToken[] {
+  return rwaTokens
+    .filter((t) => !t.platforms?.solana && !/^wrapped-/.test(t.id) && !excludeIds.has(t.id) && Object.keys(t.platforms ?? {}).length > 0)
+    .slice(0, OTHER_CAP);
+}
+
+/** One /simple/price call for every other-chain issuer token of every basket, plus bitcoin in usd, eur and xau. */
+async function referenceBook(ids: string[]) {
+  const uniq = Array.from(new Set(["bitcoin", ...ids])).sort();
+  const r = await cgSafe<Record<string, Row>>(`/simple/price?ids=${uniq.join(",")}&vs_currencies=usd,eur,xau`, 300);
+  return r;
+}
+
+/** Marketwide RWA price per asset (all issuers, all chains), 5 minutes fresh. One call covers every basket. */
+async function rwaAggregates() {
+  const r = await cgSafe<{ id: string; tokenized_market_data?: { current_price?: number } }[]>(`/rwas/markets?per_page=100&page=1`, 300);
+  return r;
+}
+
+export type BasketReference = Reference & { otherIssuers: string[] };
+
+/**
+ * The reference price for a basket, built only from sources that are not the Solana candidates:
+ *  - the RWA registry's asset-level price (all issuers and chains together),
+ *  - the same asset issued by other companies on other chains (Coingecko prices them separately),
+ *  - for gold, spot gold implied by bitcoin's price in USD and in XAU; for euros, EUR/USD implied by bitcoin.
+ */
+export async function referenceFor(b: Basket): Promise<BasketReference> {
+  const candidateIds = new Set(b.candidates.map((c) => c.cgId));
+  const rwa = b.rwaId ? await getRwa(b.rwaId) : null;
+  const others = rwa?.data ? otherIssuerTokens(rwa.data.tokens, candidateIds) : [];
+  const [aggs, book] = await Promise.all([b.rwaId ? rwaAggregates() : Promise.resolve(null), referenceBook(others.map((t) => t.id))]);
+  const px = book.data ?? {};
+  const btc = px["bitcoin"];
+  const inputs: RefInputs = {
+    family: b.family,
+    aggregateUsd: b.rwaId ? aggs?.data?.find((x) => x.id === b.rwaId)?.tokenized_market_data?.current_price ?? null : null,
+    others: others.map((t) => ({ label: t.issuer_details?.name ? `${t.symbol.toUpperCase()} by ${t.issuer_details.name}` : t.symbol.toUpperCase(), usd: px[t.id]?.usd ?? NaN })),
+    btcUsd: btc?.usd ?? null,
+    btcXau: btc?.xau ?? null,
+    btcEur: btc?.eur ?? null,
+    euro: b.id === "euros",
+  };
+  return { ...buildReference(inputs), otherIssuers: others.map((t) => t.id) };
+}
+
+/* ------------------------------------------------------------------ depth, holders */
+
+/** ±2% Solana depth for a token, from Coingecko's own ticker list (cost_to_move_up/down). */
+export async function solanaDepth(cgId: string, mint: string) {
+  const r = await cgSafe<{ tickers: Ticker[] }>(`/coins/${cgId}/tickers?depth=true&order=volume_desc`, TTL.tickers);
+  if (!r.data) return { depthUsd: null as number | null, venues: 0, fetchedAt: r.fetchedAt };
+  return { ...depthOf(r.data.tickers, mint), fetchedAt: r.fetchedAt };
+}
+
+export type Holders = { count: number | null; top10Pct: number | null; fetchedAt: number };
+type InfoWithHolders = { data?: { attributes?: { holders?: { count?: number | null; distribution_percentage?: { top_10?: string } }; gt_score?: number | null } } };
+/** "Held by N people", from the token info endpoint (GeckoTerminal data through Coingecko). */
+export async function holdersOf(mint: string): Promise<Holders> {
+  const r = await cgSafe<InfoWithHolders>(`/onchain/networks/solana/tokens/${mint}/info`, TTL.tokenInfo);
+  const h = r.data?.data?.attributes?.holders;
+  return { count: h?.count ?? null, top10Pct: h?.distribution_percentage?.top_10 != null ? Number(h.distribution_percentage.top_10) : null, fetchedAt: r.fetchedAt };
+}
+
+/* ------------------------------------------------------------------ hourly history */
+
+export type Hourly = { points: [number, number][]; fetchedAt: number; stale: boolean; granularity: "hourly" | "daily" | "unknown" };
+/** Hourly prices for the last `days` (2 to 90) in a fiat currency, aligned to the hour so the cache is shared. */
+export async function hourlyHistory(cgId: string, fiat: string, days = 14): Promise<Hourly> {
+  const d = Math.min(90, Math.max(2, Math.round(days)));
+  const hour = 3600;
+  const to = Math.floor(Date.now() / 1000 / hour) * hour;
+  const from = to - d * 24 * hour;
+  const r = await cgSafe<{ prices: [number, number][] }>(`/coins/${cgId}/market_chart/range?vs_currency=${fiat.toLowerCase()}&from=${from}&to=${to}`, 3600);
+  const pts = r.data?.prices ?? [];
+  let granularity: Hourly["granularity"] = "unknown";
+  if (pts.length > 3) {
+    const gap = median(pts.slice(1).map((p, i) => p[0] - pts[i][0])) ?? 0;
+    granularity = gap <= 3600_000 * 1.5 ? "hourly" : "daily";
+  }
+  return { points: pts, fetchedAt: r.fetchedAt, stale: r.stale, granularity };
+}
+
+/* ------------------------------------------------------------------ the currency gap */
+
+export type FiatGap = {
+  fiat: string;
+  yearPctFiat: number | null;
+  yearPctUsd: number | null;
+  /** Change in local currency per US dollar over the year. Positive means the local currency weakened. */
+  fxMovePct: number | null;
+  sentence: string | null;
+  from: number | null;
+  to: number | null;
+};
+
+/** "+11.7% in Indian rupee terms vs +7.9% in US dollar terms, because the Indian rupee weakened 3.5%". */
+export async function fiatGap(cgId: string, fiat: string): Promise<FiatGap> {
+  const f = fiat.toLowerCase();
+  const [local, usd] = await Promise.all([getChart(cgId, f, 365), f === "usd" ? null : getChart(cgId, "usd", 365)]);
+  return fiatGapOf(f, fiatName(f), local.points, usd?.points ?? local.points);
+}
+
+/* ------------------------------------------------------------------ cashing out */
+
+const JUP = "https://lite-api.jup.ag/swap/v1";
+export type CashOut = { usd: number; tokenUi: number; receiveUsd: number; costPct: number; route: string; impactPct: number; fetchedAt: number } | null;
+
+/**
+ * What selling `usd` worth of a token back to USDC would return right now: a real Jupiter quote in the
+ * sell direction (read only, nothing is sent), measured against the token's own Coingecko price.
+ */
+export async function cashOutCost(mint: string, decimals: number, multiplier: number, cgUsdPrice: number | null, usd: number): Promise<CashOut> {
+  if (mint === USDC_MINT) return { usd, tokenUi: usd, receiveUsd: usd, costPct: 0, route: "no swap", impactPct: 0, fetchedAt: Date.now() };
+  if (!cgUsdPrice || cgUsdPrice <= 0) return null;
+  const tokenUi = usd / cgUsdPrice;
+  const raw = uiToRaw(tokenUi, decimals, multiplier);
+  if (raw <= 0n) return null;
+  const key = `${mint}:${raw}`;
+  type Q = { outAmount: string; priceImpactPct: string; routePlan: { swapInfo: { label: string } }[] };
+  const hit = await cacheGet<Q>("jup-sell", key, 60_000);
+  let q = hit && Date.now() - hit.fetchedAt < 60_000 ? hit.data : null;
+  let fetchedAt = hit?.fetchedAt ?? 0;
+  if (!q) {
+    try {
+      const res = await fetch(`${JUP}/quote?inputMint=${mint}&outputMint=${USDC_MINT}&amount=${raw}&slippageBps=50&swapMode=ExactIn`, { signal: AbortSignal.timeout(8000) });
+      if (res.ok) {
+        q = (await res.json()) as Q;
+        fetchedAt = (await cacheSet("jup-sell", key, q)).fetchedAt;
+      }
+    } catch {
+      /* use stale below */
+    }
+    if (!q && hit) q = hit.data;
+  }
+  if (!q?.outAmount) return null;
+  const receiveUsd = Number(q.outAmount) / 1e6;
+  return {
+    usd, tokenUi, receiveUsd, costPct: (1 - receiveUsd / usd) * 100,
+    route: Array.from(new Set(q.routePlan.map((r) => r.swapInfo.label))).join(" + "),
+    impactPct: Number(q.priceImpactPct) * 100, fetchedAt,
+  };
+}
