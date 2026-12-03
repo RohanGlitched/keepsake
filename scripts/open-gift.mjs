@@ -70,8 +70,16 @@ const open = new TransactionInstruction({
 const tx = new Transaction().add(createDest, open);
 tx.feePayer = payer.publicKey;
 if (process.argv.includes("--dry")) {
-  // Works with no SOL at all: no signatures are checked and the blockhash is replaced by the node.
-  const msg = new TransactionMessage({ payerKey: payer.publicKey, recentBlockhash: "11111111111111111111111111111111", instructions: [createDest, open] }).compileToV0Message();
+  // Works with no SOL at all. The node still wants a fee payer that holds lamports, so the simulation borrows a funded public
+  // account (the program's upgrade authority) as payer and pays nobody anything: no signatures are checked and nothing is sent.
+  let simPayer = payer.publicKey;
+  if ((await conn.getBalance(payer.publicKey)) < 5_000_000) {
+    const pd = PublicKey.findProgramAddressSync([PROGRAM.toBuffer()], new PublicKey("BPFLoaderUpgradeab1e11111111111111111111111"))[0];
+    const info = await conn.getAccountInfo(pd);
+    if (info && info.data[12] === 1) { const auth = new PublicKey(info.data.subarray(13, 45)); if ((await conn.getBalance(auth)) > 50_000_000) simPayer = auth; }
+  }
+  const dryCreate = new TransactionInstruction({ ...createDest, keys: createDest.keys.map((k, i) => (i === 0 ? { ...k, pubkey: simPayer } : k)) });
+  const msg = new TransactionMessage({ payerKey: simPayer, recentBlockhash: "11111111111111111111111111111111", instructions: [dryCreate, open] }).compileToV0Message();
   const sim = await conn.simulateTransaction(new VersionedTransaction(msg), { sigVerify: false, replaceRecentBlockhash: true, commitment: "confirmed" });
   if (sim.value.err) { console.log(`simulation failed: ${JSON.stringify(sim.value.err)}`); (sim.value.logs || []).slice(-6).forEach((l) => console.log(`  ${l}`)); process.exit(1); }
   console.log(`simulation ok (${sim.value.unitsConsumed ?? "?"} compute units). A real open needs about 0.003 devnet SOL in the wallet: get some at https://faucet.solana.com`);

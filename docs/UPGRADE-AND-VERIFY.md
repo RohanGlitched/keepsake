@@ -63,6 +63,7 @@ only to a Solana RPC node, not to Keepsake:
 node scripts/open-gift.mjs --key <link key> [--pass "<passphrase>"] --keypair ~/.config/solana/id.json [--to <wallet>] [--dry]
 ```
 
-Defaults to devnet. It needs `npm i @solana/web3.js bs58 @noble/hashes`. Limits: gifts in a mint with a transfer hook
+`--dry` only simulates (no SOL needed, nothing is sent). A real open needs about 0.003 devnet SOL in the wallet, free from
+https://faucet.solana.com. Defaults to devnet. It needs `npm i @solana/web3.js bs58 @noble/hashes`. Limits: gifts in a mint with a transfer hook
 that asks for extra accounts are not handled by this script (none of the sponsored mints set one today). The
 devnet run is recorded as the "Escape hatch" step in `docs/e2e-proof.json`.
