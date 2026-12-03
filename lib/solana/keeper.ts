@@ -3,7 +3,8 @@ import { PublicKey } from "@solana/web3.js";
 import { store, type GiftMeta } from "../store";
 import { cacheGet, cacheSet } from "../cache";
 import { readGift, vaultBalance, listChips, openAccepted, sendCrank, floorOk } from "./relayer";
-import { ata, ixCloseChip, ixRefund, ixSweepEmpty, tokenProgramOf } from "./program";
+import { giftConn } from "../rpc";
+import { ata, decodeGift, programId, type GiftAccount, ixCloseChip, ixRefund, ixSweepEmpty, tokenProgramOf } from "./program";
 import { withHookAccounts } from "./hooks";
 import { mintAllowed } from "./allow";
 
@@ -41,17 +42,29 @@ export async function runKeeper(maxTx = MAX_TX): Promise<{ checked: number; live
   if (!(await floorOk("open"))) return { checked: 0, live: live.length, actions: [{ gift: "", action: "skipped", error: "relayer below its floor" }] };
 
   // A small pool reads gifts side by side, and nothing new starts after 40 s, so one run always ends inside the function limit.
+  // One batched RPC read for the whole batch (the public devnet node rate-limits many small calls), then work only where there is work.
+  const chainOf = new Map<string, { account: GiftAccount | null; lamports: number } | null>();
+  try {
+    for (let i = 0; i < batch.length; i += 100) {
+      const part = batch.slice(i, i + 100);
+      const infos = await giftConn().getMultipleAccountsInfo(part.map((g) => new PublicKey(g.address)), "confirmed");
+      part.forEach((g, k) => {
+        const acc = infos[k];
+        chainOf.set(g.address, !acc ? { account: null, lamports: 0 } : acc.owner.equals(programId()) ? { account: decodeGift(acc.data), lamports: acc.lamports } : null);
+      });
+    }
+  } catch { /* fall back to one read per gift inside crankGift */ }
   let checked = 0, next = 0, lastDone = cursor;
   const started = Date.now();
   const worker = async () => {
     while (next < batch.length && sent < maxTx && Date.now() - started < 40_000) {
       const meta = batch[next++];
-      await crankGift(meta, log);
+      await crankGift(meta, log, chainOf.get(meta.address));
       checked++;
       lastDone = meta.address;
     }
   };
-  await Promise.all(Array.from({ length: 6 }, worker));
+  await Promise.all(Array.from({ length: 3 }, worker));
   await cacheSet("keeper", "cursor", { at: batch[Math.max(0, Math.min(next, batch.length) - 1)]?.address ?? lastDone });
   await cacheSet("keeper", "last", { ts: Date.now(), live: live.length, checked, acted: actions.filter((x) => x.signature).length, errors: actions.filter((x) => x.error).length, cursor: lastDone } satisfies KeeperRun);
   return { checked, live: live.length, actions };
@@ -60,8 +73,8 @@ export async function runKeeper(maxTx = MAX_TX): Promise<{ checked: number; live
 type Log = (gift: string, action: string, f: () => Promise<string>) => Promise<void>;
 
 /** One gift's chores. */
-export async function crankGift(meta: GiftMeta, log: Log) {
-    const chain = await readGift(meta.address);
+export async function crankGift(meta: GiftMeta, log: Log, preloaded?: { account: GiftAccount | null; lamports: number } | null) {
+    const chain = preloaded ?? (await readGift(meta.address));
     if (!chain) return; // network hiccup: try next run
     const a = chain.account;
     const giftKey = new PublicKey(meta.address);
