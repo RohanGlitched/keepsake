@@ -5,7 +5,7 @@ import { rawToUi } from "./amount";
 import { readGift, vaultBalance, listChips } from "./solana/relayer";
 import { store, type GiftMeta } from "./store";
 import type { GiftAccount } from "./solana/program";
-import { readMints, giftConn } from "./rpc";
+import { readMints, giftConn, CLUSTER } from "./rpc";
 
 export type GiftState =
   | "sealed" | "ready" | "accepted" | "opened" | "cancelled" | "emptied" | "paused" | "not-found" | "gone";
@@ -128,9 +128,22 @@ export async function sampleGift(fiat: string): Promise<GiftView> {
   return build(meta, null, fiat, true, raw, false);
 }
 
+/** When the index has no record (a gift made elsewhere, or a lost write), rebuild what the chain itself says. */
+function metaFromChain(address: string, a: GiftAccount): GiftMeta | null {
+  const hit = Object.entries(PRACTICE).find(([, p]) => p.mint === a.mint);
+  if (!hit) return null; // a mint we don't price: not one of ours
+  const [basket, p] = hit;
+  return {
+    address, cluster: CLUSTER, kind: a.kind, basket, symbol: p.symbol, mint: a.mint, program: a.tokenProgram, decimals: p.decimals, mirrors: p.mirrors,
+    amountRaw: a.totalIn, usdAtGift: 0, createdTs: a.createdTs, unlockTs: a.unlockTs, sender: a.sender, recipientCountry: "", occasion: "just-because",
+    design: 0, protected: a.passphrase, note: null, receiptHash: a.receiptHash.replace(/^0+$/, ""), createSig: "",
+  };
+}
+
 export async function giftView(address: string, fiat: string): Promise<GiftView | null> {
-  const meta = await store.getGift(address);
+  let meta = await store.getGift(address);
   const chain = await readGift(address);
+  if (!meta && chain?.account) meta = metaFromChain(address, chain.account);
   if (!meta) return null;
   const account = chain?.account ?? null;
   let vaultRaw: string | null = null;
@@ -164,9 +177,10 @@ export type GiftStatus = {
 
 /** A light status for My gifts: chain state + value now, no history calls. */
 export async function giftStatus(address: string, fiat: string): Promise<GiftStatus | null> {
-  const meta = await store.getGift(address);
-  if (!meta) return null;
   const chain = await readGift(address);
+  let meta = await store.getGift(address);
+  if (!meta && chain?.account) meta = metaFromChain(address, chain.account);
+  if (!meta) return null;
   const account = chain?.account ?? null;
   const b = basketById(meta.basket)!;
   const p = PRACTICE[meta.basket];
