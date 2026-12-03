@@ -50,7 +50,7 @@ export default function Safety() {
               <tr><td data-label="">The sender</td><td data-label="Can">Take the gift back in full until the person accepts it. Top it up.</td><td data-label="Cannot">Take it back after it is accepted. Read the note once it is sealed.</td></tr>
               <tr><td data-label="">The person opening</td><td data-label="Can">Accept the gift, then open it on or after the date.</td><td data-label="Cannot">Open it early, or open it without the key from the link.</td></tr>
               <tr><td data-label="">Anyone with the link</td><td data-label="Can">Open an unaccepted gift once the date has passed.</td><td data-label="Cannot">Change who it is for after it is accepted.</td></tr>
-              <tr><td data-label="">A pot organiser</td><td data-label="Can">Close the pot, cancel it and refund every guest, and open it for the couple.</td><td data-label="Cannot">Take a guest&apos;s money without refunding the others. Refunds are shared out in proportion.</td></tr>
+              <tr><td data-label="">A pot organiser</td><td data-label="Can">Choose which wallet the pot goes to when it opens, close it, or cancel it and refund every guest in proportion.</td><td data-label="Cannot">Be made to refund. Guests get their money back only if the organiser cancels, so chip in only to an organiser you trust.</td></tr>
               <tr><td data-label="">The token issuer</td><td data-label="Can">Pause, freeze or move tokens it made, wherever they are.</td><td data-label="Cannot">Read your note or open a gift for itself.</td></tr>
               <tr><td data-label="">Keepsake</td><td data-label="Can">Upgrade the program today. Pay network fees. Run chores like refunds.</td><td data-label="Cannot">Open a gift, read its note, or see the key in your link.</td></tr>
             </tbody>
@@ -73,7 +73,7 @@ export default function Safety() {
           <p>The gift page names the issuer and says this in one line. The details live in <Link href="/docs/check">the token check</Link>, which reads each power straight from Solana.</p>
 
           <h2 id="pots">Pots and who controls them</h2>
-          <p>A pot is one gift many people add to. The organiser holds the sender&apos;s role. That means the organiser can close the pot, cancel it and refund every guest in proportion, and can open it on the day. Guests see who the organiser is before they chip in.</p>
+          <p>A pot is one gift many people add to. The organiser holds the sender&apos;s role. That means the organiser chooses where the pot goes when it opens, and can close it or cancel it and refund every guest in proportion. Guests are refunded only if the organiser cancels; nothing else forces a refund. Guests see who the organiser is before they chip in.</p>
           <p>The organiser&apos;s controls are kept in the browser they made the pot in, under My gifts. If that browser&apos;s data is cleared, nobody can cancel the pot, so organisers should save the link.</p>
 
           <h2 id="upgrade">Our own power to upgrade</h2>
@@ -87,7 +87,7 @@ export default function Safety() {
           <p>Keepsake runs on Solana&apos;s test network. Every gift is a real transaction through the real program, but the tokens are look-alikes with no market value, priced off the real tokens from live Coingecko data. No money is charged. The person opening a gift can sign in with Google or email, or skip that and keep a wallet on their phone. A wallet kept on the phone is lost if the browser is cleared. <Link href="/docs/practice">The full list of what is real and what is a stand-in</Link>.</p>
 
           <h2 id="gone">If Keepsake disappears</h2>
-          <p>The gift program does not need our servers. With the link, anyone can open a gift using a standard Solana wallet and the steps on <Link href="/docs/program">the program page</Link>. Our site makes that easy. It is not the only way.</p>
+          <p>The gift program does not need our servers. With the link key and an ordinary Solana wallet keypair that holds a little SOL for fees, anyone can open a gift using <code>scripts/open-gift.mjs</code> in the public repository. It talks only to a Solana RPC node, not to us. A wallet app cannot do this by tapping buttons: it takes that script, or the steps on <Link href="/docs/program">the program page</Link>. Gifts whose token has a transfer hook that asks for extra accounts are not handled by the script today.</p>
 
           <div className="notice"><Icon name="shield" /><span><b>Found a problem?</b> Tell us on <a href="https://github.com/RohanGlitched/keepsake/issues" target="_blank" rel="noreferrer">GitHub</a>. We would rather hear it than not.</span></div>
         </article>

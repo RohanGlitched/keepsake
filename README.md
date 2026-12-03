@@ -12,7 +12,7 @@
 <p align="center">
 <img alt="Solana devnet" src="https://img.shields.io/badge/Solana-devnet%20practice%20gifts-2a47c9">
 <img alt="Coingecko API" src="https://img.shields.io/badge/Coingecko%20API-Pro-0a7a4b">
-<img alt="Tests" src="https://img.shields.io/badge/tests-vitest%20%2B%2022%20LiteSVM-0f1222">
+<img alt="Tests" src="https://img.shields.io/badge/tests-vitest%20%2B%2025%20LiteSVM-0f1222">
 </p>
 
 **Keepsake lets you gift a slice of the S&P 500, gold, Bitcoin or dollars by link.** The person who opens it sees what it is worth in their own currency (73 of them) and how the year looked in it, drawn from real price history. A Solana escrow program holds the gift until they open it, and friends can chip in to one gift as a group pot.
@@ -33,7 +33,7 @@ You need Node 20 or newer and nothing else. A recorded set of real Coingecko res
 git clone https://github.com/RohanGlitched/keepsake && cd keepsake
 npm ci
 npm run demo                      # http://localhost:3103  (same as: DEMO_FIXTURES=1 npm run dev)
-npm test                          # 6 files, 55 tests, all passing, no key needed
+npm test                          # 6 files, 55 app tests, all passing, no key needed (the 25 program tests run with cargo, see below)
 ```
 
 `fixtures/coingecko.json` holds real responses recorded from the Pro API (`npm run record-fixtures` re-records them), trimmed to the fields the app reads. Prices, charts, the pick's reference price and depth, "held by N" and the fake-token check all work, and every page shows the capture time as its "as of" time, so nothing is passed off as live. What it does not do: serve a currency or date outside the recorded set (eight currencies; a year of daily history), call the live API, or send gifts (that needs the relayer keys below). Jupiter quotes and Solana mainnet reads still go to their public endpoints, so you need a network connection. `/api/health` says `recorded-fixtures` while it is on. With a key in `.env.local` and the flag unset, the app uses the live API.
@@ -146,7 +146,8 @@ What Coingecko is *not* doing here: it does not decide who may hold what (issuer
 | **Escrow program** | `75wErpdomHByXV8fG659YZT9V1q55eJiqH1DtR4oVmTV` on devnet ([Explorer](https://explorer.solana.com/address/75wErpdomHByXV8fG659YZT9V1q55eJiqH1DtR4oVmTV?cluster=devnet)). Rust, Pinocchio, no Anchor. |
 | **Instructions** | `create`, `deposit`, `accept`, `open`, `cancel`, `refund`, `close_pot`, `sweep_empty`, `close_chip`. A gift is a PDA at `["gift", claim_key]` whose vault only the one-time claim key can open, never before its unlock date. Pots add a Contribution PDA per guest. |
 | **Token coverage** | One code path for SPL Token and Token-2022, including the extensions on real xStocks, Ondo and PAXG: permanent delegate, pausable, transfer fee, scaled UI amount, transfer hook. |
-| **Tests** | 22 LiteSVM tests, with real mainnet SPYx, SPYon, PAXG, XAUt0 and USDC accounts as fixtures ([program/README.md](program/README.md)). |
+| **Tests** | 25 LiteSVM tests, with real mainnet SPYx, SPYon, PAXG, XAUt0 and USDC accounts as fixtures ([program/README.md](program/README.md)). |
+| **Security** | A critical bug (a decoy vault could close a gift while the real vault kept its tokens) was found in internal review and fixed in `6ace1c3`; see [SECURITY.md](SECURITY.md). Every vault-touching instruction now requires the canonical vault address. |
 | **Devnet proof** | A gift [created](https://explorer.solana.com/tx/ptzMAKsWmzA4b3Md34nzuEy6ebfkAohXBogjU1xJkZ5DCF6q3rhBDP87Nhxq2D5RgkBY6qwQ1JHWupRKwdvonFA?cluster=devnet) and [opened by claim key](https://explorer.solana.com/tx/3LB4pHZ349cfhnBtT8tvJDNENdNBPcS6t3K8QC3BiRN4XYyX3V9A24J3h1T5NNLvcz3VGjnKWiycRnnxyQGcRWXS?cluster=devnet) in the browser; every signature of the scripted round trip (single gift, pot, cancel, time capsule, pot cancel with refunds) is in [`program/devnet-roundtrip.json`](program/devnet-roundtrip.json). |
 | **Receipts on chain** | The receipt hash is written into the gift account at `create`, so the reasoning can't change afterwards. `/r/<hash>` recomputes the hash and compares it with the one stored on chain. |
 | **Blinks and Solana Pay** | Pot chip-ins and gift Blinks under `/api/actions/*`, discovery at `/actions.json`, a Solana Pay QR for chip-ins. See [docs/SOLANA.md](docs/SOLANA.md) for the map and a 60-second try-it for each. |

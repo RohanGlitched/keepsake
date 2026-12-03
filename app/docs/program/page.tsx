@@ -51,7 +51,7 @@ export default function Program() {
         <tbody>{INSTRUCTIONS.map(([n, name, what]) => <tr key={n}><td data-label="#" className="tabular">{n}</td><td data-label="Name"><code>{name}</code></td><td data-label="">{what}</td></tr>)}</tbody>
       </table>
       <h2>Open a gift without us</h2>
-      <p>The program does not need our servers. With the link, anyone can open a gift using a standard Solana wallet.</p>
+      <p>The program does not need our servers. With the link key and an ordinary wallet keypair that holds a little SOL, anyone can open a gift with <code>scripts/open-gift.mjs</code> from the repository. It talks only to a Solana RPC node. A wallet app alone cannot do it.</p>
       <pre tabIndex={0}><code>{`claim = Keypair.fromSeed(base58decode(link_fragment))
 gift  = PDA(["gift", claim.publicKey], ${pid.slice(0, 8)}…)
 tx    = [ createAta(recipient, mint), open(claim, gift, vault, recipient_ata) ]
