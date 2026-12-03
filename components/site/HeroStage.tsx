@@ -32,7 +32,7 @@ export default function HeroStage({ passes, fiat, forLine }: { passes: StagePass
         </div>
       </div>
       <div className="k-attrib">
-        <span>Sample: what a gift made a year ago is worth today</span>
+        <span>Sample gift, a year on</span>
         <a href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">Data provided by Coingecko</a>
         <button type="button" className="k-linkbtn" onClick={() => setKey((k) => k + 1)}>Replay</button>
       </div>

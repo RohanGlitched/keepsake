@@ -271,3 +271,11 @@
 .k-solid th, .k-solid td { padding-left: 16px; padding-right: 16px; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .k-code { background: linear-gradient(135deg, #8ea2ff, #c6d2ff); -webkit-background-clip: text; background-clip: text; } }
 :root[data-theme="dark"] .k-code { background: linear-gradient(135deg, #8ea2ff, #c6d2ff); -webkit-background-clip: text; background-clip: text; }
+
+/* Coingecko jobs: a vertical sequence joined by a line */
+.k-jobs { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; counter-reset: j; }
+.k-jobs li { counter-increment: j; position: relative; padding: 4px 0 26px 60px; }
+.k-jobs li::before { content: counter(j); position: absolute; left: 0; top: 0; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--surface); border: 1px solid var(--line-2); font-weight: 700; font-size: 15px; }
+.k-jobs li:not(:last-child)::after { content: ""; position: absolute; left: 19.5px; top: 44px; bottom: 4px; width: 1px; background: var(--line-2); }
+.k-jobs h3 { font-size: 19px; margin-bottom: 4px; }
+.k-jobs p { color: var(--ink-2); font-size: 16px; }

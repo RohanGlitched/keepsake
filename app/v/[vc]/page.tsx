@@ -330,32 +330,34 @@ export default async function Home({ params }: { params: Promise<{ vc: string }>
 
       {/* 11. What Coingecko does here */}
       <section className="k-sec" id="data">
-        <div className="wide">
-          <SectionHead title="What Coingecko does inside Keepsake">
-            Keepsake is a gifting app. Coingecko is why it can show a true number, in any currency, and refuse a fake token.
-          </SectionHead>
-          <div className="k-grid5">
+        <div className="wide k-two top">
+          <div>
+            <SectionHead title="What Coingecko does inside Keepsake">
+              Keepsake is a gifting app. Coingecko is why it can show a true number, in any currency, and refuse a fake token. Five jobs, each one visible on the gift.
+            </SectionHead>
+            <Fold summary="See the exact Coingecko endpoints">
+              <ul className="k-endpoints">
+                <li><code>/simple/price</code> live value across currencies</li>
+                <li><code>/coins/&#123;id&#125;/market_chart</code> the engraved line, per currency</li>
+                <li><code>/rwas/&#123;id&#125;</code> which issuers&apos; tokens exist for one asset</li>
+                <li><code>/coins/&#123;id&#125;/tickers</code> venue prices for the receipt</li>
+                <li><code>/onchain/networks/solana/tokens/&#123;mint&#125;</code> token details for the guard</li>
+              </ul>
+              <p><Link href="/docs/data">Full list with limits and call counts</Link></p>
+            </Fold>
+            <Attr at={book.fetchedAt} gt />
+          </div>
+          <ol className="k-jobs">
             {[
               ["The price", "Live value in 73 currencies from one call, so a rupee gift and a dirham gift always agree."],
               ["The history", "365 daily prices become the engraved line on every card, and the year-ago comparison."],
-              ["Your currency", "The same history is requested in the guest's own currency, so a currency move never hides inside a gain."],
+              ["Your currency", "The same history is asked for in the guest's own currency, so a currency move never hides inside a gain."],
               ["The guard", "Coingecko's issuer map must match the token's address, or the gift cannot be sent."],
               ["The receipt", "Prices from several sources are compared and hashed, and the hash is written next to the gift."],
             ].map(([t, d]) => (
-              <article key={t} className="tile"><h3>{t}</h3><p>{d}</p></article>
+              <li key={t}><h3>{t}</h3><p>{d}</p></li>
             ))}
-          </div>
-          <Fold summary="See the exact Coingecko endpoints">
-            <ul className="k-endpoints">
-              <li><code>/simple/price</code> live value across currencies</li>
-              <li><code>/coins/&#123;id&#125;/market_chart</code> the engraved line, per currency</li>
-              <li><code>/rwas/&#123;id&#125;</code> which issuers' tokens exist for one asset</li>
-              <li><code>/coins/&#123;id&#125;/tickers</code> venue prices for the receipt</li>
-              <li><code>/onchain/networks/solana/tokens/&#123;mint&#125;</code> token details for the guard</li>
-            </ul>
-            <p><Link href="/docs/data">Full list with limits and call counts</Link></p>
-          </Fold>
-          <Attr at={book.fetchedAt} gt />
+          </ol>
         </div>
       </section>
 
@@ -391,7 +393,7 @@ export default async function Home({ params }: { params: Promise<{ vc: string }>
       <section className="k-final">
         <div className="wide">
           <div className="k-box">
-            <h2>Start a first portfolio instead of an envelope</h2>
+            <h2>Give someone a first slice of the market</h2>
             <p>Practice mode is free. It takes about two minutes to send a gift.</p>
             <div className="k-cta" style={{ justifyContent: "center" }}>
               <Link href="/send" className="btn btn-lg btn-white">Send a gift</Link>
