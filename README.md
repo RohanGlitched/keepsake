@@ -165,8 +165,10 @@ Captured from the live app (https://keepsake-seven-nu.vercel.app) in practice mo
 |---|---|
 | ![Landing page](docs/screens/home.png) | ![Send a gift, step 1 of 7](docs/screens/send.png) |
 | The landing page | Sending: seven short steps, a live preview and the price pick |
-| ![A sealed gift as the person receives it](docs/screens/gift-open.png) | ![A receipt](docs/screens/receipt.png) |
-| A sealed gift, shown in the recipient's currency | The receipt behind a token pick |
+| ![The gift time machine](docs/screens/time-machine.png) | ![A sealed gift as the person receives it](docs/screens/gift-open.png) |
+| The gift time machine: what a gift from a date up to a year ago is worth today, no wallet | A sealed gift, shown in the recipient's currency |
+| ![A receipt](docs/screens/receipt.png) | |
+| The receipt behind a token pick | |
 
 ---
 
