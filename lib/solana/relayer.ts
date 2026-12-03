@@ -55,7 +55,7 @@ export function paced(key: string, max: number, windowMs: number): Promise<boole
 async function finalize(ixs: TransactionInstruction[], signers: Keypair[], conn: Connection = giftConn()) {
   const tx = new Transaction();
   tx.feePayer = relayer().publicKey;
-  const { blockhash, lastValidBlockHeight } = await conn.getLatestBlockhash("confirmed");
+  const { blockhash, lastValidBlockHeight } = await retry(() => conn.getLatestBlockhash("confirmed"));
   tx.recentBlockhash = blockhash;
   tx.lastValidBlockHeight = lastValidBlockHeight;
   tx.add(...ixs);
@@ -237,16 +237,28 @@ export async function openAccepted(a: { giftAddress: string; gift: GiftAccount }
 }
 
 /** Sends a fully signed transaction, simulating first so failures come back as one sentence. */
+/** The public devnet node answers 429 when busy: retry those calls with a short backoff instead of failing a transaction that may be fine. */
+async function retry<T>(f: () => Promise<T>, tries = 5): Promise<T> {
+  for (let i = 0; ; i++) {
+    try { return await f(); } catch (e) {
+      const m = e instanceof Error ? e.message : String(e);
+      if (i >= tries - 1 || !/429|Too Many Requests|rate limit|fetch failed|ETIMEDOUT|ECONNRESET/i.test(m)) throw e;
+      await new Promise((r) => setTimeout(r, 600 * (i + 1) + Math.random() * 400));
+    }
+  }
+}
+
 export async function sendAndConfirm(raw: Uint8Array | Buffer): Promise<string> {
   const conn = giftConn();
   const tx = Transaction.from(raw);
-  const sim = await conn.simulateTransaction(tx);
+  const sim = await retry(() => conn.simulateTransaction(tx));
   if (sim.value.err) throw new Error(explainError(JSON.stringify(sim.value.err) + " " + (sim.value.logs ?? []).join("\n")));
-  const sig = await conn.sendRawTransaction(raw, { skipPreflight: true, maxRetries: 3 });
+  const sig = await retry(() => conn.sendRawTransaction(raw, { skipPreflight: true, maxRetries: 3 }));
   const deadline = Date.now() + 45_000;
   while (Date.now() < deadline) {
-    const st = await conn.getSignatureStatuses([sig]);
-    const s = st.value[0];
+    // A busy node must not turn a landed transaction into a reported failure: keep polling until the deadline.
+    const st = await conn.getSignatureStatuses([sig]).catch(() => null);
+    const s = st?.value[0];
     if (s?.err) throw new Error(explainError(JSON.stringify(s.err)));
     if (s && (s.confirmationStatus === "confirmed" || s.confirmationStatus === "finalized")) return sig;
     await new Promise((r) => setTimeout(r, 1200));

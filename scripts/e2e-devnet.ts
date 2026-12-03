@@ -80,6 +80,11 @@ async function capsule() {
       byKeeper = st.openedByKeeper ?? null;
     }
     check("the keeper opened the gift without anyone calling release", opened);
+    // The keeper writes its own record just after the open confirms: give it a moment.
+    for (let i = 0; i < 8 && opened && !byKeeper; i++) {
+      await sleep(3000);
+      byKeeper = (await api("GET", `/api/gift/${g.gift}?_=${Date.now()}`)).openedByKeeper ?? null;
+    }
     const sigs = await conn.getSignaturesForAddress(new PublicKey(g.gift), { limit: 5 }, "confirmed");
     const openSig = sigs.find((x) => !x.err)?.signature;
     check("found the opening transaction on chain", !!openSig);
