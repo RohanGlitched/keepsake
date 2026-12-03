@@ -13,8 +13,13 @@
   "dependencies": {
     "@noble/hashes": "2.4.0",
     "@privy-io/react-auth": "^3.52.2",
+    "@solana-program/memo": "^0.8.0",
+    "@solana-program/system": "^0.8.1",
+    "@solana-program/token": "^0.9.0",
+    "@solana/kit": "^3.0.3",
     "@solana/spl-token": "0.4.13",
     "@solana/web3.js": "1.98.4",
+    "@stripe/stripe-js": "^10.5.0",
     "@vercel/oidc": "^3.0.5",
     "bs58": "6.0.0",
     "next": "16.4.6",

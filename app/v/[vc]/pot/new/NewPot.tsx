@@ -4,10 +4,16 @@ import { useState } from "react";
 import QRCode from "qrcode";
 import { claimKeypair, newSeed, seedToFragment } from "@/lib/crypto/claim-key";
 import { sealNote } from "@/lib/crypto/seal";
-import { deviceWallet, hasPhantom, phantomWallet } from "@/lib/wallet";
+import { claimLinkFile, deviceWallet, downloadTextFile, hasPhantom, phantomWallet } from "@/lib/wallet";
 import { post, saveGift, signServerTx } from "@/lib/client";
+import { dialToUrl, potActionUrl, solanaPayUrl } from "@/lib/actions";
+import Details from "@/components/flows/Details";
+import IssuerNote from "@/components/flows/IssuerNote";
+import { PRACTICE_LINE } from "@/components/flows/copy";
+import "@/components/flows/flows.css";
 
-const BOXES = [["gold", "Gold"], ["sp500", "A slice of America (S&P 500)"], ["dollars", "Dollars"], ["bitcoin", "Some Bitcoin"]] as const;
+const BOXES = [["gold", "Gold", "Works for guests everywhere, including where tokenized stocks are not offered."], ["sp500", "A slice of America (S&P 500)", "The 500 biggest US companies in one."], ["dollars", "Dollars", "Steady, no ups and downs."], ["bitcoin", "Some Bitcoin", "Big ups and downs."]] as const;
+const OCC = [["wedding", "Wedding"], ["baby", "New baby"], ["birthday", "Birthday"], ["graduation", "Graduation"]] as const;
 
 export default function NewPot({ country }: { country: string }) {
   const [names, setNames] = useState("");
@@ -19,32 +25,39 @@ export default function NewPot({ country }: { country: string }) {
   const [listed, setListed] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const [done, setDone] = useState<{ slug: string; claim: string; qr: string; proof: string } | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [done, setDone] = useState<{ slug: string; claim: string; potLink: string; qr: string; payQr: string; blink: string; proof: string } | null>(null);
 
   const unlockTs = seal && date ? Math.floor(Date.parse(date + "T00:00:00Z") / 1000) : 0;
   const ready = names.trim().length >= 2 && (!seal || unlockTs > Date.now() / 1000);
+  const why = names.trim().length < 2 ? "Type whose pot this is, for example Priya & Arjun." : seal && !(unlockTs > Date.now() / 1000) ? "Pick a day after today, or untick the lock." : null;
 
   const create = async (kind: "device" | "phantom") => {
     setErr(null);
     try {
-      setBusy("Getting your wallet ready…");
+      setBusy("Getting ready…");
       const w = kind === "phantom" ? await phantomWallet() : deviceWallet(true)!;
       const s = newSeed();
       const claim = claimKeypair(s).publicKey.toBase58();
       const note = await sealNote(s, { to: names.trim(), from: "Your guests", message: "Everyone who chipped in to your pot.", occasion });
       setBusy("Building the pot…");
       const built = await post<{ gift: string; tx: string }>("/api/send/build", { basket, usd: 0, country, sender: w.publicKey.toBase58(), claim, unlockTs, kind: "pot" });
-      setBusy(w.kind === "phantom" ? "Waiting for your signature in Phantom…" : "Signing with your practice wallet…");
+      setBusy(w.kind === "phantom" ? "Waiting for your signature in Phantom…" : "Signing…");
       const signed = await signServerTx(built.tx, w);
-      setBusy("Opening the vault on Solana…");
+      setBusy("Opening the pot…");
       const r = await post<{ signature: string; proof: string; potSlug: string }>("/api/send/submit", {
         gift: built.gift, tx: signed, occasion, note, recipientCountry: country,
         pot: { names: names.trim(), occasion, dateIso: date, goalUsd: Number(goal) || null, listed },
       });
       const claimLink = `${location.origin}/g/${built.gift}#${seedToFragment(s)}`;
       const potLink = `${location.origin}/pot/${r.potSlug}`;
+      const action = potActionUrl(location.origin, r.potSlug);
       saveGift({ gift: built.gift, link: claimLink, to: names.trim(), basket, usd: 0, at: Date.now(), kind: "pot", potSlug: r.potSlug, role: "sent" });
-      setDone({ slug: r.potSlug, claim: claimLink, qr: await QRCode.toDataURL(potLink, { margin: 1, width: 320 }), proof: r.proof });
+      setDone({
+        slug: r.potSlug, claim: claimLink, potLink, proof: r.proof, blink: dialToUrl(action),
+        qr: await QRCode.toDataURL(potLink, { margin: 1, width: 320, color: { dark: "#0f1222", light: "#ffffff" } }),
+        payQr: await QRCode.toDataURL(solanaPayUrl(action), { margin: 1, width: 320, color: { dark: "#0f1222", light: "#ffffff" } }),
+      });
     } catch (e) {
       setErr((e as Error).message);
     } finally {
@@ -56,21 +69,37 @@ export default function NewPot({ country }: { country: string }) {
     return (
       <div className="stack" style={{ gap: 20 }}>
         <h2>Your pot is open</h2>
-        <div className="slip stack">
-          <h3>For guests: the pot page</h3>
-          <p className="muted">Put this link or the QR on the invitation.</p>
-          <div className="row" style={{ alignItems: "flex-start" }}>
+        <div className="fl-card">
+          <h3>1. For guests: the invitation link and QR</h3>
+          <p className="muted">Put this on the invitation or in the group chat. Any phone camera opens it, and guests can chip in without installing anything.</p>
+          <div className="fl-qr-wrap">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img className="qr" src={done.qr} alt="QR code for the pot page" />
-            <Link className="btn btn-primary" href={`/pot/${done.slug}`}>Open the pot page</Link>
+            <img className="fl-qr" src={done.qr} alt="QR code for the pot page" />
+            <div className="stack" style={{ gap: 10 }}>
+              <Link className="btn btn-primary" href={`/pot/${done.slug}`}>Open the pot page</Link>
+              <button className="btn btn-quiet" onClick={() => navigator.clipboard?.writeText(done.potLink).then(() => setCopied(true)).catch(() => {})}>{copied ? "Copied" : "Copy the pot link"}</button>
+            </div>
           </div>
+          <Details title="For guests who already use a Solana wallet">
+            <p className="small muted">These let a guest chip in from their own wallet app, with no page to visit.</p>
+            <div className="fl-qr-wrap">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img className="fl-qr" src={done.payQr} alt="Solana Pay QR code for chip-ins" />
+              <div className="stack" style={{ gap: 8 }}>
+                <a className="btn btn-quiet" href={done.blink} target="_blank" rel="noreferrer">Open the chip-in as a Blink</a>
+                <p className="small fl-faint">A Blink is a chip-in button that works inside X and other apps that support Solana Actions.</p>
+              </div>
+            </div>
+          </Details>
         </div>
-        <div className="slip stack">
-          <h3>For the couple only: the claim link</h3>
-          <p className="muted">This link opens the pot. Anyone holding it can open it, so give it only to the couple. It&apos;s saved in this browser under My gifts.</p>
-          <div className="link-box"><code>{done.claim}</code><button className="btn btn-primary btn-sm" onClick={() => navigator.clipboard?.writeText(done.claim)}>Copy</button></div>
+        <div className="fl-card">
+          <h3>2. For the couple only: the private claim link</h3>
+          <p className="muted">This link opens the pot, so give it only to the couple, ideally on the day. Anyone who holds it can open the pot. It is saved in this browser under <Link href="/me">My gifts</Link>, and you can also keep a copy as a file.</p>
+          <div className="fl-linkbox"><code>{done.claim}</code><button className="btn btn-primary btn-sm" onClick={() => navigator.clipboard?.writeText(done.claim)}>Copy</button></div>
+          <button className="btn btn-quiet" onClick={() => downloadTextFile(claimLinkFile({ link: done.claim, what: "a group pot", to: names.trim() }))}>Save the claim link as a file</button>
         </div>
-        <p className="small"><a href={done.proof} target="_blank" rel="noreferrer">See the transaction that opened the vault</a></p>
+        <IssuerNote />
+        <Details><p className="small"><a href={done.proof} target="_blank" rel="noreferrer">See the transaction that opened the pot</a></p></Details>
       </div>
     );
   }
@@ -83,37 +112,41 @@ export default function NewPot({ country }: { country: string }) {
       </div>
       <div className="field">
         <span className="label">Occasion</span>
-        <div className="chips">{[["wedding", "Wedding"], ["baby", "New baby"], ["birthday", "Birthday"], ["graduation", "Graduation"]].map(([id, l]) => <button key={id} className="chip" aria-pressed={occasion === id} onClick={() => setOccasion(id)}>{l}</button>)}</div>
+        <div className="chips" role="group" aria-label="Occasion">{OCC.map(([id, l]) => <button key={id} className="chip" aria-pressed={occasion === id} onClick={() => setOccasion(id)}>{l}</button>)}</div>
       </div>
       <div className="field">
         <label htmlFor="pd">The day</label>
         <input id="pd" type="date" className="input" value={date} onChange={(e) => setDate(e.target.value)} min={new Date().toISOString().slice(0, 10)} />
-        <label className="row" style={{ minHeight: 44 }}>
-          <input type="checkbox" checked={seal} onChange={(e) => setSeal(e.target.checked)} style={{ width: 22, height: 22 }} />
-          <span>Seal the pot until this day (UTC)</span>
+        <label className="fl-check">
+          <input type="checkbox" checked={seal} onChange={(e) => setSeal(e.target.checked)} />
+          <span>Lock the pot until this day</span>
         </label>
+        <span className="hint">A locked pot cannot be opened early, by anyone. Dates count in universal time (UTC).</span>
       </div>
       <div className="field">
-        <label htmlFor="bk">What goes in the pot</label>
-        <select id="bk" className="select" value={basket} onChange={(e) => setBasket(e.target.value)}>
-          {BOXES.map(([id, l]) => <option key={id} value={id}>{l}</option>)}
-        </select>
-        <span className="hint">Gold works for guests everywhere, including where tokenized stocks aren&apos;t offered.</span>
+        <span className="label">What goes in the pot</span>
+        <ul className="fl-pick">
+          {BOXES.map(([id, l, d]) => (
+            <li key={id}><button aria-pressed={basket === id} onClick={() => setBasket(id)} style={{ ["--fin" as string]: id === "gold" ? "#e7c56f" : id === "sp500" ? "#2a47c9" : id === "bitcoin" ? "#ff9a2b" : "#1fa3b5" }}><span className="t">{l}</span><span className="s">{d}</span></button></li>
+          ))}
+        </ul>
       </div>
       <div className="field">
         <label htmlFor="goal">Goal in dollars (optional)</label>
         <input id="goal" className="input" inputMode="decimal" value={goal} onChange={(e) => setGoal(e.target.value.replace(/[^0-9.]/g, ""))} placeholder="500" />
         <span className="hint">Pots hold up to $1,000 during the beta.</span>
       </div>
-      <label className="row" style={{ minHeight: 44 }}>
-        <input type="checkbox" checked={listed} onChange={(e) => setListed(e.target.checked)} style={{ width: 22, height: 22 }} />
+      <label className="fl-check">
+        <input type="checkbox" checked={listed} onChange={(e) => setListed(e.target.checked)} />
         <span>Show this pot on the Keepsake home page</span>
       </label>
-      {err && <div className="error-box" role="alert"><p>{err}</p></div>}
+      <IssuerNote />
+      {err && <div className="fl-error" role="alert"><p>{err}</p></div>}
+      {why && !busy && <p className="fl-why" role="status">{why}</p>}
       <div className="stack" style={{ gap: 10 }}>
-        <button className="btn btn-primary btn-lg" disabled={!ready || !!busy} onClick={() => create("device")}>{busy ?? "Open the pot with a practice wallet"}</button>
-        {hasPhantom() && !busy && <button className="btn btn-quiet" disabled={!ready} onClick={() => create("phantom")}>Use Phantom (devnet)</button>}
-        {!ready && !busy && <p className="small faint">{names.trim().length < 2 ? "Add the names first." : "Pick a day after today to seal the pot."}</p>}
+        <button className="btn btn-primary btn-lg" disabled={!ready || !!busy} onClick={() => create("device")}>{busy ?? "Open the pot"}</button>
+        <p className="small fl-faint">{PRACTICE_LINE} A practice wallet is made in this browser to run the pot.</p>
+        {hasPhantom() && !busy && <Details title="I have my own Solana wallet"><button className="btn btn-quiet" disabled={!ready} onClick={() => create("phantom")}>Use Phantom (set to the test network)</button></Details>}
       </div>
     </div>
   );

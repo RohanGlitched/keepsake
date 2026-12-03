@@ -4,7 +4,7 @@ import { fiatForCountry, isFiat } from "@/lib/fiat";
 // Pages that depend on the viewer (currency, country, ?basket=) are static/ISR pages under
 // app/v/[vc]/..., one cached copy per "fiat.COUNTRY[.basket]" key. This proxy only picks the key
 // and rewrites to it, so the public URLs stay /, /send, /g/…, and the CDN answers instead of a function.
-const VIEWER = /^\/(?:$|send$|me$|pricing$|pot\/[^/]+$|g\/[^/]+$|card\/[^/]+$)/;
+const VIEWER = /^\/(?:$|send$|try$|me$|pricing$|pot\/[^/]+$|g\/[^/]+$|card\/[^/]+$)/;
 
 export function proxy(req: NextRequest) {
   const { pathname, searchParams } = req.nextUrl;
@@ -20,4 +20,4 @@ export function proxy(req: NextRequest) {
   return NextResponse.rewrite(url);
 }
 
-export const config = { matcher: ["/", "/send", "/me", "/pricing", "/pot/:slug", "/g/:id", "/card/:id"] };
+export const config = { matcher: ["/", "/send", "/try", "/me", "/pricing", "/pot/:slug", "/g/:id", "/card/:id"] };

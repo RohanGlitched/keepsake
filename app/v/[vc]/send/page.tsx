@@ -18,8 +18,8 @@ export default async function SendPage({ params }: { params: Promise<{ vc: strin
   const usdc = priceIn(book, "usd-coin", fiat);
   const usdcUsd = priceIn(book, "usd-coin", "usd");
   return (
-    <section className="section" style={{ paddingTop: 36 }}>
-      <div className="wide">
+    <section className="fl-page">
+      <div className="wrap">
         <SendFlow
           baskets={baskets}
           fiat={fiat}
