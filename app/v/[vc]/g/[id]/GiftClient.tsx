@@ -483,7 +483,7 @@ function Opened({ v, proof, wallet, links, err, retry, busy, rw, since, homes, f
   const yearLine = v.ageHours < 24 * 300 ? v.gap?.sentence ?? null : null;
   return (
     <div className="stack" style={{ gap: 16 }}>
-      <h2 ref={hRef} tabIndex={-1} className="sr-only">Your gift is open</h2>
+      <h2 ref={hRef} tabIndex={-1} className="fl-vh">Your gift is open</h2>
       <GrowthInsight fiat={fiat} value={v.valueNow} given={v.valueAtGift} pctFiat={v.pctSinceFiat} pctUsd={v.pctSinceUsd} since={since} justGiven={v.justGiven} sender={from} basketName={v.basket.short} yearSentence={yearLine} />
       <p className="attr">Prices and history: <a href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">Data provided by Coingecko</a>. Touch the line on the pass to read any day.</p>
 
