@@ -3,11 +3,11 @@
   "programId": "75wErpdomHByXV8fG659YZT9V1q55eJiqH1DtR4oVmTV",
   "programData": "3ewhJDBqogs4Xw2YassKF9de8ZNyGwCf1VL9f64yadUA",
   "upgradeAuthority": "C19gQjj8L7Qy2PYj7QxgiMhJhi9dvC89TrU8gA5BK4mM",
-  "deploySignature": "2KbErrAxA1WPUdjpRBsufFoEAx7yJ34DkiXwAveQmhtSVYSqCUdTzFU4G9edM5vMJZFSynPxwEnhuFTF7XPVcnrb",
+  "deploySignature": "4pmmovZYgaSChAvNiLPTeA9X2v43tVENU8VXiL14x7VzhZjZKVqg38yTwuGbsFQnxA9RuoWfzkKBgrWFcF1ej2Xu",
   "upgradeSignature": "4Ga7LXXMRdS6f6Y3Rv9SAA8CV4awjUgtzXihHRdPrazFZsKnzm7qqNAang2ewyBSpoAHMZjSt76CFqvxTn295hVE",
-  "deployedSlot": 528624194,
-  "soBytes": 49432,
-  "soSha256": "8618b6a49d872246212f760a81e01bb8dca35628fa075142b6f97bbdd1d63b3e",
+  "deployedSlot": 529144276,
+  "soBytes": 47696,
+  "soSha256": "2903cd274f4823cfd0359926b1bcbb23c2803112787b7b9760a9686aefbefdc5",
   "programDataRentSol": 0.127732875,
   "mints": {
     "practiceSp": {

@@ -53,8 +53,28 @@ pub fn check_mint_and_program(g: &GiftView, mint: &AccountView, token_program: &
     token::program_kind(&owner)
 }
 
-/// The vault must be a token account of `mint` whose owner is the gift PDA.
+/// Associated Token Account program id.
+pub const ATA_PROGRAM_ID: Address = Address::new_from_array([
+    140, 151, 37, 143, 78, 36, 137, 241, 187, 61, 16, 41, 20, 142, 13, 131, 11, 90, 19, 153, 218, 255, 16, 132, 4, 142,
+    123, 216, 219, 233, 248, 89,
+]);
+
+/// The vault must be exactly the canonical ATA(gift, mint, token_program).
+/// Any other token account owned by the Gift PDA is a decoy and is refused.
+pub fn check_canonical_vault(vault: &AccountView, gift: &AccountView, mint: &AccountView, token_program: &Address) -> ProgramResult {
+    let (ata, _) = Address::find_program_address(
+        &[gift.address().as_ref(), token_program.as_ref(), mint.address().as_ref()],
+        &ATA_PROGRAM_ID,
+    );
+    if vault.address() != &ata {
+        return Err(err(KeepsakeError::InvalidVault));
+    }
+    Ok(())
+}
+
+/// The vault must be the canonical ATA of `mint` owned by the gift PDA.
 pub fn check_vault(vault: &AccountView, gift: &AccountView, mint: &AccountView, token_program: &AccountView) -> Result<TokenAccount, ProgramError> {
+    check_canonical_vault(vault, gift, mint, token_program.address())?;
     let v = token::read_token_account(vault, token_program.address())?;
     if &v.owner != gift.address().as_array() || &v.mint != mint.address().as_array() {
         return Err(err(KeepsakeError::InvalidVault));

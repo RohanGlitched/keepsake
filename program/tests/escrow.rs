@@ -595,3 +595,131 @@ fn mainnet_fixture_xaut0() {
 fn mainnet_fixture_usdc() {
     fixture_round_trip("usdc", 5_000_000);
 }
+
+// ---- R2 regression: the vault must be the canonical ATA ----
+
+/// A non-canonical token account owned by the gift PDA (the decoy).
+fn decoy_vault(c: &mut Ctx, gift: &Address, mint: &Address) -> Address {
+    let kp = Keypair::new();
+    let relayer = c.relayer.pubkey();
+    let lamports = c.svm.minimum_balance_for_rent_exemption(165);
+    let ixs = vec![
+        create_account_ix(&relayer, &kp.pubkey(), lamports, 165, &TOKEN_PROGRAM),
+        spl_token_2022_interface::instruction::initialize_account3(&TOKEN_PROGRAM, &kp.pubkey(), mint, gift).unwrap(),
+    ];
+    c.ok(&ixs, &[&kp]);
+    kp.pubkey()
+}
+
+fn swap_vault(ix: &mut solana_instruction::Instruction, real: &Address, decoy: &Address) {
+    let mut n = 0;
+    for a in ix.accounts.iter_mut() {
+        if &a.pubkey == real {
+            a.pubkey = *decoy;
+            n += 1;
+        }
+    }
+    assert_eq!(n, 1, "vault account not found exactly once");
+}
+
+#[test]
+fn decoy_vault_refused_by_every_instruction() {
+    let mut c = setup();
+    let issuer = c.wallet();
+    let mint = create_mint(&mut c, &TOKEN_PROGRAM, 6, &issuer.pubkey(), &[]);
+    let tp = TOKEN_PROGRAM;
+    let sender = c.wallet();
+    let r = c.wallet();
+    let src = c.mint_to(&mint, &tp, &issuer, &sender.pubkey(), 5_000, 6);
+    let (claim, gift) = create_gift(&mut c, &sender, &mint, &tp, KIND_SINGLE, 0);
+    let ix = deposit(&c.program, &sender.pubkey(), &gift, &mint, &tp, &src, false, &sender.pubkey(), false, DepositMode::Exact(5_000), &[]);
+    c.ok(&[ix], &[&sender]);
+    let real = ata(&gift, &mint, &tp);
+    let decoy = decoy_vault(&mut c, &gift, &mint);
+    let relayer = c.relayer.pubkey();
+
+    // deposit into a decoy
+    let mut ix = deposit(&c.program, &sender.pubkey(), &gift, &mint, &tp, &src, false, &sender.pubkey(), false, DepositMode::Exact(1), &[]);
+    swap_vault(&mut ix, &real, &decoy);
+    c.fails_with(&[ix], &[&sender], INVALID_VAULT);
+    // sweep_empty with an empty decoy must not close the gift while the real vault is full
+    let mut ix = sweep_empty(&c.program, &gift, &mint, &tp, &relayer);
+    swap_vault(&mut ix, &real, &decoy);
+    c.fails_with(&[ix], &[], INVALID_VAULT);
+    // cancel with a decoy
+    c.ensure_ata(&sender.pubkey(), &mint, &tp);
+    let mut ix = cancel(&c.program, &sender.pubkey(), &gift, &mint, &tp, &relayer);
+    swap_vault(&mut ix, &real, &decoy);
+    c.fails_with(&[ix], &[&sender], INVALID_VAULT);
+    // open with a decoy
+    c.ensure_ata(&r.pubkey(), &mint, &tp);
+    let mut ix = open(&c.program, &claim.pubkey(), true, &mint, &tp, &r.pubkey(), &relayer, &[]);
+    swap_vault(&mut ix, &real, &decoy);
+    c.fails_with(&[ix], &[&claim], INVALID_VAULT);
+
+    // Nothing moved: the gift and its vault are intact, and the real open still works.
+    assert!(c.exists(&gift));
+    assert_eq!(c.balance(&real), 5_000);
+    let dest = c.ensure_ata(&r.pubkey(), &mint, &tp);
+    c.ok(&[open(&c.program, &claim.pubkey(), true, &mint, &tp, &r.pubkey(), &relayer, &[])], &[&claim]);
+    assert_eq!(c.balance(&dest), 5_000);
+}
+
+#[test]
+fn create_rejects_decoy_and_prefunded_vaults() {
+    let mut c = setup();
+    let issuer = c.wallet();
+    let mint = create_mint(&mut c, &TOKEN_PROGRAM, 6, &issuer.pubkey(), &[]);
+    let tp = TOKEN_PROGRAM;
+    let sender = c.wallet();
+    let relayer = c.relayer.pubkey();
+
+    // decoy: gift-owned token account that is not the ATA
+    let claim = Keypair::new();
+    let (gift, _) = gift_pda(&c.program, &claim.pubkey());
+    let decoy = decoy_vault(&mut c, &gift, &mint);
+    let mut ix = create(&c.program, &relayer, &sender.pubkey(), &mint, &tp, &claim.pubkey(), KIND_SINGLE, 0, 0, [0; 32]);
+    ix.accounts[4].pubkey = decoy;
+    c.fails_with(&[ix], &[&sender], INVALID_VAULT);
+
+    // pre-funded canonical vault: a new Gift must not adopt an existing balance
+    let claim2 = Keypair::new();
+    let (gift2, _) = gift_pda(&c.program, &claim2.pubkey());
+    let vault2 = c.ensure_ata(&gift2, &mint, &tp);
+    set_token_amount(&mut c, &vault2, 1_000);
+    let ix = create(&c.program, &relayer, &sender.pubkey(), &mint, &tp, &claim2.pubkey(), KIND_SINGLE, 0, 0, [0; 32]);
+    c.fails_with(&[ix], &[&sender], INVALID_VAULT);
+}
+
+#[test]
+fn recreate_at_closed_claim_key_cannot_take_a_surviving_vault() {
+    let mut c = setup();
+    let issuer = c.wallet();
+    let mint = create_mint(&mut c, &TOKEN_PROGRAM, 6, &issuer.pubkey(), &[]);
+    let tp = TOKEN_PROGRAM;
+    let sender = c.wallet();
+    let attacker = c.wallet();
+    let relayer = c.relayer.pubkey();
+    let src = c.mint_to(&mint, &tp, &issuer, &sender.pubkey(), 7_000, 6);
+    let (claim, gift) = create_gift(&mut c, &sender, &mint, &tp, KIND_SINGLE, 0);
+    let ix = deposit(&c.program, &sender.pubkey(), &gift, &mint, &tp, &src, false, &sender.pubkey(), false, DepositMode::Exact(7_000), &[]);
+    c.ok(&[ix], &[&sender]);
+    let real = ata(&gift, &mint, &tp);
+    let decoy = decoy_vault(&mut c, &gift, &mint);
+
+    // Step 1 of the reported exploit: close the Gift using the decoy. Must fail now.
+    let mut ix = sweep_empty(&c.program, &gift, &mint, &tp, &relayer);
+    swap_vault(&mut ix, &real, &decoy);
+    c.fails_with(&[ix], &[], INVALID_VAULT);
+    assert!(c.exists(&gift));
+
+    // Even if a Gift were closed with the vault left behind, create refuses to adopt it:
+    // simulate by cancelling honestly, then funding the (closed) vault address and re-creating.
+    c.ensure_ata(&sender.pubkey(), &mint, &tp);
+    c.ok(&[cancel(&c.program, &sender.pubkey(), &gift, &mint, &tp, &relayer)], &[&sender]);
+    assert!(!c.exists(&gift));
+    let vault = c.ensure_ata(&gift, &mint, &tp);
+    set_token_amount(&mut c, &vault, 7_000);
+    let ix = create(&c.program, &relayer, &attacker.pubkey(), &mint, &tp, &claim.pubkey(), KIND_SINGLE, 0, 0, [0; 32]);
+    c.fails_with(&[ix], &[&attacker], INVALID_VAULT);
+}

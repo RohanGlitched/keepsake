@@ -42,7 +42,7 @@ solana-verify get-program-hash 75wErpdomHByXV8fG659YZT9V1q55eJiqH1DtR4oVmTV --ur
 ```
 
 The two hashes must match. The README records the hash of the deployed binary
-(`8618b6a49d872246212f760a81e01bb8dca35628fa075142b6f97bbdd1d63b3e`). A judge can also compare without Docker:
+(`2903cd274f4823cfd0359926b1bcbb23c2803112787b7b9760a9686aefbefdc5`). A judge can also compare without Docker:
 
 ```
 solana program dump 75wErpdomHByXV8fG659YZT9V1q55eJiqH1DtR4oVmTV keepsake-deployed.so --url devnet

@@ -60,7 +60,12 @@ pub fn process(program_id: &Address, accounts: &mut [AccountView], data: &[u8]) 
     let mint_owner = mint.owner();
     let tpk = token::program_kind(&mint_owner)?;
     token::mint_decimals(mint, false)?;
+    super::check_canonical_vault(vault, gift, mint, &mint_owner)?;
     let v = token::read_token_account(vault, &mint_owner)?;
+    if v.amount != 0 {
+        // an orphan or pre-funded vault can never be adopted by a new Gift
+        return Err(err(KeepsakeError::InvalidVault));
+    }
     if &v.owner != gift.address().as_array() || &v.mint != mint.address().as_array() {
         return Err(err(KeepsakeError::InvalidVault));
     }
