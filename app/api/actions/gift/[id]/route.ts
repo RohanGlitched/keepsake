@@ -28,7 +28,7 @@ const STATE_LINE: Record<string, string> = {
   cancelled: "Cancelled by the sender and returned.",
   emptied: "The issuer moved the tokens out of the vault.",
   paused: "The issuer has paused this token. The gift is safe.",
-  gone: "This gift is no longer on chain.",
+  gone: "This gift is no longer on chain: it was opened or cancelled.",
   unknown: "The network did not answer. Try again in a moment.",
 };
 

@@ -143,3 +143,17 @@ npm test
 5. A keeper for time capsules, and a permissionless crank for refunds and sweeps. Add the organiser's cancel-pot button with pro-rata refunds.
 6. `/status`, `/about` and `/practice` pages (SPEC §7). Return proper 404 statuses for not-found pages.
 7. Judge-agent loop and README with a cover image. After the user OKs it, a mainnet deploy and the demo (SPEC §11.2).
+
+## Solana Actions (owner: actions agent)
+
+Live on devnet, proof in `docs/actions-e2e-proof.json`, full map in `docs/SOLANA.md`. Links the UI should surface (all from `lib/actions.ts`, safe to import client side):
+- **Pot page:** `potActionUrl(site, slug, {amount})` is the Blink and Solana Pay URL; `solanaPayUrl(url)` is the string for the QR; `dialToUrl(url)` is the "Open as a Blink" link. Or fetch `/api/actions/pot/<slug>/pay?amount=25` (JSON: `solanaPay`, `actionUrl`, `dialTo`, `qrSvg`) and `...&format=svg` for the picture.
+- **Gift done screen / My gifts:** `giftActionUrl(site, address)` and `dialToUrl(...)` for the gift Blink (sealed card, sender top-up and cancel).
+- **Wall gap for the protocol agent:** a guest who pays by Solana Pay QR does not follow `links.next`, so the chain has the contribution but `store.addChip` never runs. `/api/pot/[slug]` could add on-chain contributions with no stored chip to the wall as "A guest". The Blink's own total and guest count already come from the chain.
+- Also added: `buildTopUp` in `lib/solana/relayer.ts` (single-gift deposit by the sender), used by the gift Blink.
+
+### How Solana is used (for the README)
+- Own escrow program on devnet (`75wErpdomHByXV8fG659YZT9V1q55eJiqH1DtR4oVmTV`), Pinocchio, no Anchor: one claim-key-controlled vault per gift, a Contribution PDA per pot guest, time lock enforced on chain, cancel and refund paths.
+- Solana Actions and Blinks: `/api/actions/pot/<slug>` (chip-in, parameters, chained thank-you card with the wall), `/api/actions/gift/<address>` (sealed card, sender-only top-up and cancel), `/actions.json`; headers per Actions 2.4 with the devnet chain id.
+- Solana Pay: the same pot endpoint as a transaction request, QR data from `/api/actions/pot/<slug>/pay`.
+- Fee wallet pays fees and rent (sponsored, partially signed); practice mints mirror real Token-2022 and SPL tokens. Mainnet is read-only.
