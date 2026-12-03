@@ -16,7 +16,7 @@ import { mintAllowed } from "./allow";
 export type KeeperAction = { gift: string; action: string; signature?: string; error?: string };
 const MAX_TX = 18;
 
-const PER_RUN = 60; // gifts checked per run; the cursor walks the whole live set across runs
+const PER_RUN = 150; // gifts checked per run; the cursor walks the whole live set across runs
 
 export type KeeperRun = { ts: number; live: number; checked: number; acted: number; errors: number; cursor: string };
 
