@@ -6,11 +6,11 @@ const usd = (v: number | null) => (v == null ? "—" : v >= 1000 ? `$${v.toLocal
 const big = (v: number | null) => (v == null ? "—" : v >= 1e6 ? `$${(v / 1e6).toFixed(2)}M` : v >= 1e3 ? `$${Math.round(v / 1e3)}k` : `$${Math.round(v)}`);
 
 export default function ReceiptLine({ receipt, hash, full = false }: { receipt: Receipt; hash: string; full?: boolean }) {
-  const rows = full ? receipt.rows : receipt.rows.slice(0, 3);
+  const rows = full ? receipt.rows : [];
   return (
     <div className="receipt slip">
       <p className="receipt-line">{receipt.line}</p>
-      <ul className="receipt-rows">
+      {rows.length > 0 && <ul className="receipt-rows">
         {rows.map((r) => {
           const chosen = r.symbol === receipt.chosen;
           return (
@@ -25,9 +25,9 @@ export default function ReceiptLine({ receipt, hash, full = false }: { receipt: 
             </li>
           );
         })}
-      </ul>
+      </ul>}
       <p className="small faint">
-        Price paid per token for ${receipt.amountUsd} from a live Jupiter quote, against a reference of {usd(receipt.refUsd)} (median of {receipt.refSources.length} prices). Pools: Solana liquidity.{" "}
+        Price per token for ${receipt.amountUsd} from a live Jupiter quote, against a reference of {usd(receipt.refUsd)} (median of {receipt.refSources.length} prices). Pools: Solana liquidity.{" "}
         <Link href={`/r/${hash}`}>Full receipt</Link>
       </p>
       <Attr at={Date.parse(receipt.at)} gt />

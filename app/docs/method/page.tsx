@@ -40,9 +40,9 @@ export default async function Method() {
         <li><strong>Proof.</strong> The whole record is hashed with SHA-256 and the hash is written into the gift on chain. Anyone can recompute it from the receipt page.</li>
       </ul>
       <details className="k-fold"><summary>The rule, word for word</summary><div className="k-fold-body"><p>{RULE}</p></div></details>
-      <h3>Today, live: NVIDIA for $25</h3>
+      <h3>Today, live: the pick for NVIDIA, $25</h3>
       {nv ? <ReceiptLine receipt={nv.receipt} hash={nv.hash} /> : <p>The live comparison is unavailable right now. Try again in a minute.</p>}
-      <p>Keepsake uses this choice quietly inside the gift. It is a safeguard, not the product: the person opening a gift sees one plain line saying why, and the full table stays here. <Link href="/docs/data">See the data sources</Link>.</p>
+      <p>Keepsake uses this choice quietly inside the gift. It is a safeguard, not the product: the person opening a gift sees one plain line saying why, and the full numbers are on the receipt page. <Link href="/docs/data">See the data sources</Link>.</p>
 
       <h2>What Keepsake does not do</h2>
       <ul className="k-ul">

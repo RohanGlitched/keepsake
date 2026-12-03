@@ -19,6 +19,10 @@ export default function SiteHeader() {
   const path = usePathname();
   const [menu, setMenu] = useState(false);
   const [openSheet, setOpenSheet] = useState(false);
+  const [off, setOff] = useState<string[]>([]);
+  useEffect(() => {
+    fetch("/api/health").then((r) => r.json()).then((j) => setOff(Array.isArray(j?.capabilities?.off) ? j.capabilities.off : [])).catch(() => {});
+  }, []);
   useEffect(() => { setMenu(false); setOpenSheet(false); }, [path]);
   if (path?.startsWith("/card/")) return null;
   const here = (h: string) => (!h.includes("#") && path?.startsWith(h) ? "page" : undefined);
@@ -30,6 +34,14 @@ export default function SiteHeader() {
           <span>Practice mode: gifts are made on Solana&apos;s test network, so no real money moves yet. <Link href="/safety#practice">What that means</Link></span>
         </div>
       </div>
+      {off.length > 0 && (
+        <div className="k-banner no-print" role="status">
+          <div className="wide">
+            <span className="dot warn" aria-hidden="true" />
+            <span><b>Read-only for now.</b> {off.join(" ")}</span>
+          </div>
+        </div>
+      )}
       <header className="k-nav">
         <div className="wide bar">
           <Link href="/" className="logo" aria-label="Keepsake home"><Knot />Keepsake</Link>

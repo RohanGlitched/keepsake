@@ -157,7 +157,7 @@ export default async function Home({ params }: { params: Promise<{ vc: string }>
                     {it && (
                       <Fold summary="Which token is this?">
                         <p>{basketById(f.basket)?.what}</p>
-                        <p>{it.line}</p>
+                        <p><strong>The pick.</strong> {it.line}{it.receiptHash && <> <Link href={`/r/${it.receiptHash}`}>See a sample receipt</Link></>}</p>
                       </Fold>
                     )}
                   </div>
