@@ -35,7 +35,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ slug: string }
   // and expiry). A stranger who rewrites the link or the query gets "A guest", never their own words on someone's entry.
   const u = new URL(req.url);
   const qn = cleanName(u.searchParams.get("name")), qt = cleanNote(u.searchParams.get("note"));
-  const signed = thanksValid(slug, account, qn, qt, u.searchParams.get("exp"), u.searchParams.get("t"));
+  const signed = thanksValid(slug, account, qn, qt, verified?.units ?? -1, u.searchParams.get("exp"), u.searchParams.get("t"));
   const name = signed ? qn || "A guest" : "A guest";
   const noteText = signed ? qt : "";
   if (verified) {

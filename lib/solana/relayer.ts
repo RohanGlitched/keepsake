@@ -136,6 +136,9 @@ export const MAX_CHIPS_PER_POT = 200;
 export async function buildChip(a: { gift: string; contributor: string; basket: string; amountRaw: bigint }) {
   const cur = await readGift(a.gift);
   if (cur?.account && cur.account.contributors >= MAX_CHIPS_PER_POT) throw new Error(`This pot already has ${MAX_CHIPS_PER_POT} chip-ins, which is the most one pot takes.`);
+  // A random compute-unit limit makes every chip-in transaction unique, even within one blockhash. The signed thanks link
+  // is bound to it, so a link issued for someone else's build can never be used with this transaction.
+  const units = 200_000 + crypto.randomInt(1_200_000);
   const p = PRACTICE[a.basket];
   const mint = new PublicKey(p.mint);
   const tp = tokenProgramOf(p.program);
@@ -145,14 +148,14 @@ export async function buildChip(a: { gift: string; contributor: string; basket: 
   const src = ata(who, mint, tp);
   const tx = await finalize(
     [
-      setComputeLimit(200_000),
+      setComputeLimit(units),
       createAtaIdempotent(payer, who, mint, tp),
       createMintToCheckedInstruction(mint, src, faucet().publicKey, a.amountRaw, p.decimals, [], tp),
       ixDeposit({ contributor: who, gift, mint, tokenProgram: tp, source: src, isPot: true, payer, exact: a.amountRaw }),
     ],
     [faucet()],
   );
-  return { chip: chipPda(gift, who)[0].toBase58(), tx: tx.serialize({ requireAllSignatures: false }).toString("base64") };
+  return { units, chip: chipPda(gift, who)[0].toBase58(), tx: tx.serialize({ requireAllSignatures: false }).toString("base64") };
 }
 
 export async function buildCancel(a: { gift: GiftAccount; giftAddress: string }) {

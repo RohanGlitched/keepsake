@@ -52,7 +52,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ slug: string }
     const { raw } = await practiceRaw(pot.basket, amount, pu);
     const built = await buildChip({ gift: pot.gift, contributor: account, basket: pot.basket, amountRaw: raw });
     const site = siteOf(req);
-    const next = new URLSearchParams(signThanks(slug, account, name, note));
+    const next = new URLSearchParams(signThanks(slug, account, name, note, built.units));
     return actionJson({
       type: "transaction",
       transaction: built.tx,

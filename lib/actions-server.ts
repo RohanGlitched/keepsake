@@ -42,7 +42,7 @@ import type { PotNow } from "./actions-card";
  * Checks that `signature` is a confirmed, successful Keepsake deposit by `account` into `gift`; returns the raw amount deposited (exact mode).
  * Waits up to ~8 s for the wallet's transaction to show up, then gives up.
  */
-export async function verifyChip(signature: string, account: string, gift: string): Promise<{ raw: bigint } | null> {
+export async function verifyChip(signature: string, account: string, gift: string): Promise<{ raw: bigint; units: number } | null> {
   const conn = giftConn();
   // Cheap status polls first (about 8 s at most), so a made-up signature fails fast instead of holding a function for 20 s.
   let landed = false;
@@ -60,12 +60,20 @@ export async function verifyChip(signature: string, account: string, gift: strin
   }
   if (!tx || tx.meta?.err) return null;
   const pid = programId().toBase58();
+  // The compute-unit limit we put in the transaction, unique per build (see buildChip).
+  let units = 0;
+  for (const ix of tx.transaction.message.instructions) {
+    if (ix.programId.toBase58() === "ComputeBudget111111111111111111111111111111" && "data" in ix) {
+      const cb = Buffer.from(bs58.decode(ix.data));
+      if (cb[0] === 2 && cb.length >= 5) units = cb.readUInt32LE(1);
+    }
+  }
   for (const ix of tx.transaction.message.instructions) {
     if (ix.programId.toBase58() !== pid || !("data" in ix) || !("accounts" in ix)) continue;
     const d = Buffer.from(bs58.decode(ix.data));
     if (d[0] !== 1 || d[1] !== 0 || d.length < 10) continue; // deposit, exact mode
     if (ix.accounts[0]?.toBase58() !== account || ix.accounts[1]?.toBase58() !== gift) continue;
-    return { raw: d.readBigUInt64LE(2) };
+    return { raw: d.readBigUInt64LE(2), units };
   }
   return null;
 }
@@ -76,18 +84,20 @@ export const isPubkey = (s: unknown): s is string => {
 };
 
 // The name and note on a thanks link are signed, so a stranger can't put words on someone else's wall entry:
-// the link we hand back from the chip-in step carries them with a MAC over slug|account|name|note|exp.
+// the link we hand back from the chip-in step carries them with a MAC over slug|account|name|note|exp|units, where `units` is the
+// random compute-unit limit of the very transaction we built for that wallet. A link someone else asked for (same public account)
+// belongs to a different build, so it does not match the transaction the wallet really sent.
 const macKey = () => `${process.env.ACTIONS_MAC_KEY || ""}|${process.env.ADMIN_TOKEN || ""}|${process.env.RELAYER_SECRET_KEY || ""}`;
-const macOf = (slug: string, account: string, name: string, note: string, exp: number) =>
-  createHmac("sha256", macKey()).update(JSON.stringify(["keepsake/thanks/v1", slug, account, name, note, exp])).digest("base64url");
-export function signThanks(slug: string, account: string, name: string, note: string, ttlSec = 3600) {
+const macOf = (slug: string, account: string, name: string, note: string, exp: number, units: number) =>
+  createHmac("sha256", macKey()).update(JSON.stringify(["keepsake/thanks/v2", slug, account, name, note, exp, units])).digest("base64url");
+export function signThanks(slug: string, account: string, name: string, note: string, units: number, ttlSec = 3600) {
   const exp = Math.floor(Date.now() / 1000) + ttlSec;
-  return { name, note, exp: String(exp), t: macOf(slug, account, name, note, exp) };
+  return { name, note, exp: String(exp), t: macOf(slug, account, name, note, exp, units) };
 }
 /** True only for a name and note we signed for this slug and account, before they expire. */
-export function thanksValid(slug: string, account: string, name: string, note: string, exp: string | null, t: string | null) {
+export function thanksValid(slug: string, account: string, name: string, note: string, units: number, exp: string | null, t: string | null) {
   const e = Number(exp);
   if (!t || !Number.isFinite(e) || e < Date.now() / 1000) return false;
-  const a = Buffer.from(macOf(slug, account, name, note, e)), b = Buffer.from(t);
+  const a = Buffer.from(macOf(slug, account, name, note, e, units)), b = Buffer.from(t);
   return a.length === b.length && timingSafeEqual(a, b);
 }
