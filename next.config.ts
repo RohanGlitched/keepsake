@@ -38,6 +38,9 @@ const config: NextConfig = {
       // Solana Actions: a backstop so a platform error or 404 still carries CORS (the routes set the full header set themselves)
       { source: "/actions.json", headers: [{ key: "Access-Control-Allow-Origin", value: "*" }] },
       { source: "/api/actions/:path*", headers: [{ key: "Access-Control-Allow-Origin", value: "*" }, { key: "Access-Control-Allow-Methods", value: "GET,POST,PUT,OPTIONS" }, { key: "Access-Control-Allow-Headers", value: "Content-Type, Authorization, Content-Encoding, Accept-Encoding, X-Action-Version, X-Blockchain-Ids" }, { key: "Access-Control-Expose-Headers", value: "X-Action-Version, X-Blockchain-Ids" }] },
+      // Solana Actions: a backstop so a platform error or 404 still carries CORS (the routes set the full header set themselves)
+      { source: "/actions.json", headers: [{ key: "Access-Control-Allow-Origin", value: "*" }] },
+      { source: "/api/actions/:path*", headers: [{ key: "Access-Control-Allow-Origin", value: "*" }, { key: "Access-Control-Allow-Methods", value: "GET,POST,PUT,OPTIONS" }, { key: "Access-Control-Allow-Headers", value: "Content-Type, Authorization, Content-Encoding, Accept-Encoding, X-Action-Version, X-Blockchain-Ids" }, { key: "Access-Control-Expose-Headers", value: "X-Action-Version, X-Blockchain-Ids" }] },
       { source: "/:path((?!g/|card/|pot/).*)", headers: [{ key: "X-Content-Type-Options", value: "nosniff" }, { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" }] },
     ];
   },

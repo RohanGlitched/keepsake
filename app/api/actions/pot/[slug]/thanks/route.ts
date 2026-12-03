@@ -1,0 +1,60 @@
+import { store } from "@/lib/store";
+import { PRACTICE, basketById } from "@/lib/catalogue";
+import { getPriceBook, priceIn } from "@/lib/market";
+import { explorer } from "@/lib/solana/relayer";
+import { rawToUi } from "@/lib/amount";
+import { actionError, actionJson, actionOptions, cleanName, cleanNote, siteOf, potActionUrl } from "@/lib/actions";
+import { isPubkey, usd0, verifyChip } from "@/lib/actions-server";
+
+export const dynamic = "force-dynamic";
+export const maxDuration = 40;
+export const OPTIONS = actionOptions;
+
+// Action chaining step (links.next, type "post"): the wallet POSTs {account, signature} after it sent the chip-in.
+// We check the signature on chain (a successful Keepsake deposit by that account into this pot), write the wall once, and answer
+// with the next card: thank you, the wall, and what to do next.
+export async function POST(req: Request, ctx: { params: Promise<{ slug: string }> }) {
+  const { slug } = await ctx.params;
+  const u = new URL(req.url);
+  let account: unknown, signature: unknown;
+  try { const b = await req.json(); account = b?.account; signature = b?.signature; } catch { /* below */ }
+  if (!isPubkey(account) || typeof signature !== "string" || !/^[1-9A-HJ-NP-Za-km-z]{64,90}$/.test(signature)) return actionError("The request needs the signer's account and the transaction signature.");
+  const pot = await store.getPot(slug);
+  if (!pot) return actionError("No pot here.", 404);
+  const site = siteOf(req);
+  const p = PRACTICE[pot.basket];
+  const b = basketById(pot.basket)!;
+  const proof = explorer("tx", signature);
+
+  const verified = await verifyChip(signature, account, pot.gift);
+  let line: string;
+  let name = cleanName(u.searchParams.get("name")) || "A guest";
+  if (verified) {
+    const have = (await store.getPot(slug))?.chips.some((c) => c.sig === signature);
+    const book = await getPriceBook();
+    const pu = priceIn(book, p.mirrors, "usd");
+    const usd = pu ? Math.round(rawToUi(verified.raw, p.decimals, p.multiplier) * pu * 100) / 100 : 0;
+    if (!have) {
+      await store.addChip(slug, { contributor: account, name, note: cleanNote(u.searchParams.get("note")), amountRaw: verified.raw.toString(), usd, ts: Math.floor(Date.now() / 1000), sig: signature });
+    }
+    line = `Thank you, ${name}. Your ${usd0(usd)} is in the pot on Solana devnet (${proof}).`;
+  } else {
+    line = `Your chip-in is not confirmed on devnet yet, so the wall has not been written. It will count once it confirms (${proof}).`;
+  }
+  const fresh = (await store.getPot(slug)) ?? pot;
+  const wall = fresh.chips.slice().reverse().slice(0, 5).map((c) => `${c.name}: ${usd0(c.usd)}${c.note ? ` "${c.note.slice(0, 60)}"` : ""}`).join("; ");
+  return actionJson({
+    type: "action",
+    icon: `${site}/api/actions/og/pot/${encodeURIComponent(slug)}.png?view=wall&t=${Date.now()}`,
+    title: verified ? `Thank you, ${name}` : "Almost there",
+    description: `${line} The wall so far: ${wall || "yours is the first"}. ${fresh.chips.length} ${fresh.chips.length === 1 ? "guest has" : "guests have"} chipped in to ${b.short}.`,
+    label: "The wall",
+    links: {
+      actions: [
+        { type: "transaction", label: "Chip in again: $10", href: potActionUrl(site, slug, { amount: 10 }) },
+        { type: "external-link", label: "See the wall", href: `${site}/pot/${encodeURIComponent(slug)}` },
+        { type: "external-link", label: "Start a pot like this", href: `${site}/pot/new` },
+      ],
+    },
+  });
+}
