@@ -35,9 +35,11 @@ export type GiftMeta = {
   cancelSig?: string;
   potSlug?: string;
   demo?: boolean;
+  /** Made by "Try it without a wallet": the house wallet is the sender, so it can't be cancelled. */
+  practice?: boolean;
 };
 
-export type Chip = { contributor: string; name: string; note: string; amountRaw: string; usd: number; ts: number; sig: string; country?: string };
+export type Chip = { contributor: string; name: string; note: string; amountRaw: string; usd: number; ts: number; sig: string; country?: string; practice?: boolean };
 export type PotMeta = {
   slug: string;
   gift: string;

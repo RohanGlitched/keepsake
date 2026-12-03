@@ -2,7 +2,8 @@ import { PublicKey } from "@solana/web3.js";
 import { store } from "@/lib/store";
 import { PRACTICE } from "@/lib/catalogue";
 import { getPriceBook, priceIn } from "@/lib/market";
-import { buildChip, listChips, readGift, relayClientSigned, vaultBalance, explorer, practiceRaw, paced, floorOk } from "@/lib/solana/relayer";
+import { crankByAddress } from "@/lib/solana/keeper";
+import { buildCancel, buildChip, listChips, readGift, relayClientSigned, vaultBalance, explorer, practiceRaw, paced, floorOk } from "@/lib/solana/relayer";
 import { rawToUi } from "@/lib/amount";
 import { body, fail, ipKey, isB58, ok } from "@/lib/api";
 import { cacheGet, cacheSet } from "@/lib/cache";
@@ -46,6 +47,24 @@ export async function POST(req: Request, ctx: { params: Promise<{ slug: string }
   const b = await body<ChipIn>(req);
   const pot = await store.getPot(slug);
   if (!pot) return fail("No pot here", 404);
+  // Organiser: cancel the pot and refund every guest. Cancel is signed by the organiser; the refunds are
+  // permissionless cranks the server runs straight after (the keeper finishes any it couldn't).
+  const raw = b as unknown as { action?: string; sender?: string; tx?: string } | null;
+  if (raw?.action === "cancel-build" || raw?.action === "relay-cancel") {
+    const g = await readGift(pot.gift);
+    if (!g?.account) return fail("This pot has already been opened or cancelled.", 409);
+    if (raw.sender !== g.account.sender) return fail("Only the organiser can cancel the pot.", 403);
+    if (g.account.status !== "open") return fail("The couple already accepted this pot, so it can't be cancelled.", 409);
+    if (raw.action === "cancel-build") return ok({ tx: await buildCancel({ gift: g.account, giftAddress: pot.gift }) });
+    if (!raw.tx) return fail("Bad request");
+    try {
+      const sig = await relayClientSigned(raw.tx);
+      const refunds = await crankByAddress(pot.gift).catch(() => []);
+      return ok({ signature: sig, proof: explorer("tx", sig), refunds });
+    } catch (e) {
+      return fail(e instanceof Error ? e.message : "The network refused this.", 400);
+    }
+  }
   if (!b || !isB58(b.contributor)) return fail("Bad request");
   try { new PublicKey(b.contributor); } catch { return fail("Bad wallet"); }
   const p = PRACTICE[pot.basket];

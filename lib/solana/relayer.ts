@@ -19,7 +19,7 @@ import { uiToRaw } from "../amount";
 let relayerKp: Keypair | null = null;
 let faucetKp: Keypair | null = null;
 export const relayer = () => (relayerKp ??= Keypair.fromSecretKey(bs58.decode(process.env.RELAYER_SECRET_KEY || "")));
-const faucet = () => (faucetKp ??= Keypair.fromSecretKey(bs58.decode(process.env.PRACTICE_FAUCET_SECRET_KEY || "")));
+export const faucet = () => (faucetKp ??= Keypair.fromSecretKey(bs58.decode(process.env.PRACTICE_FAUCET_SECRET_KEY || "")));
 export const relayerConfigured = () => Boolean(process.env.RELAYER_SECRET_KEY);
 
 export const FLOORS = { open: 0.01, create: 0.03, exit: 0.05 } as const;
@@ -278,3 +278,9 @@ export async function buildTopUp(a: { gift: string; sender: string; basket: stri
 
 export const explorer = (kind: "tx" | "address", id: string) =>
   `https://explorer.solana.com/${kind}/${id}${CLUSTER === "devnet" ? "?cluster=devnet" : ""}`;
+
+/** Relayer-signed, relayer-paid transaction of crank instructions (keeper work). */
+export async function sendCrank(ixs: TransactionInstruction[]): Promise<string> {
+  const tx = await finalize([setComputeLimit(300_000), ...ixs], []);
+  return sendAndConfirm(tx.serialize());
+}

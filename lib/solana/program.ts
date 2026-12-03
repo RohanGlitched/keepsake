@@ -200,3 +200,15 @@ export function explainError(logsOrMessage: string): string {
   if (/User rejected|rejected the request/i.test(logsOrMessage)) return "You cancelled the signature. Nothing was sent.";
   return "The network refused this transaction. Nothing was sent; try again in a moment.";
 }
+
+/** 7 sweep_empty (permissionless): closes a cancelled pot's emptied vault and gift, rent to the payer. */
+export const ixSweepEmpty = (a: { gift: PublicKey; mint: PublicKey; tokenProgram: PublicKey; rentPayer: PublicKey }) =>
+  new TransactionInstruction({
+    programId: programId(),
+    keys: [w(a.gift), w(a.mint), w(ata(a.gift, a.mint, a.tokenProgram)), w(a.rentPayer), r(a.tokenProgram)],
+    data: Buffer.from([7]),
+  });
+
+/** 8 close_chip (permissionless): reclaims a Contribution's rent once its gift is gone. */
+export const ixCloseChip = (a: { gift: PublicKey; contributor: PublicKey; rentPayer: PublicKey }) =>
+  new TransactionInstruction({ programId: programId(), keys: [w(chipPda(a.gift, a.contributor)[0]), r(a.gift), w(a.rentPayer)], data: Buffer.from([8]) });
