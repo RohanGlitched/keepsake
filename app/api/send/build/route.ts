@@ -39,21 +39,24 @@ export async function POST(req: Request) {
   if (!p) return fail("This box isn't available in practice mode yet.");
 
   const pick = await choose(eff.id, kind === "pot" ? 25 : usd, country);
+  if (!pick || !pick.receipt.chosen) return fail("There's no token we'd recommend for this gift right now, so nothing was wrapped. Try again in a minute.", 503);
+  // Price the gift as the token the pick chose (PAXG for a US gold gift, not XAUt0), not as the practice mint's default.
+  const pricedAs = pick.receipt.rows.find((r) => r.symbol === pick.receipt.chosen)?.cgId ?? p.mirrors;
   const book = await getPriceBook();
-  const priceUsd = priceIn(book, p.mirrors, "usd");
+  const priceUsd = priceIn(book, pricedAs, "usd");
   if (kind === "single" && !priceUsd) return fail("Live prices are unavailable right now, so we can't size the gift. Try again in a minute.", 503);
   const { raw } = kind === "single" ? await practiceRaw(eff.id, usd, priceUsd!) : { raw: 0n };
-  const receiptHash = pick ? Uint8Array.from(Buffer.from(pick.hash, "hex")) : new Uint8Array(32);
+  const receiptHash = Uint8Array.from(Buffer.from(pick.hash, "hex"));
   try {
     const built = await buildCreate({
       basket: eff.id, sender: b.sender, claim: b.claim, amountRaw: raw, kind: kind === "pot" ? KIND_POT : KIND_SINGLE,
       flags: b.protected ? FLAG_PASSPHRASE : 0, unlockTs, receiptHash,
     });
     await rememberBuild(built.gift, {
-      basket: eff.id, requested: basket.id, usd, country, amountRaw: raw.toString(), receiptHash: pick?.hash ?? "", sender: b.sender, kind, unlockTs, mirrors: p.mirrors,
-      symbol: pick?.receipt.chosen ?? p.symbol, priceUsd: priceUsd ?? 0,
+      basket: eff.id, requested: basket.id, usd, country, amountRaw: raw.toString(), receiptHash: pick.hash, sender: b.sender, kind, unlockTs, mirrors: pricedAs,
+      symbol: pick.receipt.chosen ?? p.symbol, priceUsd: priceUsd ?? 0,
     });
-    return ok({ gift: built.gift, tx: built.tx, amountRaw: raw.toString(), practice: p.symbol, chosen: pick?.receipt.chosen ?? null, receiptHash: pick?.hash ?? null, swappedTo: el.swapTo ?? null });
+    return ok({ gift: built.gift, tx: built.tx, amountRaw: raw.toString(), practice: p.symbol, chosen: pick.receipt.chosen, receiptHash: pick.hash, pricedAs, swappedTo: el.swapTo ?? null });
   } catch (e) {
     return fail(e instanceof Error ? e.message : "Couldn't build the gift", 500);
   }

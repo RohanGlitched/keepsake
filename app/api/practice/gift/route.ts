@@ -40,14 +40,16 @@ export async function POST(req: Request) {
   const p = PRACTICE[eff.id];
   if (!p) return fail("This box isn't available in practice mode yet.");
   const [pick, book] = await Promise.all([choose(eff.id, usd, country), getPriceBook()]);
-  const priceUsd = priceIn(book, p.mirrors, "usd");
+  if (!pick || !pick.receipt.chosen) return fail("There's no token we'd recommend for this gift right now. Try again in a minute.", 503);
+  const pricedAs = pick.receipt.rows.find((r) => r.symbol === pick.receipt.chosen)?.cgId ?? p.mirrors;
+  const priceUsd = priceIn(book, pricedAs, "usd");
   if (!priceUsd) return fail("Live prices are unavailable right now. Try again in a minute.", 503);
   const { raw } = await practiceRaw(eff.id, usd, priceUsd);
   const house = faucet();
   try {
     const built = await buildCreate({
       basket: eff.id, sender: house.publicKey.toBase58(), claim: b.claim, amountRaw: raw, kind: KIND_SINGLE,
-      flags: b.protected ? FLAG_PASSPHRASE : 0, unlockTs, receiptHash: pick ? Uint8Array.from(Buffer.from(pick.hash, "hex")) : new Uint8Array(32),
+      flags: b.protected ? FLAG_PASSPHRASE : 0, unlockTs, receiptHash: Uint8Array.from(Buffer.from(pick.hash, "hex")),
     });
     const tx = Transaction.from(Buffer.from(built.tx, "base64"));
     tx.partialSign(house);
@@ -57,13 +59,13 @@ export async function POST(req: Request) {
     if (!acc) return fail("The gift wasn't found on chain after sending. Check the proof link.", 500);
     const note = b.note && typeof b.note.iv === "string" && typeof b.note.ct === "string" && b.note.ct.length < 20_000 ? b.note : null;
     const meta: GiftMeta = {
-      address: built.gift, cluster: CLUSTER, kind: "single", basket: eff.id, symbol: pick?.receipt.chosen ?? p.symbol, mint: acc.mint, program: acc.tokenProgram,
-      decimals: p.decimals, mirrors: p.mirrors, amountRaw: acc.totalIn, usdAtGift: usd, createdTs: acc.createdTs || now, unlockTs: acc.unlockTs, sender: acc.sender,
+      address: built.gift, cluster: CLUSTER, kind: "single", basket: eff.id, symbol: pick.receipt.chosen ?? p.symbol, mint: acc.mint, program: acc.tokenProgram,
+      decimals: p.decimals, mirrors: pricedAs, amountRaw: acc.totalIn, usdAtGift: usd, createdTs: acc.createdTs || now, unlockTs: acc.unlockTs, sender: acc.sender,
       recipientCountry: country, occasion: (b.occasion || "just-because").slice(0, 24), design: Math.max(0, Math.min(2, Number(b.design) || 0)), protected: Boolean(b.protected),
-      note, receiptHash: pick?.hash ?? "", createSig: sig, practice: true,
+      note, receiptHash: pick.hash, createSig: sig, practice: true,
     };
     await store.putGift(meta);
-    return ok({ gift: built.gift, signature: sig, proof: explorer("tx", sig), vault: explorer("address", built.gift), practice: p.symbol, chosen: pick?.receipt.chosen ?? null, swappedTo: el.swapTo ?? null });
+    return ok({ gift: built.gift, signature: sig, proof: explorer("tx", sig), vault: explorer("address", built.gift), practice: p.symbol, chosen: pick.receipt.chosen, swappedTo: el.swapTo ?? null });
   } catch (e) {
     return fail(e instanceof Error ? e.message : "Couldn't make the practice gift", 500);
   }
