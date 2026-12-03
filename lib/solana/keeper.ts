@@ -40,14 +40,20 @@ export async function runKeeper(maxTx = MAX_TX): Promise<{ checked: number; live
   };
   if (!(await floorOk("open"))) return { checked: 0, live: live.length, actions: [{ gift: "", action: "skipped", error: "relayer below its floor" }] };
 
-  let checked = 0;
-  for (const meta of batch) {
-    if (sent >= maxTx) break;
-    await crankGift(meta, log);
-    checked++;
-    await cacheSet("keeper", "cursor", { at: meta.address });
-  }
-  await cacheSet("keeper", "last", { ts: Date.now(), live: live.length, checked, acted: actions.filter((x) => x.signature).length, errors: actions.filter((x) => x.error).length, cursor: batch[checked - 1]?.address ?? cursor } satisfies KeeperRun);
+  // A small pool reads gifts side by side, and nothing new starts after 40 s, so one run always ends inside the function limit.
+  let checked = 0, next = 0, lastDone = cursor;
+  const started = Date.now();
+  const worker = async () => {
+    while (next < batch.length && sent < maxTx && Date.now() - started < 40_000) {
+      const meta = batch[next++];
+      await crankGift(meta, log);
+      checked++;
+      lastDone = meta.address;
+    }
+  };
+  await Promise.all(Array.from({ length: 6 }, worker));
+  await cacheSet("keeper", "cursor", { at: batch[Math.max(0, Math.min(next, batch.length) - 1)]?.address ?? lastDone });
+  await cacheSet("keeper", "last", { ts: Date.now(), live: live.length, checked, acted: actions.filter((x) => x.signature).length, errors: actions.filter((x) => x.error).length, cursor: lastDone } satisfies KeeperRun);
   return { checked, live: live.length, actions };
 }
 
