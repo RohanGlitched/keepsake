@@ -201,3 +201,58 @@ Fixes from the R1 coingecko-engineer and rival-scout reports. Code: `lib/cgdata.
 ### Coingecko calls used (Dec 4)
 - This laptop's counter: 323 calls so far in December (dev, spikes and my tests). Production counter: see `GET /api/health` -> `coingecko.calls`.
 
+
+## Backend, storage and protocol (owner: infra agent, Dec 3 to 4)
+
+### State audit (what was mock or local-only, and what is real now)
+- **Why the home page took 11.9 s.** Every page was `force-dynamic` and every Coingecko, RPC and Jupiter answer was cached only in memory and `/tmp` of one serverless instance, so a cold instance re-fetched about 100 Coingecko calls through the 120 ms request gate. Fixed twice: pages are ISR, and the cache has a third, shared layer in Firestore.
+- **Was local-only, is now durable (Firestore `keepsake_*`, shared database, keyless):** gifts, pots and the pot wall, receipts, pending builds and pending chip-ins, the Coingecko cache and its call counter, claim-failure counters.
+- **Still per instance (best effort only):** the request pace limits in `paced()` (per IP, in memory) and the relayer balance cache. Claim prepare is now stateless, so nothing about a claim lives in memory.
+- **Still practice mode:** the swap into the vault is a faucet `mintTo` of a practice mint. No mainnet code path has been exercised. Mainnet stays read-only.
+- Proof the live store is Firestore: `GET /api/store-check` (writes and reads back a document, lists counts).
+
+### Page load (live, `curl` from India, first request after a deploy vs. cached)
+- Before: `/` 10.6 s first load on a cold instance (0.8 s warm), `/api/health` 0.96 s, every page `Cache-Control: private, no-store`.
+- After: `/` about 2 to 3 s on the first request after a deploy (it reads the shared Firestore cache instead of Coingecko), then `x-vercel-cache: HIT` at 0.15 to 0.4 s. Re-measure after each deploy; the first request per viewer key after a deploy always renders once.
+
+### Architecture notes the UI must keep
+- **Viewer pages are ISR under `app/v/[vc]/...`.** `proxy.ts` rewrites `/`, `/send`, `/me`, `/pricing`, `/pot/:slug`, `/g/:id`, `/card/:id` to `/v/<fiat>.<COUNTRY>[.<basket>]/...`, so the public URLs are unchanged and the CDN caches one copy per currency and country. Pages read the viewer with `viewerFrom((await params).vc)`, never `cookies()` or `headers()` (that would make them dynamic again). Gift, pot and card pages revalidate every 15 s, the rest every 300 s. Every page with its own dynamic segment needs `generateStaticParams() { return [] }`.
+- No `cache: "no-store"` on server fetches in render paths (it opts the page out of ISR).
+- GET APIs send `public, s-maxage=...`; after an action, bust the cache with `?_=<time>`.
+- A missing gift or pot should return a real 404 status: call `notFound()` in the page (UI task).
+- `giftView` falls back to what the chain says when the index has no record. When a gift has closed, `resolveClosed` reads its history to learn whether it was opened or cancelled (covers Blinks and Solana Pay).
+- `potWithChain(pot)` (lib/closed.ts) adds on-chain contributions that never passed through the server to the wall as "A guest". The pot GET API uses it; the pot page should too.
+
+### Claim flow
+- **Stateless and unforgeable.** `/api/claim/prepare` needs the link's public key (`claim`) and refuses a wrong one (counted as a failure per IP, shared across instances). `/api/claim/submit` re-runs the recipient's own message check on the server (`checkClaimMessageStrict`: one gift instruction, fee payer is the relayer, recipient and mint fixed, no price instruction, no stray accounts) and only then co-signs. A stranger can neither overwrite nor lock a claim: nothing is stored, and only the link's key can sign.
+- Mint allowlist on claim prepare/submit and chip build (`lib/solana/allow.ts`: practice mints plus the catalogue's real mints).
+- Tests: `tests/claim.test.ts` (accepts the app's own messages; refuses another recipient, another payer, an extra transfer, a compute-price instruction, another mint, another link key), `tests/hooks.test.ts`.
+
+### Recipient wallet seam (Privy)
+- `NEXT_PUBLIC_PRIVY_APP_ID` and `PRIVY_APP_SECRET` are in Vercel production and preview (secret marked sensitive). `lib/wallet/recipient.tsx` gives the UI `<RecipientWalletProvider>` and `useRecipientWallet()`: `signInWithEmail()`, `signInWithGoogle()`, `useDeviceWallet()`, `useAddress(addr)`, `downloadRecovery()`, `exportPrivyKey()`, and `wallet` (the chosen receiving wallet). The Privy SDK is lazy-loaded (`privy-bridge.tsx`). A recipient never signs to open, so only the public key matters.
+- Gift and card pages' CSP allows Privy's frames and `auth.privy.io` only when the app id is set.
+- Not yet done: a real email or Google login has not been tested end to end (needs an OTP). Privy dashboard settings to check: allowed origins `https://keepsake-seven-nu.vercel.app` and `http://localhost:3103`, login methods Email and Google, Solana embedded wallets on. Do not change anything else (another project uses this app id).
+- Recovery downloads: `recoveryFile()` (device wallet) and `claimLinkFile()` in `lib/wallet/index.ts`.
+
+### Keeper and cranks
+- `lib/solana/keeper.ts`: opens accepted gifts after their date, closes leftover Contribution accounts after a pot opens, refunds every guest of a cancelled pot, sweeps vaults emptied by an issuer.
+- `POST /api/keeper` (header `x-admin-token`, `ADMIN_TOKEN` in Vercel and `.env.local`). Runs every 5 minutes from `/etc/cron.d/keepsake-keeper` on the `longtail-workers` VM (not a Vercel cron). Log: `/var/log/keepsake-keeper.log` on the VM.
+- Organiser cancel and refund: `POST /api/pot/<slug>` with `{action:"cancel-build", sender}` then `{action:"relay-cancel", tx}`; the server cranks the refunds straight after and returns their signatures.
+
+### Practice routes for newcomers
+- `POST /api/practice/gift` makes a practice gift with Keepsake's own practice wallet as sender (claim key still made in the browser; only the public key is sent). $5 to $25, 8 per IP per hour, 400 per day overall. Not cancellable.
+- `POST /api/practice/chip` is a no-wallet chip-in for pot guests: a one-time wallet signs and is discarded, so those practice dollars can't be refunded. $1 to $50, 10 per IP per hour.
+- Honest residual: a scripted attacker can still make the relayer pay a sender-account rent that isn't returned (about 0.002 SOL per gift), limited by the per-IP and global pace limits. It disappears on mainnet, where the sender's account already exists.
+
+### Hook accounts, passphrase, upgrades
+- `lib/solana/hooks.ts` appends a mint's transfer-hook accounts to open, cancel and refund when the mint names a hook program (none of SPYx, SPYon, PAXG does today). Test uses a mocked mint; a mainnet-fixture test needs a mint that actually sets a hook.
+- `lib/crypto/claim-key.ts`: scrypt N = 2^16 (this changes the key derived from a passphrase, so any passphrase-protected gift made before Dec 4 can no longer be opened with it), `passphraseProblem()` (8+ characters) and `generatePassphrase()`. The send form must call them.
+- `docs/UPGRADE-AND-VERIFY.md`: solana-verify recipe and the upgrade-authority plan (multisig, time lock, immutable later).
+
+### Proof and examples
+- `scripts/e2e-devnet.ts [baseUrl]` runs five flows through the live HTTP API with fresh keypairs: single gift, pot with 3 guests, 2-minute time capsule, single cancel, pot cancel with refunds. Output: `docs/e2e-proof.json`.
+- `scripts/seed-devnet.ts` seeds persisted examples (opened gift, unopened gold gift, one-year capsule, cancelled gift, wedding pot with guests from five countries): `docs/seed-examples.json`.
+
+### Open items
+- Relayer wallet holds about 0.09 devnet SOL; each e2e run costs a few thousandths. Top up with `scripts/fund-relayer.mjs` when it nears the 0.03 floor.
+- Country fallback (xStocks barred in US, UK, EEA, CH, CA, AU): `lib/eligibility.ts` swaps to gold and `/api/send/build` and the practice route apply it (tested in `tests/core.test.ts` and exercised below).

@@ -6,7 +6,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { Keypair } from "@solana/web3.js";
-import { newSeed } from "../lib/crypto/claim-key";
+import { newSeed, claimKeypair } from "../lib/crypto/claim-key";
 import { sealNote } from "../lib/crypto/seal";
 import { BASE, api, claim, create, ex, sign, sleep, tokenBalance } from "./_lib";
 
@@ -128,6 +128,28 @@ async function main() {
     await sleep(2500);
     const after = await Promise.all(guests.map((k) => tokenBalance(k.publicKey.toBase58(), "euros")));
     check(`both guests were refunded (${after.join(", ")} raw)`, after.every((x) => x > 0n));
+  });
+
+  // 5. Country fallback: stocks aren't offered to recipients in the US, UK, EEA, CH, CA or AU; they get gold.
+  await step("Country fallback: a stock gift to a restricted country becomes gold", async ({ sig, check }) => {
+    const sender = Keypair.generate(), seed = newSeed();
+    const claimKey = claimKeypair(seed);
+    const quote = async (country: string) => api("GET", `/api/quote?basket=sp500&usd=10&country=${country}&fiat=usd&_=${Date.now()}`);
+    for (const cc of ["US", "GB", "DE", "CH", "CA", "AU"]) {
+      const q = await quote(cc);
+      check(`${cc}: the quote says gold instead of the S&P 500`, q.basket === "gold" && q.requested === "sp500" && q.eligibility?.swapTo === "gold");
+    }
+    const inq = await quote("IN");
+    check("IN: the S&P 500 stays", inq.basket === "sp500" && !inq.eligibility?.swapTo);
+    const b = await api("POST", "/api/send/build", { basket: "sp500", usd: 10, country: "US", sender: sender.publicKey.toBase58(), claim: claimKey.publicKey.toBase58(), kind: "single", unlockTs: 0 });
+    check("the build for a US recipient is a gold gift (practice pXAU)", b.swappedTo === "gold" && b.practice === "pXAU");
+    const s = await api("POST", "/api/send/submit", { gift: b.gift, tx: sign(b.tx, sender), occasion: "just-because", design: 0, note: null, recipientCountry: "US" });
+    sig("create (sent as gold)", s.signature);
+    const recipient = Keypair.generate();
+    sig("open", await claim(b.gift, claimKey, recipient.publicKey, "open"));
+    check("the recipient holds gold, not stock", (await tokenBalance(recipient.publicKey.toBase58(), "gold")) > 0n && (await tokenBalance(recipient.publicKey.toBase58(), "sp500")) === 0n);
+    const sanctioned = await api("POST", "/api/send/build", { basket: "sp500", usd: 10, country: "KP", sender: sender.publicKey.toBase58(), claim: claimKeypair(newSeed()).publicKey.toBase58(), kind: "single", unlockTs: 0 }, true);
+    check("a sanctioned country is refused", sanctioned._status === 400);
   });
 
   const ok = steps.every((s) => s.ok);
