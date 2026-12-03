@@ -231,6 +231,8 @@ function GiftInner({ view, viewerCountry, realToken, verdict, links, homes }: Pr
     );
   }
 
+  // The gift is gold and the recipient lives where tokenised stocks are not offered: say why, in one line.
+  const stockBarred = v.basket.family === "gold" && !v.sample && !!v.meta.recipientCountry && !basketFor(BASKETS.find((x) => x.id === "sp500")!, v.meta.recipientCountry, countryName(v.meta.recipientCountry)).ok;
   const heading = from ? `${from} sent you a gift` : "A gift for you";
   const sub = `${v.meta.occasion ? occasionGift(v.meta.occasion) : "A gift"} for ${to}. Given on ${since}.`;
 
@@ -244,6 +246,7 @@ function GiftInner({ view, viewerCountry, realToken, verdict, links, homes }: Pr
             {state !== "cancelled" && <p className="sub">{sub}</p>}
           </div>
           <CapabilityBanner />
+          {stockBarred && <p className="fl-note"><span><strong>Sent as gold.</strong> Tokenised stocks aren&apos;t offered where you live, so a stock gift to {countryName(v.meta.recipientCountry)} is sent as gold instead.</span></p>}
           <CurrencyChips value={fiat} />
 
           {!(state === "cancelled" || state === "gone") && (

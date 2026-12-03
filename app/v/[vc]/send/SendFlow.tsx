@@ -11,6 +11,7 @@ import { STEP_LABELS, STEP_ORDER, wrapGift, type Step, type Wrapped } from "@/co
 import SharePanel from "@/components/flows/SharePanel";
 import Details from "@/components/flows/Details";
 import IssuerNote from "@/components/flows/IssuerNote";
+import { generatePassphrase, passphraseProblem } from "@/lib/crypto/claim-key";
 import CapabilityBanner from "@/components/flows/CapabilityBanner";
 import "@/components/flows/flows.css";
 
@@ -75,7 +76,7 @@ export default function SendFlow({ baskets, fiat, country, rate, initialBasket }
 
   const unlockTs = useMemo(() => (seal && sealDate ? Math.floor(Date.parse(sealDate + "T00:00:00Z") / 1000) : 0), [seal, sealDate]);
   const eligible = !!quote && (quote.eligibility.ok || !!quote.eligibility.swapTo);
-  const checks: boolean[] = [true, true, amountOk && !!quote, name.trim().length > 0 && eligible, !usePass || pass.trim().length >= 4, !seal || unlockTs > Date.now() / 1000, true];
+  const checks: boolean[] = [true, true, amountOk && !!quote, name.trim().length > 0 && eligible, !usePass || !passphraseProblem(pass), !seal || unlockTs > Date.now() / 1000, true];
   const canNext = checks[step];
   const range = `${formatFiat(Math.ceil(5 * (rate ?? 1)), fiat)} to ${formatFiat(Math.floor(100 * (rate ?? 1)), fiat)}`;
   // Why Continue is off, in words, right above the button.
@@ -83,7 +84,7 @@ export default function SendFlow({ baskets, fiat, country, rate, initialBasket }
     null, null,
     amountOk ? (quote ? null : qErr ?? "Getting a live price. This takes a second.") : `Pick an amount from ${range}. Gifts are limited to that range while Keepsake is in beta.`,
     !name.trim() ? "Type their first name to go on. It is written on the gift tag." : quote && !eligible ? quote.eligibility.reason ?? "This gift cannot go to that country." : !quote ? "Checking what can be sent there." : null,
-    usePass && pass.trim().length < 4 ? "A secret word needs at least 4 characters. Or untick the box to skip it." : null,
+    usePass ? passphraseProblem(pass) : null,
     seal && !(unlockTs > Date.now() / 1000) ? "Pick a date after today, or choose Right away." : null,
     null,
   ];
@@ -251,7 +252,9 @@ export default function SendFlow({ baskets, fiat, country, rate, initialBasket }
                 {usePass && (
                   <div className="field">
                     <label htmlFor="pp">Secret word or phrase</label>
-                    <input id="pp" className="input" value={pass} onChange={(e) => setPass(e.target.value)} autoComplete="off" />
+                    <input id="pp" className="input" value={pass} onChange={(e) => setPass(e.target.value)} autoComplete="off" aria-invalid={pass.length > 0 && !!passphraseProblem(pass)} />
+                    {pass.length > 0 && passphraseProblem(pass) && <span className="fl-why" role="status">{passphraseProblem(pass)}</span>}
+                    <button type="button" className="btn btn-quiet btn-sm" onClick={() => setPass(generatePassphrase())}>Suggest one</button>
                     <span className="hint">Without it, the link will not open the gift. Tell {who} the word separately, or write it inside the printed card.</span>
                   </div>
                 )}

@@ -11,7 +11,8 @@ import Pass from "@/components/Pass";
 import { passAsset } from "@/components/flows/copy";
 import Attr from "@/components/Attr";
 import CurrencyChips from "@/components/flows/CurrencyChips";
-import ResendHelp from "@/components/flows/ResendHelp";
+import { notFound } from "next/navigation";
+import { potWithChain } from "@/lib/closed";
 import PotClient from "./PotClient";
 import "@/components/flows/flows.css";
 
@@ -25,10 +26,9 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 export default async function PotPage({ params }: { params: Promise<{ slug: string; vc: string }> }) {
   const { slug, vc } = await params;
   const { fiat, country } = viewerFrom(vc);
-  const pot = await store.getPot(slug);
-  if (!pot) {
-    return <ResendHelp title="We could not find this pot" reason="Nothing is lost. The pot link you opened is cut short or mistyped. Ask the organiser to send the invitation link again." />;
-  }
+  const stored = await store.getPot(slug);
+  if (!stored) notFound();
+  const pot = await potWithChain(stored);
   const b = basketById(pot.basket)!;
   const p = PRACTICE[pot.basket];
   const [g, vault, book, chart, ctx] = await Promise.all([readGift(pot.gift), vaultBalance(pot.gift, p.mint, p.program), getPriceBook(), chartFor(p.mirrors, fiat), tokenizedContext(pot.basket)]);

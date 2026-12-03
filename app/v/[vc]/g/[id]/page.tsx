@@ -8,7 +8,7 @@ import { explorer } from "@/lib/solana/relayer";
 import { getPriceBook, priceIn } from "@/lib/market";
 import { programId } from "@/lib/solana/program";
 import GiftClient from "./GiftClient";
-import ResendHelp from "@/components/flows/ResendHelp";
+import { notFound } from "next/navigation";
 
 export const revalidate = 15;
 
@@ -25,7 +25,7 @@ export default async function GiftPage({ params }: { params: Promise<{ id: strin
   const { id, vc } = await params;
   const { fiat, country } = viewerFrom(vc);
   const view = id === "sample" ? await sampleGift(fiat) : await giftView(id, fiat).catch(() => null);
-  if (!view) return <ResendHelp title="We could not find this gift" reason="Nothing is lost. The link you opened is cut short, mistyped, or from a different Keepsake. Long links often get trimmed by chat apps." />;
+  if (!view) notFound();
   const real = candidateByCgId(view.meta.mirrors);
   const [verdict, receipt] = await Promise.all([
     real ? guard(real.mint).catch(() => null) : Promise.resolve(null),
