@@ -11,7 +11,7 @@ const DAY = 86_400_000;
 const date = (t: number) => new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 const PRESETS: [string, number][] = [["1 month ago", 30], ["6 months ago", 182], ["A year ago", 364]];
 
-export default function TimeMachine({ initial, asOf }: { initial: TmSeries; asOf: string }) {
+export default function TimeMachine({ initial, asOf, head }: { initial: TmSeries; asOf: string; head?: React.ReactNode }) {
   const cache = useRef(new Map<string, TmSeries>([[`${initial.asset}.${initial.fiat}`, initial]]));
   const [asset, setAsset] = useState(initial.asset);
   const [cur, setCur] = useState(initial.fiat);
@@ -22,7 +22,7 @@ export default function TimeMachine({ initial, asOf }: { initial: TmSeries; asOf
   const [amount, setAmount] = useState(() => niceAmount(initial, 0));
   const [amountText, setAmountText] = useState(() => String(niceAmount(initial, 0)));
   const [shared, setShared] = useState<string | null>(null);
-  const [run, setRun] = useState(0);
+  const [bad, setBad] = useState<string | null>(null);
 
   const load = useCallback(async (a: string, c: string, keepMs?: number) => {
     const key = `${a}.${c}`;
@@ -44,8 +44,7 @@ export default function TimeMachine({ initial, asOf }: { initial: TmSeries; asOf
     }
     setAsset(a); setCur(c); setSeries(s);
     setStart(keepMs ? indexFor(s.times, keepMs) : 0);
-    if (c !== series.fiat || !keepMs) { const n = niceAmount(s, 0); setAmount(n); setAmountText(String(n)); }
-    setRun((r) => r + 1);
+    if (c !== series.fiat || !keepMs) { const n = niceAmount(s, 0); setAmount(n); setAmountText(String(n)); setBad(null); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [series.fiat]);
 
@@ -72,6 +71,7 @@ export default function TimeMachine({ initial, asOf }: { initial: TmSeries; asOf
   return (
     <div className="k-tm">
       <div className="k-tm-controls">
+        {head}
         <div className="k-tm-group" role="group" aria-label="What to give">
           <span className="k-tm-label" id="tm-what">What was given</span>
           <div className="chips" aria-labelledby="tm-what">
@@ -91,9 +91,16 @@ export default function TimeMachine({ initial, asOf }: { initial: TmSeries; asOf
             <span className="k-tm-label">How much, in {name}</span>
             <input
               className="input" inputMode="decimal" value={amountText}
-              onChange={(e) => { setAmountText(e.target.value); const v = parseFloat(e.target.value.replace(/,/g, "")); if (v > 0 && v < 1e9) setAmount(v); }}
-              aria-label={`Amount in ${name}`}
+              onChange={(e) => {
+                setAmountText(e.target.value);
+                const t = e.target.value.replace(/,/g, "").trim();
+                const v = Number(t);
+                if (t !== "" && isFinite(v) && v > 0 && v < 1e9) { setAmount(v); setBad(null); }
+                else setBad(t === "" ? "Type an amount to see the result." : v >= 1e9 ? "That is more than we can show. Try a smaller amount." : "Use a number above zero, like 2200. The result below still shows the last amount that worked.");
+              }}
+              aria-label={`Amount in ${name}`} aria-invalid={bad ? true : undefined} aria-describedby={bad ? "tm-bad" : undefined}
             />
+            {bad && <span id="tm-bad" className="k-tm-err" role="alert">{bad}</span>}
           </label>
         </div>
         <div className="k-tm-group">
@@ -106,7 +113,7 @@ export default function TimeMachine({ initial, asOf }: { initial: TmSeries; asOf
           <div className="k-tm-ends"><span>{date(series.times[0])}</span><span>Today</span></div>
           <div className="chips">
             {PRESETS.map(([l, d]) => (
-              <button key={l} type="button" className="chip" aria-pressed={Math.abs(daysBack - d) <= 1} onClick={() => { setStart(indexFor(series.times, series.times[n - 1] - d * DAY)); setRun((x) => x + 1); }}>{l}</button>
+              <button key={l} type="button" className="chip" aria-pressed={Math.abs(daysBack - d) <= 1} onClick={() => setStart(indexFor(series.times, series.times[n - 1] - d * DAY))}>{l}</button>
             ))}
           </div>
         </div>
@@ -117,7 +124,7 @@ export default function TimeMachine({ initial, asOf }: { initial: TmSeries; asOf
           key={`${asset}.${cur}`}
           asset={asset as PassAsset} name={meta.short} fiat={cur} values={vals} times={times} given={amount}
           forLine={`${formatFiat(amount, cur)} on ${new Date(r.startMs).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })}`}
-          autoplay replayKey={run} big
+          pill="Then and now" big
         />
         <div className="k-tm-res">
           <p className="k-tm-line">

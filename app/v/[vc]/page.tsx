@@ -50,29 +50,36 @@ export default async function Home({ params }: { params: Promise<{ vc: string }>
       {/* 1. Hero */}
       <section className="k-hero">
         <div className="wide k-hero-grid">
-          <div className="k-hero-copy">
+          <div className="k-hero-top">
             <h1>Give a slice of something real.</h1>
             <p className="lede">
-              Send the S&amp;P 500, gold or Bitcoin as a gift link. They open it on their phone and see what it is worth in their own currency. No crypto knowledge needed.
+              Send the S&amp;P 500, gold or Bitcoin as a gift link. They open it on their phone and see what it is worth in their own currency. The person opening needs no crypto knowledge at all.
             </p>
             <div className="k-cta">
               <Link href="/send" className="btn btn-lg">Send a gift</Link>
+            </div>
+          </div>
+          <div className="k-hero-stage">
+            <HeroStage
+              fiat={fiat}
+              forLine={`${formatFiat(given, fiat)} given a year ago`}
+              passes={[
+                { asset: "sp", values: fourLines[0].values, times: fourLines[0].times, given },
+                { asset: "gold", values: fourLines[2].values, times: fourLines[2].times, given },
+                { asset: "btc", values: fourLines[3].values, times: fourLines[3].times, given },
+              ]}
+            />
+          </div>
+          <div className="k-hero-bot">
+            <div className="k-cta">
               <Link href="/time-machine" className="btn btn-lg btn-quiet">Try the gift time machine</Link>
             </div>
             <p className="k-hero-note">
               No wallet yet? <Link href="/try">Make a practice gift in 30 seconds</Link>, or <Link href="/g/sample">open a sample gift</Link>.
             </p>
+            <p className="k-hero-note">A real sender pays from a Solana wallet with USDC. Today everything runs on practice tokens, so nothing is charged.</p>
             <div className="k-hero-cur"><CurrencyPicker value={fiat} /></div>
           </div>
-          <HeroStage
-            fiat={fiat}
-            forLine={`${formatFiat(given, fiat)} given a year ago`}
-            passes={[
-              { asset: "sp", values: fourLines[0].values, times: fourLines[0].times, given },
-              { asset: "gold", values: fourLines[2].values, times: fourLines[2].times, given },
-              { asset: "btc", values: fourLines[3].values, times: fourLines[3].times, given },
-            ]}
-          />
         </div>
       </section>
 
@@ -87,7 +94,7 @@ export default async function Home({ params }: { params: Promise<{ vc: string }>
           ].map(([i, t, d]) => (
             <div key={t} className="k-fact">
               <span className="k-ico"><Icon name={i as "globe"} /></span>
-              <h3>{t}</h3>
+              <h2>{t}</h2>
               <p>{d}</p>
             </div>
           ))}
@@ -223,8 +230,8 @@ export default async function Home({ params }: { params: Promise<{ vc: string }>
       {/* 8. Proof and try */}
       <section className="k-sec" id="proof">
         <div className="wide">
-          <SectionHead title="Practice gifts, recorded on devnet">
-            These practice gifts were made by the Keepsake team on Solana&apos;s test network, with practice tokens. Each line links to its record on Solana Explorer, so you can check it without trusting us.
+          <SectionHead title="Latest practice gifts on devnet">
+            These are the newest practice gifts on Solana&apos;s test network, made with practice tokens by the Keepsake team and by anyone trying the app. Each line links to its record on Solana Explorer, so you can check it without trusting us.
           </SectionHead>
           <div className="k-two top">
             <div className="k-proof">
@@ -254,7 +261,7 @@ export default async function Home({ params }: { params: Promise<{ vc: string }>
               )}
               {pot && (
                 <p className="small muted" style={{ marginTop: 16 }}>
-                  A pot we seeded with practice guests: <Link href={`/pot/${pot.slug}`}>{pot.names}</Link>, {pot.chips.length} {pot.chips.length === 1 ? "chip-in" : "chip-ins"} so far.
+                  A practice pot, seeded with practice guests: <Link href={`/pot/${pot.slug}`}>{pot.names}</Link>, {pot.chips.length} {pot.chips.length === 1 ? "chip-in" : "chip-ins"} so far.
                 </p>
               )}
             </div>
@@ -335,7 +342,7 @@ export default async function Home({ params }: { params: Promise<{ vc: string }>
       <section className="k-sec alt" id="faq">
         <div className="wide">
           <SectionHead title="Questions people ask first" center />
-          <p className="k-pricestrip">The person you give to never pays. You pay 1% of the gift (at least $0.25) plus $0.25 postage, or $19 for a wedding pot. Everything is free in practice mode. <Link href="/pricing">See a worked example</Link>.</p>
+          <p className="k-pricestrip">The person you give to never pays. You pay 1% of the gift (at least $0.25) plus $0.25 postage, or a planned $19 for a wedding pot (there is no checkout yet). Everything is free in practice mode. <Link href="/pricing">See a worked example</Link>.</p>
           <div className="k-faq">
             <details><summary>Do I need a crypto wallet to open a gift?</summary><p>No. Keepsake sets up a place to hold the gift on the phone you open it on. The person sending needs a Solana wallet today, which is the one part we have not made simpler yet.</p></details>
             <details><summary>Is this real money?</summary><p>Not yet. Keepsake runs in practice mode on Solana&apos;s test network, using look-alike tokens priced from live Coingecko data. Nothing is charged and nothing real is held.</p></details>

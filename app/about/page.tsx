@@ -32,7 +32,7 @@ export default function About() {
           <SectionHead title="What it is made of">A small set of parts, each doing one job.</SectionHead>
           <div className="k-safe">
             {[
-              ["The gift program", "Our own Solana program, written in Rust with Pinocchio. It holds the vault, enforces the date and handles cancels and refunds. 22 tests, including real mainnet token accounts."],
+              ["The gift program", "Our own Solana program, written in Rust with Pinocchio. It holds the vault, enforces the date and handles cancels and refunds. 25 tests, including real mainnet token accounts."],
               ["Coingecko data", "Price, history, 73 currencies, the issuer map that guards against fake tokens, and the receipt behind each pick."],
               ["The website", "Next.js pages stored at the edge, so a visitor opens a gift without waiting on a server."],
               ["Blinks and Solana Pay", "A pot can take a chip-in from a link in a feed or a QR on a printed invitation."],

@@ -54,12 +54,9 @@ export default async function PricingPage({ params }: { params: Promise<{ vc: st
             <article className="tile"><h3>One gift</h3><p>For birthdays, festivals, graduations and thank-yous, across borders.</p><div className="k-price">1%<small>+ $0.25 postage</small></div>
               <ul className="k-ticks"><li>Every basket: S&amp;P 500, single stocks, gold, Bitcoin, dollars, euros</li><li>Sealed until a date, up to 20 years</li><li>A printable folded card with a QR</li><li>The recipient&apos;s fees, paid by us</li></ul>
               <Link className="btn" href="/send">Send a gift</Link></article>
-            <article className="tile hi"><h3>Wedding pot</h3><p>One link and one QR for the invitation. Guests pay 1% on each chip-in.</p><div className="k-price">$19<small>per pot</small></div>
+            <article className="tile hi"><h3>Wedding pot</h3><p>One link and one QR for the invitation. Guests pay 1% on each chip-in.</p><div className="k-price">$19<small>per pot, planned</small></div>
               <ul className="k-ticks"><li>Guests chip in in their own currency</li><li>A public wall of notes</li><li>Organiser can close and refund</li><li>Up to $5,000 per pot after review</li></ul>
               <Link className="btn btn-quiet" href="/pot/new">Start a pot, free in practice mode</Link></article>
-            <article className="tile"><h3>Teams</h3><p>For companies marking anniversaries and spot awards in many countries.</p><div className="k-price">Not built<small>an idea, not a product</small></div>
-              <ul className="k-ticks"><li>Upload a list; each person sees their currency</li><li>No price is set</li></ul>
-              <span className="small faint">Nothing to buy here yet</span></article>
           </div>
           <p className="small faint" style={{ marginTop: 18 }}>During the beta, Keepsake runs in practice mode on Solana devnet and charges nothing. These are the prices planned for mainnet.</p>
         </div>

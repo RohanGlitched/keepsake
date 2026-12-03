@@ -9,7 +9,7 @@ const CACHE = { "cache-control": "public, s-maxage=3600, stale-while-revalidate=
 export async function GET(req: Request) {
   const u = new URL(req.url);
   const kind = u.searchParams.get("kind") ?? "brand";
-  const done = (img: Response) => { for (const [k, v] of Object.entries(CACHE)) img.headers.set(k, v); return img; };
+  const done = async (p: Response | Promise<Response>) => { const img = await p; for (const [k, v] of Object.entries(CACHE)) img.headers.set(k, v); return img; };
   if (kind === "gift") return done(ogCard({ eyebrow: "A gift for you", title: "Someone sent you a slice of something real", sub: "Open it on your phone and see what it is worth in your own money.", foot: "Practice mode: no real money moves yet" }));
   if (kind === "pot") {
     const name = (u.searchParams.get("name") ?? "").replace(/[^\p{L}\p{N} &'.,-]/gu, "").slice(0, 48).trim();

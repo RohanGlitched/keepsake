@@ -24,7 +24,7 @@ export default function SiteFooter() {
           </div>
           {COLS.map((c) => (
             <div key={c.h}>
-              <h4>{c.h}</h4>
+              <h2>{c.h}</h2>
               <ul>
                 {c.links.map(([l, h]) => (
                   <li key={l}>{h.startsWith("http") ? <a href={h} target="_blank" rel="noreferrer">{l}</a> : <Link href={h}>{l}</Link>}</li>

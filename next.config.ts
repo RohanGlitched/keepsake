@@ -24,6 +24,8 @@ const giftCsp = [
 const config: NextConfig = {
   turbopack: { root: path.resolve(__dirname) },
   poweredByHeader: false,
+  // The share cards read their fonts from disk, so make sure the files ship with those routes.
+  outputFileTracingIncludes: { "/api/og": ["./lib/fonts/**"], "/opengraph-image": ["./lib/fonts/**"] },
   images: { remotePatterns: [{ protocol: "https", hostname: "coin-images.coingecko.com" }] },
   async headers() {
     const strict = [

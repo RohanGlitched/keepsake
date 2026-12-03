@@ -43,7 +43,7 @@ export default async function Result({ params }: { params: Promise<{ spec: strin
       <PageHero title={`${formatFiat(r.given, s.fiat)} of ${a.short} would be ${formatFiat(r.worth, s.fiat)} today`} lede={`That is a gift made on ${d(r.startMs)}, shown in ${name}.`} />
       <section className="k-sec" style={{ paddingTop: 8 }}>
         <div className="wide k-tm-out">
-          <Pass asset={a.id as PassAsset} name={a.short} fiat={s.fiat} values={s.local.slice(i)} times={s.times.slice(i)} given={r.given} forLine={`${formatFiat(r.given, s.fiat)} on ${d(r.startMs)}`} autoplay big />
+          <Pass asset={a.id as PassAsset} name={a.short} fiat={s.fiat} values={s.local.slice(i)} times={s.times.slice(i)} given={r.given} forLine={`${formatFiat(r.given, s.fiat)} on ${d(r.startMs)}`} pill="Then and now" big />
           <div className="k-tm-res">
             <dl className="k-tm-stats">
               <div><dt>Given</dt><dd>{formatFiat(r.given, s.fiat)}</dd></div>

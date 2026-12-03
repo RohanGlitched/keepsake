@@ -24,7 +24,7 @@ function NavList({ path }: { path: string }) {
     <nav>
       {DOC_GROUPS.map((g) => (
         <div key={g.h} className="k-dgroup">
-          <h4>{g.h}</h4>
+          <div className="gh">{g.h}</div>
           <ul>
             {g.items.map((i) => (
               <li key={i.href}><Link href={i.href} aria-current={path === i.href ? "page" : undefined}>{i.label}</Link></li>

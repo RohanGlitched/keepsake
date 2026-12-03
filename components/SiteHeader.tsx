@@ -29,14 +29,15 @@ export default function SiteHeader() {
   const here = (h: string) => (!h.includes("#") && path?.startsWith(h) ? "page" : undefined);
   return (
     <>
-      <div className="k-banner no-print">
+      <div className="k-banner no-print" role="region" aria-label="Practice mode notice">
         <div className="wide">
           <span className="dot warn" aria-hidden="true" />
-          <span>Practice mode: gifts are made on Solana&apos;s test network, so no real money moves yet. <Link href="/safety#practice">What that means</Link></span>
+          <span className="k-ban-long">Practice mode: gifts are made on Solana&apos;s test network, so no real money moves yet. <Link href="/safety#practice">What that means</Link></span>
+          <span className="k-ban-short">Practice mode: no real money moves yet. <Link href="/safety#practice" aria-label="What practice mode means">?</Link></span>
         </div>
       </div>
       {off.length > 0 && (
-        <div className="k-banner no-print" role="status">
+        <div className="k-banner no-print" role="region" aria-label="Service notice">
           <div className="wide">
             <span className="dot warn" aria-hidden="true" />
             <span><b>Read-only for now.</b> {off.join(" ")}</span>

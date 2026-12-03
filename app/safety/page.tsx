@@ -29,7 +29,7 @@ export default function Safety() {
       <div className="wide k-docs">
         <aside className="k-dnav" aria-label="On this page">
           <div className="k-dgroup">
-            <h4>On this page</h4>
+            <div className="gh">On this page</div>
             <ul>{TOC.map(([id, l]) => <li key={id}><a href={`#${id}`}>{l}</a></li>)}</ul>
           </div>
         </aside>

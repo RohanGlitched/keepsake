@@ -223,7 +223,7 @@ code, kbd, .mono { font-family: var(--mono); font-size: 0.9em; }
 /* ---------- footer ---------- */
 .k-footer { background: var(--surface); border-top: 1px solid var(--line); padding: 64px 0 36px; font-size: 15px; margin-top: 0; }
 .k-footer .fgrid { display: grid; grid-template-columns: 1.6fr repeat(4, 1fr); gap: 36px; }
-.k-footer h4 { margin: 0 0 12px; font-size: 14px; font-weight: 600; color: var(--muted); }
+.k-footer h2 { margin: 0 0 12px; font-size: 14px; font-weight: 600; color: var(--muted); }
 .k-footer ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 .k-footer ul a { display: inline-flex; align-items: center; min-height: 44px; color: var(--ink-2); text-decoration: none; }
 .k-footer ul a:hover { color: var(--ink); text-decoration: underline; }
@@ -286,3 +286,13 @@ code, kbd, .mono { font-family: var(--mono); font-size: 0.9em; }
 /* Inline links get a taller hit area (padding on an inline box adds no layout shift). */
 .attr a, .k-banner a, .k-hero-note a, .notice a, .k-fine a, .k-footer .fine a, .k-doc p a, .k-doc li a, .k-doc dd a, .k-fold-body a, .k-faq p a, .gp-small a, .k-attrib a, .k-sh p a, .k-proof a, .data-table a { padding-block: 12px; }
 .k-footer ul a { min-width: 44px; }
+
+/* One-line practice banner on phones; header wraps instead of overflowing at 320px / 200% text */
+.k-ban-short { display: none; }
+@media (max-width: 600px) {
+  .k-ban-long { display: none; }
+  .k-ban-short { display: inline; }
+  .k-banner .wide { min-height: 36px; padding-top: 4px; padding-bottom: 4px; }
+  .k-ban-short a { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 28px; padding-block: 0; font-weight: 700; }
+}
+.k-nav .bar { flex-wrap: wrap; height: auto; min-height: 64px; padding-top: 6px; padding-bottom: 6px; row-gap: 6px; }

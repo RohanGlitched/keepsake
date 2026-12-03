@@ -28,7 +28,7 @@ export default async function Status() {
               <tbody>
                 <tr><td data-label="">Live prices (Coingecko)</td><td data-label="State">{h.capabilities.coingecko === "ok" ? "Working" : "Key missing"}</td></tr>
                 <tr><td data-label="">Sending and opening gifts</td><td data-label="State">{h.capabilities.sending === "ok" ? "Working" : h.capabilities.sending === "paused-low-balance" ? "Paused while the fee wallet is topped up" : "Off (read-only)"}</td></tr>
-                <tr><td data-label="">Fee wallet balance</td><td data-label="State" className="tabular">{h.balanceSol == null ? "Unknown" : `${h.balanceSol.toFixed(3)} SOL on ${h.cluster}`}</td></tr>
+                <tr><td data-label="">Fee wallet, devnet practice float</td><td data-label="State" className="tabular">{h.balanceSol == null ? "Unknown" : `${h.balanceSol.toFixed(3)} SOL on ${h.cluster}`}</td></tr>
                 <tr><td data-label="">Coingecko calls this month</td><td data-label="State" className="tabular">{h.coingecko.calls.toLocaleString("en")} of a {h.coingecko.budget.toLocaleString("en")} budget, counted by the app</td></tr>
                 <tr><td data-label="">Gift program</td><td data-label="State"><a href={`https://explorer.solana.com/address/${h.program}?cluster=${h.cluster}`} target="_blank" rel="noreferrer">{h.program.slice(0, 8)}… on {h.cluster}</a></td></tr>
               </tbody>

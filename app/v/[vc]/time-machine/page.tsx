@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import TimeMachine from "@/components/site/TimeMachine";
-import { PageHero, SectionHead, Fold } from "@/components/site/Ui";
+import { SectionHead, Fold } from "@/components/site/Ui";
 import { asOf } from "@/components/Attr";
 import { viewerFrom } from "@/lib/views";
 import { getTmSeries } from "@/lib/timemachine";
@@ -21,13 +21,15 @@ export default async function TimeMachinePage({ params }: { params: Promise<{ vc
   const s = (await getTmSeries("sp", fiat)) ?? (await getTmSeries("sp", "usd"));
   return (
     <>
-      <PageHero
-        title="Gift time machine"
-        lede={`Pick something to give, a date up to a year back and your currency. See what that gift would be worth today in ${s ? fiatName(s.fiat) : "your money"}, with the currency move shown on its own. No wallet and nothing to install.`}
-      />
-      <section className="k-sec" style={{ paddingTop: 8 }}>
+      <section className="k-sec" style={{ paddingTop: 40 }}>
         <div className="wide">
-          {s ? <TimeMachine initial={s} asOf={asOf(s.fetchedAt) ?? ""} /> : (
+          {s ? (
+            <TimeMachine
+              initial={s}
+              asOf={asOf(s.fetchedAt) ?? ""}
+              head={<div className="k-tm-head"><h1>Gift time machine</h1><p className="lede">What would a gift from a date up to a year back be worth today in {fiatName(s.fiat)}? Real daily prices, no wallet needed.</p></div>}
+            />
+          ) : (
             <div className="notice"><span>Prices are unavailable right now. Try again in a minute, or <Link href="/g/sample">open the sample gift</Link>.</span></div>
           )}
         </div>

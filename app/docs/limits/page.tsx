@@ -18,7 +18,7 @@ export default function Limits() {
         <li><strong>GeckoTerminal and Solana can disagree.</strong> GeckoTerminal reports no mint authority for SPYx while Solana shows one. The check reads authorities from Solana and identity from Coingecko.</li>
         <li><strong>New gifts have a two-point line</strong> until Coingecko&apos;s daily history has a day to draw.</li>
         <li><strong>Amounts.</strong> Gifts are $5 to $100 and pots up to $1,000 during the beta. Practice gifts without a wallet are $5 to $25.</li>
-        <li><strong>No audit.</strong> The program has 22 tests of its own and has not been audited by anyone else.</li>
+        <li><strong>No audit.</strong> The program has 25 tests of its own and the app has 55 and has not been audited by anyone else.</li>
       </ul>
     </>
   );

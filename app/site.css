@@ -2,7 +2,12 @@
 
 /* ---------- hero ---------- */
 .k-hero { padding: 40px 0 56px; overflow: hidden; position: relative; }
-.k-hero-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.02fr); gap: 56px; align-items: center; }
+.k-hero-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.02fr); grid-template-areas: "top stage" "bot stage"; column-gap: 56px; row-gap: 20px; align-items: center; }
+.k-hero-top, .k-hero-bot { display: grid; gap: 20px; justify-items: start; }
+.k-hero-top { grid-area: top; align-self: end; }
+.k-hero-bot { grid-area: bot; align-self: start; }
+.k-hero-stage { grid-area: stage; }
+.k-hero-top .lede { max-width: 46ch; }
 .k-hero-copy { display: grid; gap: 20px; justify-items: start; }
 .k-hero-copy .lede { max-width: 46ch; }
 .k-cta { display: flex; gap: 12px; flex-wrap: wrap; }
@@ -24,7 +29,7 @@
 .k-linkbtn { background: none; border: 0; padding: 0 10px; min-height: 44px; color: var(--ink-2); cursor: pointer; font-size: 13px; border-radius: 8px; text-decoration: underline; text-underline-offset: 3px; }
 @media (max-width: 900px) {
   .k-hero { padding: 28px 0 40px; }
-  .k-hero-grid { grid-template-columns: minmax(0, 1fr); gap: 36px; }
+  .k-hero-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "top" "stage" "bot"; row-gap: 28px; }
   .k-tilt { padding-top: 84px; }
   .k-back-1 { top: 42px; }
 }
@@ -33,7 +38,7 @@
 .k-band { background: var(--surface); border-block: 1px solid var(--line); padding: 36px 0; }
 .k-facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 28px; }
 .k-fact { display: grid; gap: 6px; align-content: start; }
-.k-fact h3 { font-size: 17px; }
+.k-fact h2 { font-size: 17px; margin: 0; }
 .k-fact p { font-size: 15px; color: var(--ink-2); }
 .k-ico { width: 44px; height: 44px; border-radius: 14px; background: var(--surface-2); display: grid; place-items: center; color: var(--ink); margin-bottom: 6px; }
 .k-ico svg { width: 22px; height: 22px; }
@@ -167,7 +172,7 @@
 .k-grid5 h3 { font-size: 17px; }
 @media (max-width: 1100px) { .k-grid5 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 900px) { .k-safe { grid-template-columns: minmax(0, 1fr); } .k-grid5 { grid-template-columns: minmax(0, 1fr); } }
-.k-prices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+.k-prices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
 .k-prices .tile { background: var(--bg); }
 .k-prices .tile.hi { border-color: var(--ink); }
 .k-prices p { color: var(--ink-2); font-size: 15.5px; }
@@ -197,7 +202,7 @@
 .k-btn-glass:hover { background: rgba(255, 255, 255, 0.26); }
 
 /* ---------- inner pages ---------- */
-.k-ph { padding: 56px 0 40px; border-bottom: 1px solid var(--line); background: var(--surface); }
+.k-ph { padding: 44px 0 4px; }
 .k-ph .wide { display: grid; gap: 16px; }
 .k-ph .lede { max-width: 62ch; }
 .k-crumb { font-size: 14px; color: var(--ink-2); text-decoration: none; display: inline-flex; align-items: center; min-height: 44px; width: fit-content; }
@@ -208,7 +213,7 @@
 .k-dnav { position: sticky; top: 88px; }
 .k-dnav-m { display: none; }
 .k-dgroup { margin-bottom: 20px; }
-.k-dgroup h4 { font-size: 14px; color: var(--muted); font-weight: 600; margin: 0 0 6px; padding-left: 12px; }
+.k-dgroup .gh { font-size: 14px; color: var(--muted); font-weight: 600; margin: 0 0 6px; padding-left: 12px; }
 .k-dgroup ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 .k-dgroup a { display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 12px; text-decoration: none; color: var(--ink-2); font-size: 15.5px; font-weight: 500; }
 .k-dgroup a:hover { background: var(--surface-2); color: var(--ink); }
@@ -320,3 +325,7 @@
   .k-big { font-size: 28px; }
   .k-safe .tile { padding: 16px; }
 }
+.k-tm-head h1 { margin: 0 0 10px; font-size: clamp(30px, 4vw, 40px); }
+.k-tm-head .lede { margin: 0; max-width: 46ch; font-size: 17px; }
+@media (min-width: 901px) { .k-tm-controls { position: sticky; top: 84px; } }
+.k-ph + .k-sec { padding-top: 28px; }
