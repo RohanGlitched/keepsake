@@ -49,7 +49,9 @@ describe("keyless demo mode (DEMO_FIXTURES=1, no COINGECKO_API_KEY)", () => {
     const { basketById } = await import("@/lib/catalogue");
     const spyx = basketById("sp500")!.candidates.find((c) => c.symbol === "SPYx")!;
     const d = await solanaDepth(spyx.cgId, spyx.mint);
-    expect(d.depthUsd).toBeGreaterThan(2_500);
+    // own Solana pools only: a regression that counts exchange venues or quote-side pairs shows up as a different number
+    expect(d.depthUsd).toBeGreaterThan(40_000);
+    expect(d.depthUsd).toBeLessThan(120_000);
     expect(d.venues).toBeGreaterThan(0);
     const h = await holdersOf(spyx.mint);
     expect(h.count).toBeGreaterThan(0);

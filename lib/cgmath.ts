@@ -84,18 +84,19 @@ export function buildReference(i: RefInputs): Reference {
 
 /**
  * Solana depth within about 2% of the price: for every ticker that is the token's OWN pool (its mint is the
- * base side, or Coingecko's coin_id for the base is the candidate), the smaller of the cost to move the price
+ * base side), the smaller of the cost to move the price
  * up or down 2%, summed. Pairs where the token is only the quote side (other tokens' pools) are not counted.
  * Anomalous and stale tickers are skipped.
  */
-export function depthOf(tickers: Ticker[], mint: string, cgId?: string): { depthUsd: number; venues: number } {
+export function depthOf(tickers: Ticker[], mint: string): { depthUsd: number; venues: number } {
   const m = mint.toUpperCase();
   let depthUsd = 0;
   let venues = 0;
   for (const t of tickers) {
     if (t.is_anomaly || t.is_stale) continue;
-    const own = t.base?.toUpperCase() === m || (!!cgId && t.coin_id === cgId && t.target?.toUpperCase() !== m);
-    if (!own) continue;
+    // On Solana DEX pools Coingecko gives the mint address as the ticker's base. Exchange and other-chain tickers use
+    // a symbol there, so matching the address keeps this to Solana (coin_id would match every venue).
+    if (t.base?.toUpperCase() !== m) continue;
     const up = t.cost_to_move_up_usd;
     const down = t.cost_to_move_down_usd;
     if (typeof up !== "number" || typeof down !== "number") continue;

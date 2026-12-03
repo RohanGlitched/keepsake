@@ -79,10 +79,21 @@ export async function cgMetaShared(): Promise<Meta> {
   if (firestoreOn()) {
     try {
       const m = (await fsGetMap(COL.meta, `cg-${month}`)) as { calls?: number; by?: Record<string, number>; last?: Record<string, number> } | null;
-      if (m) return { month, calls: m.calls ?? 0, byEndpoint: Object.fromEntries(Object.entries(m.by ?? {}).map(([k, v]) => [k, { calls: v, last: m.last?.[k] ?? 0 }])) };
+      if (m) {
+        const byEndpoint: Meta["byEndpoint"] = {};
+        for (const [k, v] of Object.entries(m.by ?? {})) fold(byEndpoint, k, v, m.last?.[k] ?? 0);
+        return { month, calls: m.calls ?? 0, byEndpoint };
+      }
     } catch {}
   }
   return cgMeta();
+}
+/** Counter keys from earlier versions of the app (the contract lookup was keyed per mint) fold into today's families. */
+function fold(into: Meta["byEndpoint"], key: string, calls: number, last: number) {
+  const k = key.replace(/^\/coins\/\{id\}\/contract\/.*$/, "/coins/solana/contract/{mint}");
+  const e = (into[k] ??= { calls: 0, last: 0 });
+  e.calls += calls;
+  e.last = Math.max(e.last, last);
 }
 export function cgMeta(): Meta {
   const month = new Date().toISOString().slice(0, 7);

@@ -72,7 +72,7 @@ export async function referenceFor(b: Basket): Promise<BasketReference> {
 export async function solanaDepth(cgId: string, mint: string) {
   const r = await cgSafe<{ tickers: Ticker[] }>(`/coins/${cgId}/tickers?depth=true&order=volume_desc`, TTL.tickers);
   if (!r.data) return { depthUsd: null as number | null, venues: 0, fetchedAt: r.fetchedAt };
-  return { ...depthOf(r.data.tickers, mint, cgId), fetchedAt: r.fetchedAt };
+  return { ...depthOf(r.data.tickers, mint), fetchedAt: r.fetchedAt };
 }
 
 export type Holders = { count: number | null; top10Pct: number | null; fetchedAt: number };
