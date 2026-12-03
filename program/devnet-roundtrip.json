@@ -1,68 +1,68 @@
 {
   "cluster": "devnet",
   "programId": "75wErpdomHByXV8fG659YZT9V1q55eJiqH1DtR4oVmTV",
-  "startedAt": "2026-12-02T09:46:58.478Z",
+  "startedAt": "2026-12-03T21:35:33.222Z",
   "steps": [
     {
       "label": "fund 2KEz with 10000000 raw",
-      "signature": "5K1Fp8EGLCqpmcjZGnnjhg5EZxaxjawt3RZuMChMVHKKkjPAUidQbF3Jqps99kdTwnmp31Kk2PLJMcWntH3bbq1W",
-      "explorer": "https://explorer.solana.com/tx/5K1Fp8EGLCqpmcjZGnnjhg5EZxaxjawt3RZuMChMVHKKkjPAUidQbF3Jqps99kdTwnmp31Kk2PLJMcWntH3bbq1W?cluster=devnet"
+      "signature": "5AhoV9u91F4MuEAXAAKyHGVEKWSNVFC6ViPRKw3PFp7LfPQYU8g2oh5HZ3DZ5vKeqydgvq44zgr9Kvifr636DDYd",
+      "explorer": "https://explorer.solana.com/tx/5AhoV9u91F4MuEAXAAKyHGVEKWSNVFC6ViPRKw3PFp7LfPQYU8g2oh5HZ3DZ5vKeqydgvq44zgr9Kvifr636DDYd?cluster=devnet"
     },
     {
       "label": "A create+deposit single gift (pSPY 0.025)",
-      "signature": "5pDYXanBKJTqnGs7gJ6LQdrmog48RGugorbbJ9Nrm1mVu7nidobQzqjEFgFjCDi7qhu2D3xSTB3kyM7SkkBcShg1",
-      "explorer": "https://explorer.solana.com/tx/5pDYXanBKJTqnGs7gJ6LQdrmog48RGugorbbJ9Nrm1mVu7nidobQzqjEFgFjCDi7qhu2D3xSTB3kyM7SkkBcShg1?cluster=devnet"
+      "signature": "3UP1Mb6PUvT7W4Aw2kDAUztUpw6j3KmWP7efAXJ4MGAfRLy9CdrzpqjwHLnxYHth7Mvcfa6eZo89Eq3XkWvLpuwU",
+      "explorer": "https://explorer.solana.com/tx/3UP1Mb6PUvT7W4Aw2kDAUztUpw6j3KmWP7efAXJ4MGAfRLy9CdrzpqjwHLnxYHth7Mvcfa6eZo89Eq3XkWvLpuwU?cluster=devnet"
     },
     {
       "label": "A gift state",
-      "gift": "88B1Xug97FWKbK67nwiGouEu2dcEsiXUAiteaCgibxJy",
+      "gift": "G688aRP9ZB1whXUbXubYs87mRAVwUA5m1Zg5rmerdv3J",
       "status": "open",
       "totalIn": "2500000",
-      "vault": "58pUMKpsoeZWM9L7pHcEj8wjxtCSjmPKicmdbFwyC7kT"
+      "vault": "B3v8PD8CvgpBT7bphdWcktAPNYoiyLQTTV4aQrq4xMya"
     },
     {
       "label": "A open by claim key -> recipient",
-      "signature": "5aySPyPHsVPyRK3G3za6PtUQ21DDNXBssRrPxr7Mv5YuB72uVdyZutENoKigk4n89B7SMu3UKo1ni8WpTmN3v7Cj",
-      "explorer": "https://explorer.solana.com/tx/5aySPyPHsVPyRK3G3za6PtUQ21DDNXBssRrPxr7Mv5YuB72uVdyZutENoKigk4n89B7SMu3UKo1ni8WpTmN3v7Cj?cluster=devnet"
+      "signature": "3jBzr7uxoCLxgSgBz82hrSxRmXSWSuCD6q9kYQuYcCGPSjEnHSHvSQeWwteTZrWE5DXqEvqbk8YfQWYYY2r6PAtN",
+      "explorer": "https://explorer.solana.com/tx/3jBzr7uxoCLxgSgBz82hrSxRmXSWSuCD6q9kYQuYcCGPSjEnHSHvSQeWwteTZrWE5DXqEvqbk8YfQWYYY2r6PAtN?cluster=devnet"
     },
     {
       "label": "A result",
-      "recipientBalanceRaw": "6000000",
+      "recipientBalanceRaw": "12000000",
       "giftClosed": true
     },
     {
       "label": "fund 5UUF with 50000 raw",
-      "signature": "59KCbzAhHYD3EL9UNR2yDUtVTKn4M4hGmNJtomiWYB5uaaECHiZbfkYSpRzennxiEScBaai8h3LWkcK87Vx8REot",
-      "explorer": "https://explorer.solana.com/tx/59KCbzAhHYD3EL9UNR2yDUtVTKn4M4hGmNJtomiWYB5uaaECHiZbfkYSpRzennxiEScBaai8h3LWkcK87Vx8REot?cluster=devnet"
+      "signature": "nug5X9MuBHNPGBcyn9wBmheP7EuPib8imUcsti9XKJPTToPxpNV1ufB1HPn3NToLPHhfku9R7W5w8224bHCNBp2",
+      "explorer": "https://explorer.solana.com/tx/nug5X9MuBHNPGBcyn9wBmheP7EuPib8imUcsti9XKJPTToPxpNV1ufB1HPn3NToLPHhfku9R7W5w8224bHCNBp2?cluster=devnet"
     },
     {
       "label": "fund Eg7G with 30000 raw",
-      "signature": "5C1F58tmzb5WSFtRGbtvpMaZYZEW64RpNnrJCEEmyec71JFaJg5TFL1nyyrKnFAC92LrvcY8a3jWWf1oxsb6BEcY",
-      "explorer": "https://explorer.solana.com/tx/5C1F58tmzb5WSFtRGbtvpMaZYZEW64RpNnrJCEEmyec71JFaJg5TFL1nyyrKnFAC92LrvcY8a3jWWf1oxsb6BEcY?cluster=devnet"
+      "signature": "3ViT61cMRnBNYneA95zeKEWAAskbtysDK7BJ7obMXdd9JwRmnYBkT2eLKPhherkzRbCtifqUB44urZXUJMhGQfaf",
+      "explorer": "https://explorer.solana.com/tx/3ViT61cMRnBNYneA95zeKEWAAskbtysDK7BJ7obMXdd9JwRmnYBkT2eLKPhherkzRbCtifqUB44urZXUJMhGQfaf?cluster=devnet"
     },
     {
       "label": "B create pot (pXAU)",
-      "signature": "37RcZ2DAZBG93zmLBV1Axx5YztE4UrVTaSmksnGVVpDx4xyoLMbQwbdaeT8FHWrZ1qwAcf83sXsQsLyDQGvx4H39",
-      "explorer": "https://explorer.solana.com/tx/37RcZ2DAZBG93zmLBV1Axx5YztE4UrVTaSmksnGVVpDx4xyoLMbQwbdaeT8FHWrZ1qwAcf83sXsQsLyDQGvx4H39?cluster=devnet"
+      "signature": "2Kh1dAgyS2jt1rKqswcNSqUJhDF5E8Ds15RaRHS3WzYgXEe7g6eXuVUhuwMWkCNgV9276crqt3fRjWngDY3wD2H7",
+      "explorer": "https://explorer.solana.com/tx/2Kh1dAgyS2jt1rKqswcNSqUJhDF5E8Ds15RaRHS3WzYgXEe7g6eXuVUhuwMWkCNgV9276crqt3fRjWngDY3wD2H7?cluster=devnet"
     },
     {
       "label": "B guest1 chips in 0.02 pXAU",
-      "signature": "4xmAxvWupofcKneq47gUbjgt7ExpGL8we6WnvUuANhZshddRisS4nkFfS7YyP5brPPxzqBRexRe8o6be8tCiNKsw",
-      "explorer": "https://explorer.solana.com/tx/4xmAxvWupofcKneq47gUbjgt7ExpGL8we6WnvUuANhZshddRisS4nkFfS7YyP5brPPxzqBRexRe8o6be8tCiNKsw?cluster=devnet"
+      "signature": "yUn4Lg8UpQzoVJETT4VJhyp5N69fU6CMQfPdFGbPwsZD3U8kGm4jZ3gKEDhDv4597aZxRnSSMZ3GyW15dh4NF7y",
+      "explorer": "https://explorer.solana.com/tx/yUn4Lg8UpQzoVJETT4VJhyp5N69fU6CMQfPdFGbPwsZD3U8kGm4jZ3gKEDhDv4597aZxRnSSMZ3GyW15dh4NF7y?cluster=devnet"
     },
     {
       "label": "B guest2 chips in 0.03 pXAU",
-      "signature": "4nf3oXc4eswPFdp8AKGZDycJvo3JJ9D7ogFFHQ6MmUtsCWAvFhLEcn1rj89CH5fyqprPrJeTcFU5tE9JP826Wt87",
-      "explorer": "https://explorer.solana.com/tx/4nf3oXc4eswPFdp8AKGZDycJvo3JJ9D7ogFFHQ6MmUtsCWAvFhLEcn1rj89CH5fyqprPrJeTcFU5tE9JP826Wt87?cluster=devnet"
+      "signature": "36WF6g9ZMQ6nDo3UcPDJwBfbYw73dPGdLEgQeEuioyRHBArnfSdQxrB9MKeNAaiyJ9LQgAS7uTxpWFqaTtaUPrtJ",
+      "explorer": "https://explorer.solana.com/tx/36WF6g9ZMQ6nDo3UcPDJwBfbYw73dPGdLEgQeEuioyRHBArnfSdQxrB9MKeNAaiyJ9LQgAS7uTxpWFqaTtaUPrtJ?cluster=devnet"
     },
     {
       "label": "B guest1 chips in again 0.005 pXAU",
-      "signature": "5PozYNXLehcpwbU1Cho977b1VcFie2c1rWWGNFHK1dryUevGYCmbTijAqEQTQdVDcCTCo1fitgEXtqoagfT7CKrJ",
-      "explorer": "https://explorer.solana.com/tx/5PozYNXLehcpwbU1Cho977b1VcFie2c1rWWGNFHK1dryUevGYCmbTijAqEQTQdVDcCTCo1fitgEXtqoagfT7CKrJ?cluster=devnet"
+      "signature": "2fLPK4uzDcKFwpd2cPq6HZqoJQi2f75fDGYzaaLRdmZLX6xidSpgqffhVe2UyEP6CxU42VbRu9t3hbk5xvGGyAm2",
+      "explorer": "https://explorer.solana.com/tx/2fLPK4uzDcKFwpd2cPq6HZqoJQi2f75fDGYzaaLRdmZLX6xidSpgqffhVe2UyEP6CxU42VbRu9t3hbk5xvGGyAm2?cluster=devnet"
     },
     {
       "label": "B pot state",
-      "gift": "FTTtQgLYzsBuup9u2f3DtmekvX9jScAzfUz1vmBN6NcP",
+      "gift": "7BAMhAb84nYvX22YZnmjHkFw5G2UnM9qoBjLCCSbagk3",
       "totalIn": "55000",
       "contributors": 2,
       "guest1AmountIn": "25000",
@@ -70,8 +70,8 @@
     },
     {
       "label": "B organiser closes the pot",
-      "signature": "3EkbPUFaRwpYg3DbwEy4NKqFuJMcVToJZhfTSGz5Jo9xMQYu46eEhFD1SAsKiQBK1waR74oapwUhwoT9os27uC9A",
-      "explorer": "https://explorer.solana.com/tx/3EkbPUFaRwpYg3DbwEy4NKqFuJMcVToJZhfTSGz5Jo9xMQYu46eEhFD1SAsKiQBK1waR74oapwUhwoT9os27uC9A?cluster=devnet"
+      "signature": "24KiwCFqsRzMqN25oVyCUVfSWqG6X28FGoW8tnRDQ8h35DxBA3N7dPRUsErAcNb5msxfzPsz6XiuoxFaZySuWzxh",
+      "explorer": "https://explorer.solana.com/tx/24KiwCFqsRzMqN25oVyCUVfSWqG6X28FGoW8tnRDQ8h35DxBA3N7dPRUsErAcNb5msxfzPsz6XiuoxFaZySuWzxh?cluster=devnet"
     },
     {
       "label": "B chip-in after close_pot (expect PotClosed)",
@@ -82,47 +82,47 @@
     },
     {
       "label": "B couple opens the pot",
-      "signature": "PK4E7ug7PKVhCNFyEsJbMBnpTThyT9tKBrQFTc2AFMzhnTJk3unkscmRveCsHppJVBEhHqVD6Dr5SD59RuBTVq5",
-      "explorer": "https://explorer.solana.com/tx/PK4E7ug7PKVhCNFyEsJbMBnpTThyT9tKBrQFTc2AFMzhnTJk3unkscmRveCsHppJVBEhHqVD6Dr5SD59RuBTVq5?cluster=devnet"
+      "signature": "zNXAhux9712bmKQgFdfG7hWfcPQK88sorzNYqr8KM9AW1mecDJ6uXJvB9GgGt5xmwyV1M5jQd7oXfT5d7pm683p",
+      "explorer": "https://explorer.solana.com/tx/zNXAhux9712bmKQgFdfG7hWfcPQK88sorzNYqr8KM9AW1mecDJ6uXJvB9GgGt5xmwyV1M5jQd7oXfT5d7pm683p?cluster=devnet"
     },
     {
       "label": "B close leftover Contributions",
-      "signature": "27dsq18GUYxxrYTyTxCNxnuXsCxtgggBsrYmCfebpaabv1WQBiUy5jT6TT8t7pkeLZ12cLLGHPJDS8GRg7j7MAgt",
-      "explorer": "https://explorer.solana.com/tx/27dsq18GUYxxrYTyTxCNxnuXsCxtgggBsrYmCfebpaabv1WQBiUy5jT6TT8t7pkeLZ12cLLGHPJDS8GRg7j7MAgt?cluster=devnet"
+      "signature": "434oL6bzMGCWxkBjymny3RVCNVMso6xWGRpvr1ccKFYkR8cyCqikmNkWWaxLSZ7kwu33Yn2g3TaZMnEVp53np9TZ",
+      "explorer": "https://explorer.solana.com/tx/434oL6bzMGCWxkBjymny3RVCNVMso6xWGRpvr1ccKFYkR8cyCqikmNkWWaxLSZ7kwu33Yn2g3TaZMnEVp53np9TZ?cluster=devnet"
     },
     {
       "label": "B result",
-      "recipientGoldRaw": "110000"
+      "recipientGoldRaw": "165000"
     },
     {
       "label": "fund 2KEz with 10000000 raw",
-      "signature": "38b1SQdvSNxgGBZ1F4KHi8zBE47cSnJUTGS5xUmXd1vtcR86r6jrqHSftnJZSZCz32uQahdfT6J97VG9GFy24yjT",
-      "explorer": "https://explorer.solana.com/tx/38b1SQdvSNxgGBZ1F4KHi8zBE47cSnJUTGS5xUmXd1vtcR86r6jrqHSftnJZSZCz32uQahdfT6J97VG9GFy24yjT?cluster=devnet"
+      "signature": "2JnLY3bEopnvDeyBGDVskJypuTCCiY7nqSsSwwuX2XkdaMSMV2JPfxD9GJbEjnyLGTr2pSntcqwf9owQsojvWBmB",
+      "explorer": "https://explorer.solana.com/tx/2JnLY3bEopnvDeyBGDVskJypuTCCiY7nqSsSwwuX2XkdaMSMV2JPfxD9GJbEjnyLGTr2pSntcqwf9owQsojvWBmB?cluster=devnet"
     },
     {
       "label": "C create+deposit single gift (pUSD 5)",
-      "signature": "531ekWw5vvUzw6Gj57TB4Xdzrx6UAQWrU7THbp9DDkmpeiEd8Bwn4Rp8JUZRtUtMms8skGSZDWg3KYwKGD4Syoyh",
-      "explorer": "https://explorer.solana.com/tx/531ekWw5vvUzw6Gj57TB4Xdzrx6UAQWrU7THbp9DDkmpeiEd8Bwn4Rp8JUZRtUtMms8skGSZDWg3KYwKGD4Syoyh?cluster=devnet"
+      "signature": "2cX12BZQWesMTyy5aafLHphmr1tN2CvwnHv2Cn1Q5BcKC696cb9k96AmnCiePAeQNxHJjkEb5cert4ep1Js3oz22",
+      "explorer": "https://explorer.solana.com/tx/2cX12BZQWesMTyy5aafLHphmr1tN2CvwnHv2Cn1Q5BcKC696cb9k96AmnCiePAeQNxHJjkEb5cert4ep1Js3oz22?cluster=devnet"
     },
     {
       "label": "C sender cancels before it is opened",
-      "signature": "CHoAx3zhnDMhCTQGotHaYuFCpBLG76RNYkPD85onRC6m7LWYpFNsm84q3SgHgtvwPdyVuEi8oNkiAFphbpJaa2N",
-      "explorer": "https://explorer.solana.com/tx/CHoAx3zhnDMhCTQGotHaYuFCpBLG76RNYkPD85onRC6m7LWYpFNsm84q3SgHgtvwPdyVuEi8oNkiAFphbpJaa2N?cluster=devnet"
+      "signature": "4KxFnKQnzFipxcmh2FEGtWkbunmcyDtEKqMz4Xstj1KSgi4276jxmhiYE629kdGD9E5MoFUx3n9FrJAqVAib9Xsz",
+      "explorer": "https://explorer.solana.com/tx/4KxFnKQnzFipxcmh2FEGtWkbunmcyDtEKqMz4Xstj1KSgi4276jxmhiYE629kdGD9E5MoFUx3n9FrJAqVAib9Xsz?cluster=devnet"
     },
     {
       "label": "C result",
-      "senderBalanceRaw": "20000000",
+      "senderBalanceRaw": "30000000",
       "giftClosed": true
     },
     {
-      "label": "D create+deposit sealed gift (unlock 2026-12-02T09:48:35.000Z)",
-      "signature": "3ApHCJd1yDydDEzfkeqwRUMSe7e6pb1gGHx6vqKsgam9FFBDRgaYzm86tcK39TfBzoLmq4AQR8N46kbuG5KVhgDR",
-      "explorer": "https://explorer.solana.com/tx/3ApHCJd1yDydDEzfkeqwRUMSe7e6pb1gGHx6vqKsgam9FFBDRgaYzm86tcK39TfBzoLmq4AQR8N46kbuG5KVhgDR?cluster=devnet"
+      "label": "D create+deposit sealed gift (unlock 2026-12-03T21:37:13.000Z)",
+      "signature": "3oo5Vtcdc4QvJbpMfP3QfVPRMAdgRNDTyh781nHsqmEqjqPHZCwBM2BJe99CVfrccNxZrRxYenzTc8sGskGPdd93",
+      "explorer": "https://explorer.solana.com/tx/3oo5Vtcdc4QvJbpMfP3QfVPRMAdgRNDTyh781nHsqmEqjqPHZCwBM2BJe99CVfrccNxZrRxYenzTc8sGskGPdd93?cluster=devnet"
     },
     {
       "label": "D recipient accepts now",
-      "signature": "ZEh73D1q9Hv6gmahhSt3VLwapvLVVdTiNW1W76UU1yjWhh4SFv9dfeB5pH2xf93BELPCDQTmoY7gb1eWsyNw1rm",
-      "explorer": "https://explorer.solana.com/tx/ZEh73D1q9Hv6gmahhSt3VLwapvLVVdTiNW1W76UU1yjWhh4SFv9dfeB5pH2xf93BELPCDQTmoY7gb1eWsyNw1rm?cluster=devnet"
+      "signature": "3sLyi4ZsS73u14jscLaR8KH6wQWNsn4t2Ty3bjgj2bAfFxQwVseUFoGXyokSGz1My91xQ1w4bRQs3GPUN9baMJWb",
+      "explorer": "https://explorer.solana.com/tx/3sLyi4ZsS73u14jscLaR8KH6wQWNsn4t2Ty3bjgj2bAfFxQwVseUFoGXyokSGz1My91xQ1w4bRQs3GPUN9baMJWb?cluster=devnet"
     },
     {
       "label": "D open before the date (expect Sealed)",
@@ -140,8 +140,8 @@
     },
     {
       "label": "D keeper releases it after the date (no claim signature)",
-      "signature": "3GMGzEHuaPvfKyPnhXJ2ykH5T3rWvinZFc54UFcniujqWMDy8bG2J8jGWBQSEM34rUfreCmzPwDSU8vA7qcsrcR6",
-      "explorer": "https://explorer.solana.com/tx/3GMGzEHuaPvfKyPnhXJ2ykH5T3rWvinZFc54UFcniujqWMDy8bG2J8jGWBQSEM34rUfreCmzPwDSU8vA7qcsrcR6?cluster=devnet"
+      "signature": "5wwUNwGY7RbZ6Hf5RVu6HkJtQ6P6U6SGje3mjjMbUhRPkAJBmuqucavCuEPYwvnxxzngijP12qz4S5T9JpqjxLSt",
+      "explorer": "https://explorer.solana.com/tx/5wwUNwGY7RbZ6Hf5RVu6HkJtQ6P6U6SGje3mjjMbUhRPkAJBmuqucavCuEPYwvnxxzngijP12qz4S5T9JpqjxLSt?cluster=devnet"
     },
     {
       "label": "D result",
@@ -149,28 +149,28 @@
     },
     {
       "label": "E create pot (pXAU)",
-      "signature": "e7weUaho2qm3ZTcypAZociYVhnHvbHeg1YbABnHjuosGHP3eZq4zPvZNbu7en1aapSURWosCd7HVoLcaTANTPDt",
-      "explorer": "https://explorer.solana.com/tx/e7weUaho2qm3ZTcypAZociYVhnHvbHeg1YbABnHjuosGHP3eZq4zPvZNbu7en1aapSURWosCd7HVoLcaTANTPDt?cluster=devnet"
+      "signature": "5VoQLzKptXCJAEQbuPW9GmifPMy1XCwUgVjuTqkKwsMvZyQtvV3cbeXBPpMbSQy2UCWZB5GuDm7iZu9ziY8EJ5iK",
+      "explorer": "https://explorer.solana.com/tx/5VoQLzKptXCJAEQbuPW9GmifPMy1XCwUgVjuTqkKwsMvZyQtvV3cbeXBPpMbSQy2UCWZB5GuDm7iZu9ziY8EJ5iK?cluster=devnet"
     },
     {
       "label": "E guest1 chips in 0.01 pXAU",
-      "signature": "2zaQwTk95R7ntQRpo13tbezZE5Dx99Q8SXywsZDaERWJEp5QfJ6cKEQuyhNM5hvF4CSVPs3h1DA5dfcdBLnZwwzw",
-      "explorer": "https://explorer.solana.com/tx/2zaQwTk95R7ntQRpo13tbezZE5Dx99Q8SXywsZDaERWJEp5QfJ6cKEQuyhNM5hvF4CSVPs3h1DA5dfcdBLnZwwzw?cluster=devnet"
+      "signature": "4vRYkar72Zi58jSSL754aiHK8FWzjRRX8EgbSxforFYFpNwYUnHWw2XLqxrg7aXQMJi9ofmbvkuNqjpCJeofC5JE",
+      "explorer": "https://explorer.solana.com/tx/4vRYkar72Zi58jSSL754aiHK8FWzjRRX8EgbSxforFYFpNwYUnHWw2XLqxrg7aXQMJi9ofmbvkuNqjpCJeofC5JE?cluster=devnet"
     },
     {
       "label": "E guest2 chips in 0.0004 pXAU",
-      "signature": "o2JeLuiyiFHgnG6VdGnUeZ6ZUFvBLqXQMAhojAZAcJhEAq2NrqMUiJhwVPi3p2ikGXTpz1FdXfK1TiRp1BkpmEc",
-      "explorer": "https://explorer.solana.com/tx/o2JeLuiyiFHgnG6VdGnUeZ6ZUFvBLqXQMAhojAZAcJhEAq2NrqMUiJhwVPi3p2ikGXTpz1FdXfK1TiRp1BkpmEc?cluster=devnet"
+      "signature": "5nSRJpok89PdJQFFQ7rJrYnfsTUdeyf5mf48vCLGqC1Y48oMrPoDK9Ew71fEggDPJ1e3wGZkFUmzPqGRPd7KLwtJ",
+      "explorer": "https://explorer.solana.com/tx/5nSRJpok89PdJQFFQ7rJrYnfsTUdeyf5mf48vCLGqC1Y48oMrPoDK9Ew71fEggDPJ1e3wGZkFUmzPqGRPd7KLwtJ?cluster=devnet"
     },
     {
       "label": "E organiser cancels the pot",
-      "signature": "4HYnyDSwcpSmx1YPLiUZxw7yK4b8En4Nu5RXx8ttBW1h4f9pNbksBCWDVk32ps5SQbt736XkMSWwDrnwUV7EVtZo",
-      "explorer": "https://explorer.solana.com/tx/4HYnyDSwcpSmx1YPLiUZxw7yK4b8En4Nu5RXx8ttBW1h4f9pNbksBCWDVk32ps5SQbt736XkMSWwDrnwUV7EVtZo?cluster=devnet"
+      "signature": "2VniYf5DgzceHfpQH5FRiTvsEfxzCBzkvFcRof55MW5KV1CWPRzAm82GwynvzHHMy3AzFA5Z2m4wkgdawfJaeSLw",
+      "explorer": "https://explorer.solana.com/tx/2VniYf5DgzceHfpQH5FRiTvsEfxzCBzkvFcRof55MW5KV1CWPRzAm82GwynvzHHMy3AzFA5Z2m4wkgdawfJaeSLw?cluster=devnet"
     },
     {
       "label": "E refund guest1 + guest2 (crank)",
-      "signature": "3AJRZtCU2h43BsGbsaWSEKKj6UH7JZ7ApuXwvvSXUJVU5un8Py7kjthkqWg4owfaDQaT3CPkwn9CdoNzZYWv4Y9p",
-      "explorer": "https://explorer.solana.com/tx/3AJRZtCU2h43BsGbsaWSEKKj6UH7JZ7ApuXwvvSXUJVU5un8Py7kjthkqWg4owfaDQaT3CPkwn9CdoNzZYWv4Y9p?cluster=devnet"
+      "signature": "VXE59qMp5bJKjnpg2yxEdi9aNGixXNJcNhRmLp8CEFrU6tnvFKy7CWSw6N642QS3Lar7wh9twZH44bTS5FQgD3M",
+      "explorer": "https://explorer.solana.com/tx/VXE59qMp5bJKjnpg2yxEdi9aNGixXNJcNhRmLp8CEFrU6tnvFKy7CWSw6N642QS3Lar7wh9twZH44bTS5FQgD3M?cluster=devnet"
     },
     {
       "label": "E result",
@@ -180,5 +180,10 @@
     }
   ],
   "relayerSpentLamports": 215000,
-  "finishedAt": "2026-12-02T09:48:49.963Z"
+  "finishedAt": "2026-12-03T21:37:31.333Z",
+  "binary": {
+    "sha256": "2903cd274f4823cfd0359926b1bcbb23c2803112787b7b9760a9686aefbefdc5",
+    "deployedSlot": 529144276,
+    "note": "Run on Dec 4 against the fixed (canonical-ATA) binary."
+  }
 }

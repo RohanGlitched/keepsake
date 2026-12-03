@@ -1,0 +1,189 @@
+{
+  "cluster": "devnet",
+  "programId": "75wErpdomHByXV8fG659YZT9V1q55eJiqH1DtR4oVmTV",
+  "startedAt": "2026-12-02T09:46:58.478Z",
+  "steps": [
+    {
+      "label": "fund 2KEz with 10000000 raw",
+      "signature": "5K1Fp8EGLCqpmcjZGnnjhg5EZxaxjawt3RZuMChMVHKKkjPAUidQbF3Jqps99kdTwnmp31Kk2PLJMcWntH3bbq1W",
+      "explorer": "https://explorer.solana.com/tx/5K1Fp8EGLCqpmcjZGnnjhg5EZxaxjawt3RZuMChMVHKKkjPAUidQbF3Jqps99kdTwnmp31Kk2PLJMcWntH3bbq1W?cluster=devnet"
+    },
+    {
+      "label": "A create+deposit single gift (pSPY 0.025)",
+      "signature": "5pDYXanBKJTqnGs7gJ6LQdrmog48RGugorbbJ9Nrm1mVu7nidobQzqjEFgFjCDi7qhu2D3xSTB3kyM7SkkBcShg1",
+      "explorer": "https://explorer.solana.com/tx/5pDYXanBKJTqnGs7gJ6LQdrmog48RGugorbbJ9Nrm1mVu7nidobQzqjEFgFjCDi7qhu2D3xSTB3kyM7SkkBcShg1?cluster=devnet"
+    },
+    {
+      "label": "A gift state",
+      "gift": "88B1Xug97FWKbK67nwiGouEu2dcEsiXUAiteaCgibxJy",
+      "status": "open",
+      "totalIn": "2500000",
+      "vault": "58pUMKpsoeZWM9L7pHcEj8wjxtCSjmPKicmdbFwyC7kT"
+    },
+    {
+      "label": "A open by claim key -> recipient",
+      "signature": "5aySPyPHsVPyRK3G3za6PtUQ21DDNXBssRrPxr7Mv5YuB72uVdyZutENoKigk4n89B7SMu3UKo1ni8WpTmN3v7Cj",
+      "explorer": "https://explorer.solana.com/tx/5aySPyPHsVPyRK3G3za6PtUQ21DDNXBssRrPxr7Mv5YuB72uVdyZutENoKigk4n89B7SMu3UKo1ni8WpTmN3v7Cj?cluster=devnet"
+    },
+    {
+      "label": "A result",
+      "recipientBalanceRaw": "6000000",
+      "giftClosed": true
+    },
+    {
+      "label": "fund 5UUF with 50000 raw",
+      "signature": "59KCbzAhHYD3EL9UNR2yDUtVTKn4M4hGmNJtomiWYB5uaaECHiZbfkYSpRzennxiEScBaai8h3LWkcK87Vx8REot",
+      "explorer": "https://explorer.solana.com/tx/59KCbzAhHYD3EL9UNR2yDUtVTKn4M4hGmNJtomiWYB5uaaECHiZbfkYSpRzennxiEScBaai8h3LWkcK87Vx8REot?cluster=devnet"
+    },
+    {
+      "label": "fund Eg7G with 30000 raw",
+      "signature": "5C1F58tmzb5WSFtRGbtvpMaZYZEW64RpNnrJCEEmyec71JFaJg5TFL1nyyrKnFAC92LrvcY8a3jWWf1oxsb6BEcY",
+      "explorer": "https://explorer.solana.com/tx/5C1F58tmzb5WSFtRGbtvpMaZYZEW64RpNnrJCEEmyec71JFaJg5TFL1nyyrKnFAC92LrvcY8a3jWWf1oxsb6BEcY?cluster=devnet"
+    },
+    {
+      "label": "B create pot (pXAU)",
+      "signature": "37RcZ2DAZBG93zmLBV1Axx5YztE4UrVTaSmksnGVVpDx4xyoLMbQwbdaeT8FHWrZ1qwAcf83sXsQsLyDQGvx4H39",
+      "explorer": "https://explorer.solana.com/tx/37RcZ2DAZBG93zmLBV1Axx5YztE4UrVTaSmksnGVVpDx4xyoLMbQwbdaeT8FHWrZ1qwAcf83sXsQsLyDQGvx4H39?cluster=devnet"
+    },
+    {
+      "label": "B guest1 chips in 0.02 pXAU",
+      "signature": "4xmAxvWupofcKneq47gUbjgt7ExpGL8we6WnvUuANhZshddRisS4nkFfS7YyP5brPPxzqBRexRe8o6be8tCiNKsw",
+      "explorer": "https://explorer.solana.com/tx/4xmAxvWupofcKneq47gUbjgt7ExpGL8we6WnvUuANhZshddRisS4nkFfS7YyP5brPPxzqBRexRe8o6be8tCiNKsw?cluster=devnet"
+    },
+    {
+      "label": "B guest2 chips in 0.03 pXAU",
+      "signature": "4nf3oXc4eswPFdp8AKGZDycJvo3JJ9D7ogFFHQ6MmUtsCWAvFhLEcn1rj89CH5fyqprPrJeTcFU5tE9JP826Wt87",
+      "explorer": "https://explorer.solana.com/tx/4nf3oXc4eswPFdp8AKGZDycJvo3JJ9D7ogFFHQ6MmUtsCWAvFhLEcn1rj89CH5fyqprPrJeTcFU5tE9JP826Wt87?cluster=devnet"
+    },
+    {
+      "label": "B guest1 chips in again 0.005 pXAU",
+      "signature": "5PozYNXLehcpwbU1Cho977b1VcFie2c1rWWGNFHK1dryUevGYCmbTijAqEQTQdVDcCTCo1fitgEXtqoagfT7CKrJ",
+      "explorer": "https://explorer.solana.com/tx/5PozYNXLehcpwbU1Cho977b1VcFie2c1rWWGNFHK1dryUevGYCmbTijAqEQTQdVDcCTCo1fitgEXtqoagfT7CKrJ?cluster=devnet"
+    },
+    {
+      "label": "B pot state",
+      "gift": "FTTtQgLYzsBuup9u2f3DtmekvX9jScAzfUz1vmBN6NcP",
+      "totalIn": "55000",
+      "contributors": 2,
+      "guest1AmountIn": "25000",
+      "guest1Chips": 2
+    },
+    {
+      "label": "B organiser closes the pot",
+      "signature": "3EkbPUFaRwpYg3DbwEy4NKqFuJMcVToJZhfTSGz5Jo9xMQYu46eEhFD1SAsKiQBK1waR74oapwUhwoT9os27uC9A",
+      "explorer": "https://explorer.solana.com/tx/3EkbPUFaRwpYg3DbwEy4NKqFuJMcVToJZhfTSGz5Jo9xMQYu46eEhFD1SAsKiQBK1waR74oapwUhwoT9os27uC9A?cluster=devnet"
+    },
+    {
+      "label": "B chip-in after close_pot (expect PotClosed)",
+      "simulated": true,
+      "expectedError": "6015 PotClosed",
+      "got": "{\"InstructionError\":[1,{\"Custom\":6015}]}",
+      "pass": true
+    },
+    {
+      "label": "B couple opens the pot",
+      "signature": "PK4E7ug7PKVhCNFyEsJbMBnpTThyT9tKBrQFTc2AFMzhnTJk3unkscmRveCsHppJVBEhHqVD6Dr5SD59RuBTVq5",
+      "explorer": "https://explorer.solana.com/tx/PK4E7ug7PKVhCNFyEsJbMBnpTThyT9tKBrQFTc2AFMzhnTJk3unkscmRveCsHppJVBEhHqVD6Dr5SD59RuBTVq5?cluster=devnet"
+    },
+    {
+      "label": "B close leftover Contributions",
+      "signature": "27dsq18GUYxxrYTyTxCNxnuXsCxtgggBsrYmCfebpaabv1WQBiUy5jT6TT8t7pkeLZ12cLLGHPJDS8GRg7j7MAgt",
+      "explorer": "https://explorer.solana.com/tx/27dsq18GUYxxrYTyTxCNxnuXsCxtgggBsrYmCfebpaabv1WQBiUy5jT6TT8t7pkeLZ12cLLGHPJDS8GRg7j7MAgt?cluster=devnet"
+    },
+    {
+      "label": "B result",
+      "recipientGoldRaw": "110000"
+    },
+    {
+      "label": "fund 2KEz with 10000000 raw",
+      "signature": "38b1SQdvSNxgGBZ1F4KHi8zBE47cSnJUTGS5xUmXd1vtcR86r6jrqHSftnJZSZCz32uQahdfT6J97VG9GFy24yjT",
+      "explorer": "https://explorer.solana.com/tx/38b1SQdvSNxgGBZ1F4KHi8zBE47cSnJUTGS5xUmXd1vtcR86r6jrqHSftnJZSZCz32uQahdfT6J97VG9GFy24yjT?cluster=devnet"
+    },
+    {
+      "label": "C create+deposit single gift (pUSD 5)",
+      "signature": "531ekWw5vvUzw6Gj57TB4Xdzrx6UAQWrU7THbp9DDkmpeiEd8Bwn4Rp8JUZRtUtMms8skGSZDWg3KYwKGD4Syoyh",
+      "explorer": "https://explorer.solana.com/tx/531ekWw5vvUzw6Gj57TB4Xdzrx6UAQWrU7THbp9DDkmpeiEd8Bwn4Rp8JUZRtUtMms8skGSZDWg3KYwKGD4Syoyh?cluster=devnet"
+    },
+    {
+      "label": "C sender cancels before it is opened",
+      "signature": "CHoAx3zhnDMhCTQGotHaYuFCpBLG76RNYkPD85onRC6m7LWYpFNsm84q3SgHgtvwPdyVuEi8oNkiAFphbpJaa2N",
+      "explorer": "https://explorer.solana.com/tx/CHoAx3zhnDMhCTQGotHaYuFCpBLG76RNYkPD85onRC6m7LWYpFNsm84q3SgHgtvwPdyVuEi8oNkiAFphbpJaa2N?cluster=devnet"
+    },
+    {
+      "label": "C result",
+      "senderBalanceRaw": "20000000",
+      "giftClosed": true
+    },
+    {
+      "label": "D create+deposit sealed gift (unlock 2026-12-02T09:48:35.000Z)",
+      "signature": "3ApHCJd1yDydDEzfkeqwRUMSe7e6pb1gGHx6vqKsgam9FFBDRgaYzm86tcK39TfBzoLmq4AQR8N46kbuG5KVhgDR",
+      "explorer": "https://explorer.solana.com/tx/3ApHCJd1yDydDEzfkeqwRUMSe7e6pb1gGHx6vqKsgam9FFBDRgaYzm86tcK39TfBzoLmq4AQR8N46kbuG5KVhgDR?cluster=devnet"
+    },
+    {
+      "label": "D recipient accepts now",
+      "signature": "ZEh73D1q9Hv6gmahhSt3VLwapvLVVdTiNW1W76UU1yjWhh4SFv9dfeB5pH2xf93BELPCDQTmoY7gb1eWsyNw1rm",
+      "explorer": "https://explorer.solana.com/tx/ZEh73D1q9Hv6gmahhSt3VLwapvLVVdTiNW1W76UU1yjWhh4SFv9dfeB5pH2xf93BELPCDQTmoY7gb1eWsyNw1rm?cluster=devnet"
+    },
+    {
+      "label": "D open before the date (expect Sealed)",
+      "simulated": true,
+      "expectedError": "6014 Sealed",
+      "got": "{\"InstructionError\":[1,{\"Custom\":6014}]}",
+      "pass": true
+    },
+    {
+      "label": "D sender cancel after accept (expect AlreadyAccepted)",
+      "simulated": true,
+      "expectedError": "6013 AlreadyAccepted",
+      "got": "{\"InstructionError\":[1,{\"Custom\":6013}]}",
+      "pass": true
+    },
+    {
+      "label": "D keeper releases it after the date (no claim signature)",
+      "signature": "3GMGzEHuaPvfKyPnhXJ2ykH5T3rWvinZFc54UFcniujqWMDy8bG2J8jGWBQSEM34rUfreCmzPwDSU8vA7qcsrcR6",
+      "explorer": "https://explorer.solana.com/tx/3GMGzEHuaPvfKyPnhXJ2ykH5T3rWvinZFc54UFcniujqWMDy8bG2J8jGWBQSEM34rUfreCmzPwDSU8vA7qcsrcR6?cluster=devnet"
+    },
+    {
+      "label": "D result",
+      "giftClosed": true
+    },
+    {
+      "label": "E create pot (pXAU)",
+      "signature": "e7weUaho2qm3ZTcypAZociYVhnHvbHeg1YbABnHjuosGHP3eZq4zPvZNbu7en1aapSURWosCd7HVoLcaTANTPDt",
+      "explorer": "https://explorer.solana.com/tx/e7weUaho2qm3ZTcypAZociYVhnHvbHeg1YbABnHjuosGHP3eZq4zPvZNbu7en1aapSURWosCd7HVoLcaTANTPDt?cluster=devnet"
+    },
+    {
+      "label": "E guest1 chips in 0.01 pXAU",
+      "signature": "2zaQwTk95R7ntQRpo13tbezZE5Dx99Q8SXywsZDaERWJEp5QfJ6cKEQuyhNM5hvF4CSVPs3h1DA5dfcdBLnZwwzw",
+      "explorer": "https://explorer.solana.com/tx/2zaQwTk95R7ntQRpo13tbezZE5Dx99Q8SXywsZDaERWJEp5QfJ6cKEQuyhNM5hvF4CSVPs3h1DA5dfcdBLnZwwzw?cluster=devnet"
+    },
+    {
+      "label": "E guest2 chips in 0.0004 pXAU",
+      "signature": "o2JeLuiyiFHgnG6VdGnUeZ6ZUFvBLqXQMAhojAZAcJhEAq2NrqMUiJhwVPi3p2ikGXTpz1FdXfK1TiRp1BkpmEc",
+      "explorer": "https://explorer.solana.com/tx/o2JeLuiyiFHgnG6VdGnUeZ6ZUFvBLqXQMAhojAZAcJhEAq2NrqMUiJhwVPi3p2ikGXTpz1FdXfK1TiRp1BkpmEc?cluster=devnet"
+    },
+    {
+      "label": "E organiser cancels the pot",
+      "signature": "4HYnyDSwcpSmx1YPLiUZxw7yK4b8En4Nu5RXx8ttBW1h4f9pNbksBCWDVk32ps5SQbt736XkMSWwDrnwUV7EVtZo",
+      "explorer": "https://explorer.solana.com/tx/4HYnyDSwcpSmx1YPLiUZxw7yK4b8En4Nu5RXx8ttBW1h4f9pNbksBCWDVk32ps5SQbt736XkMSWwDrnwUV7EVtZo?cluster=devnet"
+    },
+    {
+      "label": "E refund guest1 + guest2 (crank)",
+      "signature": "3AJRZtCU2h43BsGbsaWSEKKj6UH7JZ7ApuXwvvSXUJVU5un8Py7kjthkqWg4owfaDQaT3CPkwn9CdoNzZYWv4Y9p",
+      "explorer": "https://explorer.solana.com/tx/3AJRZtCU2h43BsGbsaWSEKKj6UH7JZ7ApuXwvvSXUJVU5un8Py7kjthkqWg4owfaDQaT3CPkwn9CdoNzZYWv4Y9p?cluster=devnet"
+    },
+    {
+      "label": "E result",
+      "guest1Restored": true,
+      "guest2Restored": true,
+      "giftClosed": true
+    }
+  ],
+  "relayerSpentLamports": 215000,
+  "finishedAt": "2026-12-02T09:48:49.963Z",
+  "binary": {
+    "sha256": "8618b6a49d872246212f760a81e01bb8dca35628fa075142b6f97bbdd1d63b3e",
+    "deployedSlot": 528624194,
+    "note": "Ran against the PRE-FIX binary (decoy-vault bug present). Superseded by devnet-roundtrip.json."
+  }
+}
