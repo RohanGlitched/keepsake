@@ -4,6 +4,7 @@ import bs58 from "bs58";
 import { Keypair, Message, PublicKey, Transaction, type Connection, type TransactionInstruction } from "@solana/web3.js";
 import { checkClaimMessageStrict } from "./verify";
 import { mintAllowed } from "./allow";
+import { withHookAccounts } from "./hooks";
 import { createMintToCheckedInstruction } from "@solana/spl-token";
 import { giftConn, readMints, CLUSTER } from "../rpc";
 import {
@@ -158,7 +159,7 @@ export async function buildCancel(a: { gift: GiftAccount; giftAddress: string })
   const tx = await finalize(
     [
       createAtaIdempotent(relayer().publicKey, sender, mint, tp),
-      ixCancel({ sender, gift: new PublicKey(a.giftAddress), mint, tokenProgram: tp, rentPayer: new PublicKey(g.rentPayer) }),
+      await withHookAccounts(ixCancel({ sender, gift: new PublicKey(a.giftAddress), mint, tokenProgram: tp, rentPayer: new PublicKey(g.rentPayer) }), { mint: g.mint, vault: ata(new PublicKey(a.giftAddress), mint, tp), destination: ata(sender, mint, tp), authority: new PublicKey(a.giftAddress), amount: BigInt(g.totalIn) }),
     ],
     [],
   );
@@ -181,7 +182,7 @@ export async function prepareClaim(a: { giftAddress: string; gift: GiftAccount; 
   const ixs =
     a.action === "accept"
       ? [ixAccept({ claim, recipient })]
-      : [setComputeLimit(200_000), createAtaIdempotent(relayer().publicKey, recipient, mint, tp), ixOpen({ claim, claimSigns: true, mint, tokenProgram: tp, recipient, rentPayer: new PublicKey(g.rentPayer) })];
+      : [setComputeLimit(200_000), createAtaIdempotent(relayer().publicKey, recipient, mint, tp), await withHookAccounts(ixOpen({ claim, claimSigns: true, mint, tokenProgram: tp, recipient, rentPayer: new PublicKey(g.rentPayer) }), { mint: g.mint, vault: ata(giftPda(claim)[0], mint, tp), destination: ata(recipient, mint, tp), authority: giftPda(claim)[0], amount: BigInt(g.totalIn) })];
   const tx = await finalize(ixs, []);
   const msg = tx.serializeMessage();
   const hash = crypto.createHash("sha256").update(msg).digest("hex");
@@ -219,7 +220,7 @@ export async function openAccepted(a: { giftAddress: string; gift: GiftAccount }
     [
       setComputeLimit(200_000),
       createAtaIdempotent(relayer().publicKey, recipient, mint, tp),
-      ixOpen({ claim: new PublicKey(g.claimKey), claimSigns: false, mint, tokenProgram: tp, recipient, rentPayer: new PublicKey(g.rentPayer) }),
+      await withHookAccounts(ixOpen({ claim: new PublicKey(g.claimKey), claimSigns: false, mint, tokenProgram: tp, recipient, rentPayer: new PublicKey(g.rentPayer) }), { mint: g.mint, vault: ata(giftPda(new PublicKey(g.claimKey))[0], mint, tp), destination: ata(recipient, mint, tp), authority: giftPda(new PublicKey(g.claimKey))[0], amount: BigInt(g.totalIn) }),
     ],
     [],
   );

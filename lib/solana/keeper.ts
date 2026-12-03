@@ -2,7 +2,8 @@ import "server-only";
 import { PublicKey } from "@solana/web3.js";
 import { store, type GiftMeta } from "../store";
 import { readGift, vaultBalance, listChips, openAccepted, sendCrank, floorOk } from "./relayer";
-import { ixCloseChip, ixRefund, ixSweepEmpty, tokenProgramOf } from "./program";
+import { ata, ixCloseChip, ixRefund, ixSweepEmpty, tokenProgramOf } from "./program";
+import { withHookAccounts } from "./hooks";
 
 // The keeper does the permissionless chores the program leaves to anyone:
 //  - open an accepted gift once its date has passed (the recipient does not have to come back),
@@ -62,7 +63,7 @@ export async function crankGift(meta: GiftMeta, log: Log) {
       const chips = (await listChips(meta.address)) ?? [];
       const todo = chips.filter((c) => !c.refunded);
       for (const c of todo) {
-        await log(meta.address, `refund ${c.contributor.slice(0, 4)}`, () => sendCrank([ixRefund({ gift: giftKey, contributor: new PublicKey(c.contributor), mint, tokenProgram: tp, rentPayer: new PublicKey(a.rentPayer) })]));
+        await log(meta.address, `refund ${c.contributor.slice(0, 4)}`, async () => sendCrank([await withHookAccounts(ixRefund({ gift: giftKey, contributor: new PublicKey(c.contributor), mint, tokenProgram: tp, rentPayer: new PublicKey(a.rentPayer) }), { mint: a.mint, vault: ata(giftKey, mint, tp), destination: ata(new PublicKey(c.contributor), mint, tp), authority: giftKey, amount: BigInt(c.amountIn) })]));
       }
       return;
     }
