@@ -39,6 +39,8 @@ export type PassProps = {
   sealedNote?: [string, string?];
   scrub?: boolean;
   strip?: boolean;
+  /** Larger numerals (the recipient's gift page). */
+  big?: boolean;
   /** Show this text in the chip instead of the percentage. */
   chip?: string;
   /** Show a fixed amount (already formatted) instead of computing it. */
@@ -110,6 +112,8 @@ export default function Pass(p: PassProps) {
   const first = values[0] || 1, last = values[values.length - 1] || 1;
   const finalAmt = given * (last / first);
   const pct = (last / first - 1) * 100;
+  const finalText = p.amountText ?? formatFiat(finalAmt, fiat);
+  const scale = Math.min(1, (p.big ? 7.2 : 9) / Math.max(1, finalText.length));
   const sym = formatFiat(0, fiat).replace(/[\d.,\s]/g, "");
   const cancel = useCallback(() => {
     cancelAnimationFrame(raf.current);
@@ -209,14 +213,15 @@ export default function Pass(p: PassProps) {
   return (
     <div
       ref={rootRef}
-      className={`pass ${meta.fin}${strip ? " is-strip" : ""}${p.className ? " " + p.className : ""}`}
+      className={`pass ${meta.fin}${strip ? " is-strip" : ""}${p.big ? " is-big" : ""}${p.className ? " " + p.className : ""}`}
       role="img"
-      aria-label={aria}
+      aria-label={p.label === "" ? undefined : aria}
+      aria-hidden={p.label === "" ? true : undefined}
       onPointerMove={move}
       onPointerDown={move}
       onPointerLeave={() => setHover(null)}
       onPointerCancel={() => setHover(null)}
-      style={{ touchAction: "pan-y" }}
+      style={{ touchAction: "pan-y", ["--s" as string]: String(scale) }}
     >
       <svg className="guil" viewBox="0 0 400 252" preserveAspectRatio="none" aria-hidden="true">
         <defs><pattern id={`gp${uid}`} width="400" height="14" patternUnits="userSpaceOnUse"><path d="M0 7C50 -3 100 17 150 7S250 -3 300 7 350 17 400 7" fill="none" stroke="#fff" strokeWidth=".7" /></pattern></defs>

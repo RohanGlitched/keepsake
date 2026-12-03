@@ -1,0 +1,25 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { DocHead } from "@/components/site/Ui";
+
+export const metadata: Metadata = { title: "Limits", description: "What is not finished, not guaranteed or not allowed in Keepsake today." };
+
+export default function Limits() {
+  return (
+    <>
+      <DocHead title="Limits" lede="A short, honest list of what Keepsake does not do yet, so nothing on the site surprises you." />
+      <ul className="k-ul">
+        <li><strong>Practice only.</strong> The gift program is on devnet. Mainnet needs a security review and a locked or shared upgrade key first.</li>
+        <li><strong>Email sign-in is not live.</strong> A person opening a gift uses a practice wallet kept in the browser, or Phantom set to devnet. If the browser data is cleared, the practice wallet is gone, so practice gifts should be opened and used the same day. <Link href="/safety">More on custody</Link>.</li>
+        <li><strong>The sender needs a Solana wallet.</strong> The person who gives is the more technical side today. The person who receives is the one we have made simple.</li>
+        <li><strong>Sealed gifts open when something presses Open.</strong> After the date, the recipient or a keeper can release an accepted gift. The keeper runs as a scheduled job and is not a guarantee of the minute.</li>
+        <li><strong>Cancel until accepted.</strong> A sender can take back a gift until the person accepts it, even a sealed one. The date lock stops opening early, not cancelling.</li>
+        <li><strong>Moving country after a gift is sent.</strong> On mainnet, a stock gift for someone now in a country where stocks are not offered would convert to gold on opening. In practice mode it opens as it is.</li>
+        <li><strong>GeckoTerminal and Solana can disagree.</strong> GeckoTerminal reports no mint authority for SPYx while Solana shows one. The check reads authorities from Solana and identity from Coingecko.</li>
+        <li><strong>New gifts have a two-point line</strong> until Coingecko&apos;s daily history has a day to draw.</li>
+        <li><strong>Amounts.</strong> Gifts are $5 to $100 and pots up to $1,000 during the beta. Practice gifts without a wallet are $5 to $25.</li>
+        <li><strong>No audit.</strong> The program has 22 tests of its own and has not been audited by anyone else.</li>
+      </ul>
+    </>
+  );
+}

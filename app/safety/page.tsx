@@ -1,0 +1,97 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { PageHero, Icon } from "@/components/site/Ui";
+
+export const metadata: Metadata = {
+  title: "Safety in plain words",
+  description: "Who can do what with a Keepsake gift: the sender, the person opening it, a pot organiser, the companies behind the tokens, and Keepsake itself.",
+};
+
+const TOC: [string, string][] = [
+  ["short", "The short version"],
+  ["who", "Who can do what"],
+  ["key", "The link is the key"],
+  ["issuers", "What token issuers can do"],
+  ["pots", "Pots and who controls them"],
+  ["upgrade", "Our own power to upgrade"],
+  ["private", "What we cannot see"],
+  ["practice", "Practice mode"],
+  ["gone", "If Keepsake disappears"],
+];
+
+export default function Safety() {
+  return (
+    <>
+      <PageHero
+        title="Safety in plain words"
+        lede="A gift is held by a program on Solana, not by us. That is a real protection, and it is not the whole story. Here is who can do what, including the things we would rather not have to say."
+      />
+      <div className="wide k-docs">
+        <aside className="k-dnav" aria-label="On this page">
+          <div className="k-dgroup">
+            <h4>On this page</h4>
+            <ul>{TOC.map(([id, l]) => <li key={id}><a href={`#${id}`}>{l}</a></li>)}</ul>
+          </div>
+        </aside>
+        <article className="k-doc">
+          <h2 id="short" style={{ marginTop: 0 }}>The short version</h2>
+          <ul className="k-ul">
+            <li><strong>It is held in a vault that the date locks.</strong> Nobody, including us, can open it early. The date is checked by the Solana network, not by our server.</li>
+            <li><strong>Only the link opens it.</strong> The key is the part of the link after the # sign, which is never sent to us.</li>
+            <li><strong>The sender can take it back until the person accepts it.</strong> That includes a sealed gift.</li>
+            <li><strong>Three parties have powers worth knowing:</strong> the companies that make the tokens, a pot&apos;s organiser, and Keepsake, which can still upgrade its own program today.</li>
+            <li><strong>Everything is in practice mode.</strong> No real money is held yet.</li>
+          </ul>
+
+          <h2 id="who">Who can do what</h2>
+          <table className="data-table">
+            <thead><tr><th>Who</th><th>Can</th><th>Cannot</th></tr></thead>
+            <tbody>
+              <tr><td data-label="">The sender</td><td data-label="Can">Take the gift back in full until the person accepts it. Top it up.</td><td data-label="Cannot">Take it back after it is accepted. Read the note once it is sealed.</td></tr>
+              <tr><td data-label="">The person opening</td><td data-label="Can">Accept the gift, then open it on or after the date.</td><td data-label="Cannot">Open it early, or open it without the key from the link.</td></tr>
+              <tr><td data-label="">Anyone with the link</td><td data-label="Can">Open an unaccepted gift once the date has passed.</td><td data-label="Cannot">Change who it is for after it is accepted.</td></tr>
+              <tr><td data-label="">A pot organiser</td><td data-label="Can">Close the pot, cancel it and refund every guest, and open it for the couple.</td><td data-label="Cannot">Take a guest&apos;s money without refunding the others. Refunds are shared out in proportion.</td></tr>
+              <tr><td data-label="">The token issuer</td><td data-label="Can">Pause, freeze or move tokens it made, wherever they are.</td><td data-label="Cannot">Read your note or open a gift for itself.</td></tr>
+              <tr><td data-label="">Keepsake</td><td data-label="Can">Upgrade the program today. Pay network fees. Run chores like refunds.</td><td data-label="Cannot">Open a gift, read its note, or see the key in your link.</td></tr>
+            </tbody>
+          </table>
+
+          <h2 id="key">The link is the key</h2>
+          <p>The last part of a gift link, after the <code>#</code>, is a secret made in the sender&apos;s browser. Browsers never send that part to a server, so we never see it. Gift and card pages remove it from the address bar as soon as they load, send no referrer, and load no third-party scripts.</p>
+          <div className="notice"><Icon name="eye" /><span><b>What you are trusting.</b> The page that uses the key is code our server sends to your browser. If our site were changed, that code could read the key. The strict content policy and the lack of third-party scripts make that harder, but it is the part of the chain you are trusting, and it is why the next section exists.</span></div>
+          <p>Anyone who holds the whole link can open the gift, so send it only to the person it is for. A printed card can carry a passphrase as a second lock. It slows down a thief who finds the card. It is not strong against someone determined, so pick a long one.</p>
+
+          <h2 id="issuers">What token issuers can do</h2>
+          <p>Tokenized stocks and gold are made by regulated companies. They hold the real shares or gold, and their tokens keep some powers for the issuer. These are true of every tokenized stock, not only the ones we use.</p>
+          <ul className="k-ul">
+            <li><strong>Pause all transfers.</strong> A paused gift waits and nothing is lost. It opens when the issuer resumes.</li>
+            <li><strong>Freeze a vault.</strong> While frozen, a gift cannot be opened and the sender cannot cancel it either.</li>
+            <li><strong>Move or burn tokens from any account</strong>, for example under a court order. That includes a gift&apos;s vault. If it happens, the gift page says so, and whatever is left still opens.</li>
+            <li><strong>Adjust the amount for splits and dividends.</strong> We show the adjusted amount.</li>
+            <li><strong>Add a transfer hook.</strong> Some tokens allow the issuer to attach a rule to every transfer later. It would need an app update to keep working.</li>
+          </ul>
+          <p>The gift page names the issuer and says this in one line. The details live in <Link href="/docs/check">the token check</Link>, which reads each power straight from Solana.</p>
+
+          <h2 id="pots">Pots and who controls them</h2>
+          <p>A pot is one gift many people add to. The organiser holds the sender&apos;s role. That means the organiser can close the pot, cancel it and refund every guest in proportion, and can open it on the day. Guests see who the organiser is before they chip in.</p>
+          <p>The organiser&apos;s controls are kept in the browser they made the pot in, under My gifts. If that browser&apos;s data is cleared, nobody can cancel the pot, so organisers should save the link.</p>
+
+          <h2 id="upgrade">Our own power to upgrade</h2>
+          <p>The gift program can still be upgraded by one Keepsake key. Whoever holds that key could replace the program, and because the program owns every vault, that is a power over every gift. It exists because the program is new and we may need to fix it.</p>
+          <p>Before any real money is held, that key must move to a lock (the program can never change) or to a shared key that needs several people to sign. Until then, treat Keepsake as a prototype. The key&apos;s address is public on <Link href="/docs/program">the program page</Link>.</p>
+
+          <h2 id="private">What we cannot see</h2>
+          <p>The note on a gift is encrypted in the sender&apos;s browser with a key from the link. We store the scrambled text and cannot read it. Pot notes are different: they are public on the pot&apos;s wall, like a guest book.</p>
+
+          <h2 id="practice">Practice mode</h2>
+          <p>Keepsake runs on Solana&apos;s test network. Every gift is a real transaction through the real program, but the tokens are look-alikes with no market value, priced off the real tokens from live Coingecko data. No money is charged. The person opening a gift uses a wallet kept in their browser, so clearing the browser loses it. <Link href="/docs/practice">The full list of what is real and what is a stand-in</Link>.</p>
+
+          <h2 id="gone">If Keepsake disappears</h2>
+          <p>The gift program does not need our servers. With the link, anyone can open a gift using a standard Solana wallet and the steps on <Link href="/docs/program">the program page</Link>. Our site makes that easy. It is not the only way.</p>
+
+          <div className="notice"><Icon name="shield" /><span><b>Found a problem?</b> Tell us on <a href="https://github.com/RohanGlitched/keepsake/issues" target="_blank" rel="noreferrer">GitHub</a>. We would rather hear it than not.</span></div>
+        </article>
+      </div>
+    </>
+  );
+}

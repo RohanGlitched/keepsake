@@ -47,11 +47,11 @@ const COUNTRY_FIAT: Record<string, string> = {
 export const fiatForCountry = (cc?: string | null) => (cc && COUNTRY_FIAT[cc.toUpperCase()]) || "usd";
 
 /** Formats money the way people in that currency read it. Long currencies shrink their decimals. */
-export function formatFiat(value: number | null | undefined, code: string, opts: { compact?: boolean; precise?: boolean } = {}) {
+export function formatFiat(value: number | null | undefined, code: string, opts: { compact?: boolean; precise?: boolean; whole?: boolean } = {}) {
   if (value == null || !Number.isFinite(value)) return "—";
   const cur = code.toUpperCase();
   const abs = Math.abs(value);
-  const maxFrac = opts.precise ? (abs < 1 ? 4 : 2) : abs >= 1000 ? 0 : abs >= 1 ? 2 : 4;
+  const maxFrac = opts.whole && abs >= 10 ? 0 : opts.precise ? (abs < 1 ? 4 : 2) : abs >= 1000 ? 0 : abs >= 1 ? 2 : 4;
   try {
     return new Intl.NumberFormat("en", {
       style: "currency",
@@ -59,7 +59,7 @@ export function formatFiat(value: number | null | undefined, code: string, opts:
       currencyDisplay: "narrowSymbol",
       notation: opts.compact && abs >= 1e6 ? "compact" : "standard",
       maximumFractionDigits: maxFrac,
-      minimumFractionDigits: Math.min(maxFrac, abs >= 1000 ? 0 : 2),
+      minimumFractionDigits: Math.min(maxFrac, abs >= 1000 || opts.whole ? 0 : 2),
     }).format(value);
   } catch {
     return `${cur} ${value.toFixed(2)}`;
