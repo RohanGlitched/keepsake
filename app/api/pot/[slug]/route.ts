@@ -55,7 +55,8 @@ export async function POST(req: Request, ctx: { params: Promise<{ slug: string }
   if (raw?.action === "cancel-build" || raw?.action === "relay-cancel") {
     const g = await readGift(pot.gift);
     if (!g?.account) return fail("This pot has already been opened or cancelled.", 409);
-    if (raw.sender !== g.account.sender) return fail("Only the organiser can cancel the pot.", 403);
+    // The program itself requires the sender's signature, so relaying needs no second identity check.
+    if (raw.action === "cancel-build" && raw.sender !== g.account.sender) return fail("Only the organiser can cancel the pot.", 403);
     if (g.account.status !== "open") return fail("The couple already accepted this pot, so it can't be cancelled.", 409);
     if (raw.action === "cancel-build") return ok({ tx: await buildCancel({ gift: g.account, giftAddress: pot.gift }) });
     if (!raw.tx) return fail("Bad request");
