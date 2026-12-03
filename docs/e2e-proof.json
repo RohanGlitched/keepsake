@@ -192,6 +192,28 @@
         "PASS: the recipient holds gold, not stock",
         "PASS: a sanctioned country is refused"
       ]
+    },
+    {
+      "name": "Escape hatch: open a gift with scripts/open-gift.mjs, talking only to the program",
+      "ok": true,
+      "seconds": 7.5,
+      "signatures": [
+        {
+          "label": "create (through the site)",
+          "signature": "gU54LUbwNpzqviw7vahKAS6uEr7LD7yo6eSUfethWMBpwhzuMCSxWmKFRejAAvQVYNEJVMdtE7gSki3kgVeZdqB",
+          "explorer": "https://explorer.solana.com/tx/gU54LUbwNpzqviw7vahKAS6uEr7LD7yo6eSUfethWMBpwhzuMCSxWmKFRejAAvQVYNEJVMdtE7gSki3kgVeZdqB?cluster=devnet"
+        },
+        {
+          "label": "opened by the script: standard wallet, link key, no Keepsake server involved",
+          "signature": "26TdWF1aG44w982ouQrWrgqaMeGPhQfq5xQn2F1HKqFo99CVx7b8fh3rkHC1ZueqJtM9jqozJoLA5vSKAN6U4WXV",
+          "explorer": "https://explorer.solana.com/tx/26TdWF1aG44w982ouQrWrgqaMeGPhQfq5xQn2F1HKqFo99CVx7b8fh3rkHC1ZueqJtM9jqozJoLA5vSKAN6U4WXV?cluster=devnet"
+        }
+      ],
+      "checks": [
+        "PASS: the script opened the gift and printed a signature",
+        "PASS: the wallet holds the gift (5003459 raw)",
+        "PASS: the gift account is closed on chain"
+      ]
     }
   ]
 }

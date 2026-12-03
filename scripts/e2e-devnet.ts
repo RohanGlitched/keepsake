@@ -5,7 +5,10 @@
 // Writes docs/e2e-proof.json with every signature and an Explorer link.
 import fs from "node:fs";
 import path from "node:path";
-import { Keypair, PublicKey } from "@solana/web3.js";
+import os from "node:os";
+import { execFileSync } from "node:child_process";
+import bs58 from "bs58";
+import { Keypair, PublicKey, SystemProgram, Transaction, sendAndConfirmTransaction } from "@solana/web3.js";
 import { newSeed, claimKeypair } from "../lib/crypto/claim-key";
 import { sealNote } from "../lib/crypto/seal";
 import { BASE, api, claim, conn, create, ex, sign, sleep, tokenBalance } from "./_lib";
@@ -26,10 +29,49 @@ async function step(name: string, fn: (s: { sig: (label: string, sig: string) =>
   steps.push(st);
 }
 
+// Escape hatch: open a gift with scripts/open-gift.mjs only (no Keepsake API, no relayer co-sign). The gift is created
+// through the site, then a plain wallet keypair with its own SOL opens it straight from the program.
+async function escapeHatch() {
+  await step("Escape hatch: open a gift with scripts/open-gift.mjs, talking only to the program", async ({ sig, check }) => {
+    const sender = Keypair.generate(), seed = newSeed();
+    const g = await create({ basket: "dollars", usd: 5, sender, seed });
+    sig("create (through the site)", g.createSig);
+    const wallet = Keypair.generate(); // an ordinary wallet that holds a little SOL of its own
+    const funder = Keypair.fromSecretKey(bs58.decode(process.env.RELAYER_SECRET_KEY || ""));
+    await sendAndConfirmTransaction(conn, new Transaction().add(SystemProgram.transfer({ fromPubkey: funder.publicKey, toPubkey: wallet.publicKey, lamports: 8_000_000 })), [funder]);
+    const kp = path.join(os.tmpdir(), `keepsake-escape-${Date.now()}.json`);
+    fs.writeFileSync(kp, JSON.stringify(Array.from(wallet.secretKey)));
+    let out = "";
+    try {
+      out = execFileSync(process.execPath, [path.join(__dirname, "open-gift.mjs"), "--key", bs58.encode(seed), "--keypair", kp], { encoding: "utf8" });
+    } finally { fs.rmSync(kp, { force: true }); }
+    console.log(out.trim().split(/\r?\n/).map((l) => `   | ${l}`).join("\n"));
+    const m = out.match(/signature ([1-9A-HJ-NP-Za-km-z]{64,90})/);
+    check("the script opened the gift and printed a signature", !!m);
+    sig("opened by the script: standard wallet, link key, no Keepsake server involved", m![1]);
+    const bal = await tokenBalance(wallet.publicKey.toBase58(), "dollars");
+    check(`the wallet holds the gift (${bal} raw)`, bal === g.amountRaw);
+    const again = await conn.getAccountInfo(new PublicKey(g.gift));
+    check("the gift account is closed on chain", again === null);
+  });
+}
+
 async function main() {
   console.log(`Keepsake devnet end-to-end against ${BASE}`);
   const health = await api("GET", "/api/health");
   console.log(`relayer ${health.relayer} balance ${health.balanceSol} SOL, program ${health.program}`);
+  if (process.env.E2E_ONLY === "escape") {
+    // Add or refresh just this step inside the existing proof file.
+    const file = path.join(__dirname, "../docs/e2e-proof.json");
+    await escapeHatch();
+    const prev = JSON.parse(fs.readFileSync(file, "utf8"));
+    const st = steps[0];
+    prev.steps = [...prev.steps.filter((x: Step) => !x.name.startsWith("Escape hatch")), st];
+    prev.allPassed = prev.steps.every((x: Step) => x.ok);
+    fs.writeFileSync(file, JSON.stringify(prev, null, 2) + "\n");
+    console.log(`${st.ok ? "ESCAPE PASSED" : "ESCAPE FAILED"}; proof updated`);
+    process.exit(st.ok ? 0 : 1);
+  }
 
   // 1. Single gift: create (sender signs), accept, open. Recipient is a wallet with no SOL and no history.
   await step("Single gift: create, open with the link key", async ({ sig, check }) => {
@@ -162,6 +204,7 @@ async function main() {
     check("a sanctioned country is refused", sanctioned._status === 400);
   });
 
+  await escapeHatch();
   const ok = steps.every((s) => s.ok);
   const out = { base: BASE, cluster: "devnet", ranAt: new Date().toISOString(), program: health.program, relayer: health.relayer, allPassed: ok, steps };
   fs.mkdirSync(path.join(__dirname, "../docs"), { recursive: true });

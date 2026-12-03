@@ -52,3 +52,17 @@ sha256sum keepsake-deployed.so
 Honest limit: the deployed devnet binary was built with a plain `cargo build-sbf`, not inside the verify image, so
 `solana-verify` may report a different hash until the program is rebuilt that way and redeployed. When that is done
 the result should be pushed with `solana-verify verify-from-repo` so explorers can show a verified badge.
+
+## If Keepsake disappears: open a gift without our site
+
+Anyone holding the link key (and the passphrase, if the card has one) can open the gift straight from the program
+with an ordinary wallet keypair that holds a little SOL (about 0.003 SOL for fees and the token account). It talks
+only to a Solana RPC node, not to Keepsake:
+
+```
+node scripts/open-gift.mjs --key <link key> [--pass "<passphrase>"] --keypair ~/.config/solana/id.json [--to <wallet>] [--dry]
+```
+
+Defaults to devnet. It needs `npm i @solana/web3.js bs58 @noble/hashes`. Limits: gifts in a mint with a transfer hook
+that asks for extra accounts are not handled by this script (none of the sponsored mints set one today). The
+devnet run is recorded as the "Escape hatch" step in `docs/e2e-proof.json`.
