@@ -1,24 +1,29 @@
 "use client";
 import { useEffect, useState } from "react";
 
-type T = "system" | "light" | "dark";
+// Icon button: flips between light and dark. The first choice follows the system; a pick is remembered.
 export default function ThemeToggle() {
-  const [t, setT] = useState<T>("system");
+  const [dark, setDark] = useState(false);
   useEffect(() => {
-    try { const s = localStorage.getItem("keepsake.theme"); if (s === "light" || s === "dark") setT(s); } catch {}
+    const read = () => {
+      const t = document.documentElement.dataset.theme;
+      setDark(t ? t === "dark" : matchMedia("(prefers-color-scheme: dark)").matches);
+    };
+    read();
+    const mq = matchMedia("(prefers-color-scheme: dark)");
+    mq.addEventListener("change", read);
+    return () => mq.removeEventListener("change", read);
   }, []);
-  const set = (v: T) => {
-    setT(v);
-    try {
-      if (v === "system") { localStorage.removeItem("keepsake.theme"); delete document.documentElement.dataset.theme; }
-      else { localStorage.setItem("keepsake.theme", v); document.documentElement.dataset.theme = v; }
-    } catch {}
+  const flip = () => {
+    const next = dark ? "light" : "dark";
+    setDark(!dark);
+    document.documentElement.dataset.theme = next;
+    try { localStorage.setItem("keepsake.theme", next); } catch {}
   };
   return (
-    <div role="group" aria-label="Colour theme" className="theme-toggle">
-      {(["system", "light", "dark"] as T[]).map((v) => (
-        <button key={v} aria-pressed={t === v} onClick={() => set(v)}>{v === "system" ? "Auto" : v === "light" ? "Daylight" : "Inside the box"}</button>
-      ))}
-    </div>
+    <button type="button" className="icon-btn" onClick={flip} aria-label={dark ? "Switch to light mode" : "Switch to dark mode"}>
+      <svg className="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" /></svg>
+      <svg className="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></svg>
+    </button>
   );
 }

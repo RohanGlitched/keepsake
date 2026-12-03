@@ -1,71 +1,51 @@
 import Link from "next/link";
 import Knot from "./Knot";
-import ThemeToggle from "./ThemeToggle";
-import { relayerBalance, FLOORS, explorer, relayerConfigured } from "@/lib/solana/relayer";
 import { programId } from "@/lib/solana/program";
+import { explorer } from "@/lib/solana/relayer";
 
-export default async function SiteFooter() {
-  const pid = programId().toBase58();
-  const bal = relayerConfigured() ? await relayerBalance() : null;
-  const healthy = bal != null && bal >= FLOORS.create;
+const COLS: { h: string; links: [string, string][] }[] = [
+  { h: "Use", links: [["Send a gift", "/send"], ["Try it without a wallet", "/try"], ["Open a sample gift", "/g/sample"], ["Start a group pot", "/pot/new"], ["My gifts", "/me"]] },
+  { h: "Learn", links: [["How it works", "/#how"], ["What you can give", "/#passes"], ["Safety in plain words", "/safety"], ["Pricing", "/pricing"], ["About", "/about"]] },
+  { h: "Docs", links: [["Overview", "/docs"], ["Method", "/docs/method"], ["Data sources", "/docs/data"], ["Actions and API", "/docs/api"], ["Limits", "/docs/limits"]] },
+  { h: "Check our work", links: [["Check a token", "/docs/check"], ["Read a receipt", "/docs/method#receipts"], ["Changelog", "/docs/changelog"], ["Gift program on Explorer", explorer("address", programId().toBase58())]] },
+];
+
+export default function SiteFooter() {
   return (
-    <footer className="site-footer">
+    <footer className="k-footer">
       <div className="wide">
-        <div className="top">
-          <div className="stack" style={{ gap: 14 }}>
-            <Link href="/" className="wordmark" style={{ color: "var(--on-velvet)" }}>
-              <Knot /> <span>Keepsake</span>
-            </Link>
-            <p style={{ color: "rgba(255,255,255,.78)", maxWidth: "36ch" }}>
-              Give a slice of something real: the S&P 500, gold, Bitcoin or dollars, in a link or a printed card. They open it in their own currency.
-            </p>
-            <p className="small" style={{ color: "rgba(255,255,255,.72)" }}>
-              Prices and history: <a href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">Data provided by Coingecko</a>. Pool depth and token checks:{" "}
-              <a href="https://www.geckoterminal.com" target="_blank" rel="noreferrer">On-chain data provided by GeckoTerminal</a>.
+        <div className="fgrid">
+          <div>
+            <Link href="/" className="logo" aria-label="Keepsake home"><Knot />Keepsake</Link>
+            <p className="about">Give a slice of the S&amp;P 500, gold, Bitcoin or dollars as a link. They open it on their phone, in their own currency.</p>
+            <p className="attr" style={{ marginTop: 14 }}>
+              Prices and history: <a href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">Data provided by Coingecko</a>.
             </p>
           </div>
-          <div>
-            <h4>Use</h4>
-            <ul>
-              <li><Link href="/send">Send a gift</Link></li>
-              <li><Link href="/g/sample">Open a sample gift</Link></li>
-              <li><Link href="/pot/new">Start a group pot</Link></li>
-              <li><Link href="/me">My gifts</Link></li>
-            </ul>
-          </div>
-          <div>
-            <h4>Read</h4>
-            <ul>
-              <li><Link href="/docs">Care booklet (docs)</Link></li>
-              <li><Link href="/docs#safety">Safety in plain words</Link></li>
-              <li><Link href="/docs#data">Data sources</Link></li>
-              <li><Link href="/docs#limits">Limits and known issues</Link></li>
-            </ul>
-          </div>
-          <div>
-            <h4>About</h4>
-            <ul>
-              <li><Link href="/pricing">Pricing</Link></li>
-              <li><Link href="/docs#program">The gift program</Link></li>
-              <li><Link href="/docs#changelog">Changelog</Link></li>
-            </ul>
-          </div>
+          {COLS.map((c) => (
+            <div key={c.h}>
+              <h4>{c.h}</h4>
+              <ul>
+                {c.links.map(([l, h]) => (
+                  <li key={l}>{h.startsWith("http") ? <a href={h} target="_blank" rel="noreferrer">{l}</a> : <Link href={h}>{l}</Link>}</li>
+                ))}
+              </ul>
+            </div>
+          ))}
         </div>
         <div className="fine">
-          <div className="row" style={{ justifyContent: "space-between", gap: 16 }}>
-            <span className="row" style={{ gap: 8 }}>
-              <span className={`dot ${healthy ? "" : "warn"}`} aria-hidden="true" />
-              {bal == null ? "Fee wallet status unavailable" : healthy ? `Fee wallet healthy: ${bal.toFixed(3)} devnet SOL` : `Fee wallet low: ${bal.toFixed(3)} devnet SOL, new gifts paused`}
-            </span>
-            <ThemeToggle />
+          <span>
+            Prices, history and token checks: <a href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">Data provided by Coingecko</a>. Pool depth:{" "}
+            <a href="https://www.geckoterminal.com" target="_blank" rel="noreferrer">On-chain data provided by GeckoTerminal</a>.
+          </span>
+          <span>
+            Keepsake is software, not a broker or adviser. Tokenized stocks are issued by third parties under their own terms. They follow a share price but are not the share, and they are not
+            available in every country. Prices move, so a gift can lose value. Nothing here is investment advice.
+          </span>
+          <div className="fbot">
+            <span>Keepsake is in practice mode on Solana&apos;s test network. Built for the Long Tail hackathon, Consumer track.</span>
+            <a href="https://github.com/RohanGlitched/keepsake" target="_blank" rel="noreferrer">Source code</a>
           </div>
-          <span>
-            Gift program (devnet): <a className="mono" href={explorer("address", pid)} target="_blank" rel="noreferrer">{pid}</a>
-          </span>
-          <span>
-            Keepsake is software, not a broker or adviser. Tokenized stocks are issued by Backed Assets (xStocks) and Ondo Global Markets under their own terms; they track the share price but
-            aren&apos;t the share itself and carry no voting rights. Prices move: a gift can lose value. Nothing here is investment advice.
-          </span>
         </div>
       </div>
     </footer>

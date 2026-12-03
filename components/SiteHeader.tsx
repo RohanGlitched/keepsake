@@ -1,13 +1,16 @@
 "use client";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import Knot from "./Knot";
 import Sheet from "./Sheet";
+import ThemeToggle from "./ThemeToggle";
 
-const NAV = [
+export const NAV = [
   { href: "/#how", label: "How it works" },
-  { href: "/pot/new", label: "Registries" },
+  { href: "/#passes", label: "Gifts" },
+  { href: "/#pots", label: "Group pots" },
+  { href: "/safety", label: "Safety" },
   { href: "/pricing", label: "Pricing" },
   { href: "/docs", label: "Docs" },
 ];
@@ -17,33 +20,29 @@ export default function SiteHeader() {
   const [menu, setMenu] = useState(false);
   const [openSheet, setOpenSheet] = useState(false);
   useEffect(() => { setMenu(false); setOpenSheet(false); }, [path]);
-  const isCard = path?.startsWith("/card/");
-  if (isCard) return null;
+  if (path?.startsWith("/card/")) return null;
+  const here = (h: string) => (!h.includes("#") && path?.startsWith(h) ? "page" : undefined);
   return (
     <>
-      <div className="practice-bar no-print">
+      <div className="k-banner no-print">
         <div className="wide">
-          <span aria-hidden="true">●</span>
-          <span>
-            Practice mode: gifts are real transactions on Solana devnet, priced off live mainnet prices. <Link href="/docs#practice">What this means</Link>
-          </span>
+          <span className="dot warn" aria-hidden="true" />
+          <span>Practice mode: gifts are made on Solana&apos;s test network, so no real money moves yet. <Link href="/safety#practice">What that means</Link></span>
         </div>
       </div>
-      <header className="site-header">
+      <header className="k-nav">
         <div className="wide bar">
-          <Link href="/" className="wordmark" aria-label="Keepsake home">
-            <Knot />
-            <span>Keepsake</span>
-          </Link>
-          <nav className="nav" aria-label="Main">
-            {NAV.map((n) => (
-              <Link key={n.href} href={n.href} aria-current={path === n.href ? "page" : undefined}>{n.label}</Link>
-            ))}
+          <Link href="/" className="logo" aria-label="Keepsake home"><Knot />Keepsake</Link>
+          <nav aria-label="Main">
+            <ul>{NAV.map((n) => <li key={n.href}><Link href={n.href} aria-current={here(n.href)}>{n.label}</Link></li>)}</ul>
           </nav>
-          <div className="header-actions">
-            <button className="link-btn hide-sm" onClick={() => setOpenSheet(true)}>Open a gift</button>
-            <Link href="/send" className="btn btn-primary btn-sm">Send a gift</Link>
-            <button className="btn btn-quiet btn-sm menu-btn" aria-expanded={menu} onClick={() => setMenu(true)}>Menu</button>
+          <div className="actions">
+            <button type="button" className="link-btn hide-sm" style={{ textDecoration: "none", color: "var(--ink-2)", fontWeight: 500, fontSize: 15 }} onClick={() => setOpenSheet(true)}>Open a gift</button>
+            <ThemeToggle />
+            <Link href="/send" className="btn">Send a gift</Link>
+            <button type="button" className="icon-btn menu-btn" aria-label="Menu" aria-expanded={menu} onClick={() => setMenu(true)}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+            </button>
           </div>
         </div>
       </header>
@@ -51,7 +50,7 @@ export default function SiteHeader() {
         <Sheet title="Menu" onClose={() => setMenu(false)}>
           <nav aria-label="Menu">
             <Link href="/send">Send a gift</Link>
-            <button className="link-btn" style={{ display: "flex", width: "100%", minHeight: 52, fontSize: 18, textDecoration: "none", borderBottom: "1px solid var(--line)" }} onClick={() => { setMenu(false); setOpenSheet(true); }}>Open a gift</button>
+            <button type="button" className="link-btn" style={{ textDecoration: "none" }} onClick={() => { setMenu(false); setOpenSheet(true); }}>Open a gift</button>
             {NAV.map((n) => <Link key={n.href} href={n.href}>{n.label}</Link>)}
             <Link href="/me">My gifts</Link>
           </nav>
@@ -63,27 +62,24 @@ export default function SiteHeader() {
 }
 
 function OpenGift({ onClose }: { onClose: () => void }) {
-  const router = useRouter();
   const [v, setV] = useState("");
   const [err, setErr] = useState("");
   const go = () => {
     const m = /\/(g|pot)\/([A-Za-z0-9_-]+)(#[1-9A-HJ-NP-Za-km-z]+)?/.exec(v.trim());
-    if (!m) { setErr("Paste the whole link you were sent. It starts with the site address and contains /g/."); return; }
+    if (!m) { setErr("Paste the whole link you were sent. It contains /g/ and a long code."); return; }
     onClose();
     window.location.href = `/${m[1]}/${m[2]}${m[3] ?? ""}`;
-    void router;
   };
   return (
     <Sheet title="Open a gift" onClose={onClose}>
       <div className="stack">
-        <h3>Open a gift</h3>
-        <p className="muted">Paste the link from your message or card. The part after # is the key; it stays in this browser.</p>
+        <p className="muted">Paste the link from your message or card. The code after the # stays on this device.</p>
         <div className="field">
           <label htmlFor="gift-link">Gift link</label>
-          <input id="gift-link" className="input" value={v} onChange={(e) => { setV(e.target.value); setErr(""); }} placeholder="https://…/g/…#…" autoFocus />
-          {err && <span className="hint" style={{ color: "var(--bad)" }}>{err}</span>}
+          <input id="gift-link" className="input" value={v} onChange={(e) => { setV(e.target.value); setErr(""); }} placeholder="https://…/g/…#…" />
+          {err && <span className="hint" style={{ color: "var(--neg)" }}>{err}</span>}
         </div>
-        <button className="btn btn-primary btn-block" onClick={go}>Open it</button>
+        <button className="btn btn-lg btn-block" onClick={go}>Open it</button>
         <Link href="/g/sample" className="link-btn" onClick={onClose}>No link? Open a sample gift</Link>
       </div>
     </Sheet>
