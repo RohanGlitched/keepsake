@@ -474,12 +474,12 @@ function GiftInner({ view, viewerCountry, realToken, verdict, links, homes }: Pr
 }
 
 function SafeBlock({ v, sealedUntil, realToken, verdict, issuer, children }: { v: GiftView; sealedUntil: number; realToken: Props["realToken"]; verdict: Props["verdict"]; issuer: string | null; children?: React.ReactNode }) {
-  const practice = v.meta.cluster === "devnet" ? PRACTICE[v.basket.id] : null;
+  const practice = v.token.kind === "practice" ? { symbol: v.token.symbol } : null;
   const honest = (issuer ? PLAIN.issuer(issuer) : PLAIN.issuerGeneric).replace(/^One honest limit\. /, "");
   const items: [string, string, boolean][] = [
     ["Where it waits", `In a locked box that belongs only to this gift. Only the key in your link can open it${sealedUntil ? `, and only after ${fmtDate(sealedUntil)}` : ""}.`, false],
     ["What you need", "Nothing. No app, no seed phrase, no fees: Keepsake pays the network cost to open it.", false],
-    ["What it is", practice && realToken ? `Practice token ${practice.symbol}, standing in for ${realToken.symbol}. It follows ${realToken.symbol}'s live price but cannot be sold. The real version holds ${realToken.symbol}, made by ${realToken.issuer}.` : realToken ? `A digital version of ${v.basket.short}, made by ${realToken.issuer}. It follows the real price but is not the asset itself.` : v.basket.what, false],
+    ["What it is", practice ? `Practice token ${practice.symbol}, standing in for ${v.token.standsInFor ?? realToken?.symbol ?? "the real token"}. It follows the real price but cannot be sold.${realToken ? ` The real version holds ${realToken.symbol}, made by ${realToken.issuer}.` : ""}` : realToken ? `A digital version of ${v.basket.short}, made by ${realToken.issuer}. It follows the real price but is not the asset itself.` : v.basket.what, false],
     ["Is it the real thing?", verdict ? verdict.headline : "We check the token against its issuer's own published list before a gift can be sent.", false],
     ["One honest limit", honest, true],
   ];
@@ -519,14 +519,13 @@ function Opened({ v, proof, wallet, err, retry, busy, rw, since, from, quote, co
   const hRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => { if (ready) hRef.current?.focus({ preventScroll: true }); }, [ready]);
   useEffect(() => { quote.load(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
-  const practice = v.meta.cluster === "devnet" ? PRACTICE[v.basket.id] : null;
   // A gift opened a year ago says nothing new in a separate "last year" line: the hero already covers that span.
   const yearLine = v.ageHours < 24 * 300 ? v.gap?.sentence ?? null : null;
   return (
     <div className={`stack fl-reveal${ready ? " in" : ""}`} style={{ gap: 16 }} inert={!ready || undefined} aria-busy={!ready}>
       <h2 ref={hRef} tabIndex={-1} className="fl-vh">Your gift is open</h2>
       <GrowthInsight fiat={fiat} value={v.valueNow} given={v.valueAtGift} pctFiat={v.pctSinceFiat} pctUsd={v.pctSinceUsd} since={since} justGiven={v.justGiven} sender={from} basketName={v.basket.short} yearSentence={yearLine} />
-      {practice && <p className="small muted">Practice token {practice.symbol}{realToken ? `, standing in for ${realToken.symbol}` : ""}. It follows the real price but cannot be sold.</p>}
+      {v.token.kind !== "real" && <p className="small muted"><strong>Practice token {v.token.symbol}</strong>{v.token.standsInFor ? `, standing in for ${v.token.standsInFor}` : ""}. It follows the real price but cannot be sold.</p>}
       <p className="attr">Prices and history: <a href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">Data provided by Coingecko</a>. Touch the line on the pass to read any day.</p>
 
       {keepSlot}

@@ -41,7 +41,7 @@ export default function GuardBox() {
       {v && (
         <div className="stack" style={{ gap: 8 }} role="status">
           <span className={`badge ${v.verdict === "real" ? "ok" : v.verdict === "practice" ? "" : "bad"}`} style={{ justifySelf: "start" }}>
-            {v.verdict === "real" ? "Real" : v.verdict === "practice" ? "Practice token" : v.verdict === "invalid" ? "Not a token" : "Not recognised"}
+            {v.verdict === "real" ? "Matches Coingecko's listing" : v.verdict === "practice" ? "Practice token" : v.verdict === "invalid" ? "Not a token" : "Not recognised"}
           </span>
           <strong>{v.headline}</strong>
           <ul className="k-ul">{v.detail.map((d) => <li key={d}>{d}</li>)}</ul>
