@@ -1,3 +1,4 @@
+import { potPricing } from "@/lib/potprice";
 import { Keypair, PublicKey, Transaction } from "@solana/web3.js";
 import { store } from "@/lib/store";
 import { PRACTICE } from "@/lib/catalogue";
@@ -20,15 +21,15 @@ export async function POST(req: Request) {
   if (!(await floorOk("create"))) return fail("Chip-ins are paused while the fee wallet is topped up.", 503);
   const usd = Number(b.usd);
   if (!Number.isFinite(usd) || usd < 1 || usd > 50) return fail("Practice chip-ins are $1 to $50.");
-  const p = PRACTICE[pot.basket];
+  const pr = await potPricing(pot); const p = pr.p;
   const g = await readGift(pot.gift);
   if (!g?.account) return fail("This pot has been opened already.", 409);
   if (g.account.potClosed) return fail("The organiser closed this pot to new chip-ins.", 409);
   if (g.account.mint !== p.mint) return fail("This pot doesn't hold the token it should.", 403);
   const book = await getPriceBook();
-  const pu = priceIn(book, p.mirrors, "usd");
+  const pu = priceIn(book, pr.mirrors, "usd");
   if (!pu) return fail("Live prices are unavailable, so we can't size the chip-in. Try again in a minute.", 503);
-  if (rawToUi(Number(g.account.totalIn), p.decimals, p.multiplier) * pu + usd > 1000) return fail("This pot is at its $1,000 beta cap.");
+  if (rawToUi(Number(g.account.totalIn), p.decimals, pr.multiplier) * pu + usd > 1000) return fail("This pot is at its $1,000 beta cap.");
   const guest = Keypair.generate();
   try {
     const { raw } = await practiceRaw(pot.basket, usd, pu);

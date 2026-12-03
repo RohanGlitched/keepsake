@@ -1,3 +1,4 @@
+import { potPricing } from "@/lib/potprice";
 import { PublicKey } from "@solana/web3.js";
 import { store } from "@/lib/store";
 import { PRACTICE } from "@/lib/catalogue";
@@ -19,11 +20,11 @@ export async function GET(req: Request, ctx: { params: Promise<{ slug: string }>
   const stored = await store.getPot(slug);
   if (!stored) return fail("No pot here", 404);
   const pot = await potWithChain(stored);
-  const p = PRACTICE[pot.basket];
+  const pr = await potPricing(pot); const p = pr.p;
   const [g, vault, chips, book] = await Promise.all([readGift(pot.gift), vaultBalance(pot.gift, p.mint, p.program), listChips(pot.gift), getPriceBook()]);
-  const ui = vault ? rawToUi(vault, p.decimals, p.multiplier) : 0;
-  const px = priceIn(book, p.mirrors, fiat);
-  const pxUsd = priceIn(book, p.mirrors, "usd");
+  const ui = vault ? rawToUi(vault, p.decimals, pr.multiplier) : 0;
+  const px = priceIn(book, pr.mirrors, fiat);
+  const pxUsd = priceIn(book, pr.mirrors, "usd");
   return ok(
     {
       open: Boolean(g?.account),
@@ -35,7 +36,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ slug: string }>
       totalUsd: pxUsd != null ? ui * pxUsd : null,
       contributors: g?.account?.contributors ?? pot.chips.length,
       onChainChips: chips?.length ?? null,
-      wall: pot.chips.slice().reverse().map((c) => ({ name: c.name, note: c.note, usd: c.usd, ts: c.ts, proof: c.sig.startsWith("chain:") ? explorer("address", c.contributor) : explorer("tx", c.sig), value: px != null ? rawToUi(c.amountRaw, p.decimals, p.multiplier) * px : null })),
+      wall: pot.chips.slice().reverse().map((c) => ({ name: c.name, note: c.note, usd: c.usd, ts: c.ts, proof: c.sig.startsWith("chain:") ? explorer("address", c.contributor) : explorer("tx", c.sig), value: px != null ? rawToUi(c.amountRaw, p.decimals, pr.multiplier) * px : null })),
       fetchedAt: book.fetchedAt,
     },
     { headers: { "cache-control": "public, s-maxage=10, stale-while-revalidate=30" } },
@@ -70,7 +71,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ slug: string }
   }
   if (!b || !isB58(b.contributor)) return fail("Bad request");
   try { new PublicKey(b.contributor); } catch { return fail("Bad wallet"); }
-  const p = PRACTICE[pot.basket];
+  const pr = await potPricing(pot); const p = pr.p;
   if (b.action === "build") {
     if (!await paced(`chip:${await ipKey()}`, 10, 10 * 60_000)) return fail("Too many chip-ins from here. Try again in a few minutes.", 429);
     if (!(await floorOk("create"))) return fail("Chip-ins are paused while the fee wallet is topped up.", 503);
@@ -82,9 +83,9 @@ export async function POST(req: Request, ctx: { params: Promise<{ slug: string }
     if (g.account.potClosed) return fail("The organiser closed this pot to new chip-ins.", 409);
     const total = Number(g.account.totalIn);
     const book = await getPriceBook();
-    const pu = priceIn(book, p.mirrors, "usd");
+    const pu = priceIn(book, pr.mirrors, "usd");
     if (!pu) return fail("Live prices are unavailable, so we can't size the chip-in. Try again in a minute.", 503);
-    if (rawToUi(total, p.decimals, p.multiplier) * pu + usd > 1000) return fail("This pot is at its $1,000 beta cap.");
+    if (rawToUi(total, p.decimals, pr.multiplier) * pu + usd > 1000) return fail("This pot is at its $1,000 beta cap.");
     const { raw } = await practiceRaw(pot.basket, usd, pu);
     const built = await buildChip({ gift: pot.gift, contributor: b.contributor, basket: pot.basket, amountRaw: raw });
     await cacheSet("chip", `${slug}:${b.contributor}`, { usd, raw: raw.toString(), name: (b.name || "A guest").slice(0, 40), note: (b.note || "").slice(0, 140), country: (b.country || "").slice(0, 2) });

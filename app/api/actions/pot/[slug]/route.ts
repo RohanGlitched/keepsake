@@ -1,3 +1,4 @@
+import { potPricing } from "@/lib/potprice";
 import { store } from "@/lib/store";
 import { PRACTICE } from "@/lib/catalogue";
 import { getPriceBook, priceIn } from "@/lib/market";
@@ -42,11 +43,11 @@ export async function POST(req: Request, ctx: { params: Promise<{ slug: string }
   const g = await readGift(pot.gift);
   if (!g?.account) return actionError("This pot has been opened already.", 409);
   if (g.account.potClosed) return actionError("The organiser closed this pot to new chip-ins.", 409);
-  const p = PRACTICE[pot.basket];
+  const pr = await potPricing(pot); const p = pr.p;
   const book = await getPriceBook();
-  const pu = priceIn(book, p.mirrors, "usd");
+  const pu = priceIn(book, pr.mirrors, "usd");
   if (!pu) return actionError("Live prices are unavailable, so we can't size the chip-in. Try again in a minute.", 503);
-  if (rawToUi(Number(g.account.totalIn), p.decimals, p.multiplier) * pu + amount > 1000) return actionError("This pot is at its $1,000 beta cap.", 409);
+  if (rawToUi(Number(g.account.totalIn), p.decimals, pr.multiplier) * pu + amount > 1000) return actionError("This pot is at its $1,000 beta cap.", 409);
   try {
     const { raw } = await practiceRaw(pot.basket, amount, pu);
     const built = await buildChip({ gift: pot.gift, contributor: account, basket: pot.basket, amountRaw: raw });

@@ -1,3 +1,4 @@
+import { potPricing } from "./potprice";
 import "server-only";
 import { PublicKey } from "@solana/web3.js";
 import bs58 from "bs58";
@@ -19,11 +20,12 @@ export function viewerFiat(req: Request): string {
 }
 
 export async function potNow(pot: PotMeta, fiat: string): Promise<PotNow> {
-  const p = PRACTICE[pot.basket];
+  const pr = await potPricing(pot);
+  const p = pr.p;
   const [g, vault, book] = await Promise.all([readGift(pot.gift), vaultBalance(pot.gift, p.mint, p.program), getPriceBook()]);
-  const ui = vault ? rawToUi(vault, p.decimals, p.multiplier) : 0;
-  const pu = priceIn(book, p.mirrors, "usd");
-  const pl = priceIn(book, p.mirrors, fiat);
+  const ui = vault ? rawToUi(vault, p.decimals, pr.multiplier) : 0;
+  const pu = priceIn(book, pr.mirrors, "usd");
+  const pl = priceIn(book, pr.mirrors, fiat);
   const usd = pu != null ? ui * pu : null;
   return {
     pot, open: Boolean(g?.account), closed: g?.account?.potClosed ?? true, tokenUi: ui, usd, local: pl != null ? ui * pl : null, fiat,

@@ -1,3 +1,4 @@
+import { potPricing } from "@/lib/potprice";
 import { store } from "@/lib/store";
 import { PRACTICE, basketById } from "@/lib/catalogue";
 import { getPriceBook, priceIn } from "@/lib/market";
@@ -25,7 +26,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ slug: string }
   const pot = await store.getPot(slug);
   if (!pot) return actionError("No pot here.", 404);
   const site = siteOf(req);
-  const p = PRACTICE[pot.basket];
+  const pr = await potPricing(pot); const p = pr.p;
   const b = basketById(pot.basket)!;
   const proof = explorer("tx", signature);
 
@@ -38,8 +39,8 @@ export async function POST(req: Request, ctx: { params: Promise<{ slug: string }
   if (verified) {
     const have = (await store.getPot(slug))?.chips.some((c) => c.sig === signature);
     const book = await getPriceBook();
-    const pu = priceIn(book, p.mirrors, "usd");
-    const usd = pu ? Math.round(rawToUi(verified.raw, p.decimals, p.multiplier) * pu * 100) / 100 : 0;
+    const pu = priceIn(book, pr.mirrors, "usd");
+    const usd = pu ? Math.round(rawToUi(verified.raw, p.decimals, pr.multiplier) * pu * 100) / 100 : 0;
     if (!have) {
       await store.addChip(slug, { contributor: account, name, note: cleanNote(saved?.data?.note), amountRaw: verified.raw.toString(), usd, ts: Math.floor(Date.now() / 1000), sig: signature });
     }
