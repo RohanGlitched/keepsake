@@ -10,8 +10,8 @@ export const revalidate = 15;
 
 export default async function CardPage({ params }: { params: Promise<{ id: string; vc: string }> }) {
   const { id, vc } = await params;
-  const { fiat } = viewerFrom(vc);
-  const v = id === "sample" ? await sampleGift(fiat) : await giftView(id, fiat).catch(() => null);
+  const { fiat, auto } = viewerFrom(vc);
+  const v = id === "sample" ? await sampleGift(fiat) : await giftView(id, fiat, auto).catch(() => null);
   if (!v) {
     return (
       <section className="section">

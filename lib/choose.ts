@@ -9,6 +9,7 @@ import { readMints } from "./rpc";
 import { rawToUi } from "./amount";
 import { decide, oneLine, type Decision, type Facts } from "./pick";
 import { cacheGet, cacheSet } from "./cache";
+import { fixturesOn } from "./cgfixtures";
 import { store } from "./store";
 
 export type Receipt = {
@@ -48,7 +49,7 @@ const ENDPOINTS = [
 ];
 
 export type ChooseStatus = "ok" | "no-token" | "key-missing" | "data-unavailable";
-export const cgKeyPresent = () => Boolean(process.env.COINGECKO_API_KEY);
+export const cgKeyPresent = () => Boolean(process.env.COINGECKO_API_KEY) || fixturesOn();
 
 async function gather(b: Basket, amountUsd: number, country: string): Promise<{ facts: Facts[]; ref: Reference; anyCoingecko: boolean }> {
   const [rwa, mints, ref, price] = await Promise.all([

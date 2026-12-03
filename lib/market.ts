@@ -9,7 +9,7 @@ export type PriceBook = { prices: Record<string, Record<string, number>>; fetche
 export async function getPriceBook(): Promise<PriceBook> {
   const ids = allCgIds().join(",");
   const r = await cgSafe<Record<string, Record<string, number>>>(
-    `/simple/price?ids=${ids}&vs_currencies=${FIAT_CODES.join(",")}&include_24hr_change=true&include_last_updated_at=true`,
+    `/simple/price?ids=${ids}&vs_currencies=${FIAT_CODES.join(",")}&include_24hr_change=true&include_last_updated_at=true&precision=full`,
     TTL.price,
   );
   return { prices: r.data ?? {}, fetchedAt: r.fetchedAt, stale: r.stale };

@@ -114,7 +114,7 @@ export async function guard(mint: string): Promise<Verdict> {
       mint, verdict: "unknown",
       headline: "Not a known token: Coingecko has no listing for this address",
       detail: [
-        st ? "It is a token mint on Solana, but Coingecko and GeckoTerminal have no market data for it." : "Solana couldn't be reached to confirm what this address is, and Coingecko has no listing for it.",
+        st ? "It is a token mint on Solana, but Coingecko and GeckoTerminal have no market data for it." : "Coingecko has no listing for it, and Solana couldn't be reached just now to say what the address is. Treat it as unverified.",
         "Keepsake would never put this in a gift.",
       ],
       sources, facts,

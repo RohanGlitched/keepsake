@@ -1,5 +1,6 @@
 import "server-only";
 import { cacheGet, cacheSet, readJson, writeJson } from "./cache";
+import { fixtureFor, fixturesOn, recordFixture } from "./cgfixtures";
 import { COL, firestoreOn, fsBump, fsGetMap } from "./store/fs";
 
 // The one Coingecko client. Server only: the key never reaches a browser.
@@ -53,7 +54,8 @@ let meta: Meta | null = null;
 function family(p: string) {
   return p
     .split("?")[0]
-    .replace(/\/coins\/[^/]+/, "/coins/{id}")
+    .replace(/\/coins\/solana\/contract\/[^/]+/, "/coins/solana/contract/{mint}")
+    .replace(/\/coins\/(?!solana\/contract)[^/]+/, "/coins/{id}")
     .replace(/\/rwas\/(?!markets)[^/]+/, "/rwas/{id}")
     .replace(/\/tokens\/[^/]+/, "/tokens/{mint}")
     .replace(/\/token_price\/[^/]+/, "/token_price/{mints}");
@@ -130,6 +132,12 @@ async function fetchOnce(p: string): Promise<unknown> {
 
 /** GET a Coingecko path (starting with "/"), cached for `ttlSec`. */
 export async function cg<T>(p: string, ttlSec: number): Promise<CgResult<T>> {
+  // Keyless judge path: DEMO_FIXTURES=1 answers from recorded real responses (fixtures/coingecko.json), never the network.
+  if (fixturesOn()) {
+    const f = fixtureFor(p);
+    if (!f) throw new Error("Not covered by the recorded fixtures");
+    return { data: f.data as T, fetchedAt: f.fetchedAt, stale: false };
+  }
   const hit = await cacheGet<T>("cg", p, ttlSec * 1000);
   if (hit && Date.now() - hit.fetchedAt < ttlSec * 1000) return { data: hit.data, fetchedAt: hit.fetchedAt, stale: false };
   if (!KEY) {
@@ -141,6 +149,7 @@ export async function cg<T>(p: string, ttlSec: number): Promise<CgResult<T>> {
   const job = (async () => {
     try {
       const data = (await fetchOnce(p)) as T;
+      recordFixture(p, data);
       const e = await cacheSet("cg", p, data);
       return { data, fetchedAt: e.fetchedAt, stale: false };
     } catch (err) {
@@ -166,7 +175,7 @@ export async function cgSafe<T>(p: string, ttlSec: number): Promise<CgResult<T |
 export const TTL = {
   price: 120,
   rwa: 24 * 3600,
-  rwaMarkets: 6 * 3600,
+  rwaMarkets: 300,
   coin: 6 * 3600,
   tickers: 60 * 60,
   chart: 24 * 3600,

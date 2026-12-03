@@ -1,5 +1,6 @@
 import { PublicKey } from "@solana/web3.js";
 import { choose } from "@/lib/choose";
+import { guard } from "@/lib/guard";
 import { basketById, PRACTICE } from "@/lib/catalogue";
 import { basketFor } from "@/lib/eligibility";
 import { countryName } from "@/lib/fiat";
@@ -40,6 +41,13 @@ export async function POST(req: Request) {
 
   const pick = await choose(eff.id, kind === "pot" ? 25 : usd, country);
   if (!pick || !pick.receipt.chosen) return fail("There's no token we'd recommend for this gift right now, so nothing was wrapped. Try again in a minute.", 503);
+  // The fake-token guard runs on the chosen token before anything is wrapped. A gift is only built for a token the
+  // guard calls real; if the guard can't tell (Coingecko or Solana unreachable), nothing is wrapped.
+  const chosenRow = pick.receipt.rows.find((r) => r.symbol === pick.receipt.chosen);
+  if (chosenRow) {
+    const g = await guard(chosenRow.mint).catch(() => null);
+    if (!g || g.verdict !== "real") return fail(g ? `We stopped this gift: ${g.headline}. Nothing was wrapped.` : "We couldn't check the token against Coingecko right now, so nothing was wrapped. Try again in a minute.", g ? 422 : 503);
+  }
   // Price the gift as the token the pick chose (PAXG for a US gold gift, not XAUt0), not as the practice mint's default.
   const pricedAs = pick.receipt.rows.find((r) => r.symbol === pick.receipt.chosen)?.cgId ?? p.mirrors;
   const book = await getPriceBook();

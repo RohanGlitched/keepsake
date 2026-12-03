@@ -163,12 +163,12 @@ Live on devnet, proof in `docs/actions-e2e-proof.json`, full map in `docs/SOLANA
 Fixes from the R1 coingecko-engineer and rival-scout reports. Code: `lib/cgdata.ts` (fetchers), `lib/cgmath.ts` (pure maths, tested), `lib/pick.ts`, `lib/choose.ts`, `lib/guard.ts`, `lib/cg.ts`, `app/api/quote`, `app/api/quote/history`, `app/api/health`, `app/r/[hash]`, `README.md`, `scripts/*.mjs`. Tests: `tests/pick.test.ts` (16), run with `npm test`.
 
 **Pick is data-driven now**
-- Candidates come from `/rwas/{id}?tokens=true`: every Solana token in the registry is a row. A catalogue token the registry does not list is dropped (`listedByRwa === false`); a registry token we have not reviewed is shown with the reason and never picked (`vetted: false`).
+- Candidates are the tokens in `lib/catalogue.ts` (reviewed by us). `/rwas/{id}?tokens=true` is a gate on them: a catalogue token the registry does not list is dropped (`listedByRwa === false`). Solana tokens in the registry that we have not reviewed are shown on the receipt with the reason and never picked (`vetted: false`). (R2: this used to say every registry token is a candidate; the code never did that, and README and /docs/method now say what the code does.)
 - Identity fails closed: if Coingecko's identity data is missing the token is left out (before, null passed).
-- Reference price = median of sources that are NOT Solana candidates: the registry asset price (`/rwas/markets`) plus the same asset issued by other companies on other chains (one `/simple/price` call); gold adds spot gold implied by bitcoin in USD and XAU; euros use EUR/USD implied by bitcoin; dollars use the 1:1 peg and show no cost. Sources more than 10% from the median are dropped (per-gram and per-mg gold tokens), and the receipt says so.
-- Depth = Solana ±2% depth from `/coins/{id}/tickers?depth=true` (`cost_to_move_up/down_usd`, Solana venues only), not both-sided pool TVL. Floor = max($2,500, 50 x the gift). Plus Jupiter price impact (<= 1%) and cost (<= 1% over the reference).
+- Reference price = median of sources that are NOT Solana candidates: the same asset issued by other companies on other chains (one `/simple/price` call). R2: the registry's all-issuers price (`/rwas/markets`) is shown as a cross-check only, not in the median, because it includes the Solana candidates; gold adds spot gold implied by bitcoin in USD and XAU; euros use EUR/USD implied by bitcoin; dollars use the 1:1 peg and show no cost. Sources more than 10% from the median are dropped (per-gram and per-mg gold tokens), and the receipt says so.
+- Depth = Solana ±2% depth from `/coins/{id}/tickers?depth=true` (`cost_to_move_up/down_usd`, the token's OWN pools only: R2 stopped counting pairs where it is just the quote side, so SPYx went from about $84k to about $62k), not both-sided pool TVL. Floor = max($2,500, 50 x the gift). Plus Jupiter price impact (<= 1%) and cost (<= 1% over the reference).
 - The pick changes with the data (tests): thin xStock depth flips NVDAx to NVDAon; a $25 gold gift picks PAXG for a US recipient, a $100 one picks XAUt0 for anyone because PAXG's $4.4k depth is under the $5k floor; a registry delisting drops a token.
-- No more "2.2x the price" headline; a thin pool reads "Thin pool, not recommended".
+- No more "2.2x the price" headline; a thin pool reads "Thin pool: $N of depth within 2% on Solana, under the $2,500 needed", and a token with no Solana market on Coingecko reads "Coingecko lists no Solana market for it, so we can't measure it".
 - Dec 4 live picks (IN, $25): S&P SPYx, NVIDIA NVDAx, Apple AAPLx, Tesla TSLAx, gold XAUt0 (US: PAXG), Bitcoin cbBTC, dollars USDC, euros EURC.
 - `choose()` returns null when there is nothing real to record (key missing, Coingecko down) and never stores a receipt for it; `chooseDetailed()` says which. Receipts are no longer minted for blocked countries.
 
@@ -197,6 +197,31 @@ Fixes from the R1 coingecko-engineer and rival-scout reports. Code: `lib/cgdata.
 ### For the protocol agent
 - `send/build` should price a gift by the chosen token's Coingecko id (`pick.receipt.rows` entry with `symbol === pick.receipt.chosen`, field `cgId`) instead of `PRACTICE[basket].mirrors`, so a US gold gift (PAXG) is not valued as XAUt0. `choose()` can return null (no live decision): refuse or pause rather than send a zero receipt hash.
 - The quote's `pricedAs` field is the id to use.
+
+### Round 2 (data agent, Dec 4)
+Done from `judging/R2-coingecko-engineer.md` and `R2-fabrication-hunter.md`:
+1. `depthOf` counts only the token's own pools (`lib/cgmath.ts`). Tests use a quote-side-only pair that must not count.
+2. Reference: the all-issuers registry row is out of the median, shown as `crossCheck` (receipt page marks it "Cross-check only"). `singleSource` is true for bitcoin, euros and dollars and the receipt says "one source only".
+3. Candidate discovery: reworded, not changed. README, `/docs/method` and `RULE` say candidates are our reviewed list, gated by the registry; unreviewed registry tokens are listed and never picked. The line no longer says "We chose" (a basket with one passing token reads "Only token that passed: X").
+4. Gift baseline: `usdAtGift` (the sender's dollars, stored on the gift) is the baseline for single gifts of any age; the fiat baseline is those dollars at the gift day's exchange rate. `since` is the one time basis (see below). Under 24 h: `justGiven`, percentages null. Pots and gifts rebuilt from chain with no stored amount fall back to the price series (`baseline: "series"`).
+5. Recipient currency: `giftView(id, fiat, auto)`. On `/g/*` and `/card/*` the proxy now uses the key `auto` when the viewer made no choice (`?cur=` or the cookie), and the page shows the currency of the recipient country the sender chose (`meta.recipientCountry`, already stored); the IP is only the fallback. `view.fiatSource` says which: `sender-choice | viewer | ip`.
+6. `app/api/send/build` runs `guard()` on the chosen mint and refuses unless it is "real" (503 if the guard can't tell). Minimal edit to the protocol agent's file.
+7. Keyless: `fixtures/coingecko.json` (real recorded responses, about 2 MB), `DEMO_FIXTURES=1` or `npm run demo`, `tests/keyless.test.ts` (no key, no env), `npm run record-fixtures`. `/api/health` reports `recorded-fixtures`.
+8. `/docs/data` rewritten from the code: no `/pools` row, `/rwas/markets` is the cross-check at 5 min, `/coins/solana/contract/{mint}` added, and the total equals the sum of the rows (contract calls were keyed per mint; `lib/cg.ts` now folds them into one family) with an "as of" time. `/simple/price` now sends `precision=full`. `getPools` deleted.
+9. Gift view carries `heldBy`, `cashOut`, `hourly` (below).
+
+### Data -> UI, round 2 (flows and landing agents; the data agent does not edit pages)
+`giftView()` (the `v` in `GiftClient`) now has these fields, all stable in shape (null or empty when Coingecko/Jupiter can't answer, never missing):
+- `v.since`: ONE time basis for the hero pair. `{ fromTs, justGiven, label, usd: { then, now, pct }, fiat: { code, then, now, pct } }`. `label` is "Just given" or "Since 4 Dec 2026". Show `since.fiat` and `since.usd` as the hero pair; do not mix in `yearAgo` (that is "what a year ago would have given", a different basis). When `justGiven` is true, show "Just given" and NO percentage (pct is null). Existing `valueAtGift`, `pctSinceFiat`, `pctSinceUsd` are the same numbers. "In dollars" = `since.usd.now`.
+- `v.baseline`: `"sender"` (stored dollars) or `"series"` (no stored amount).
+- `v.fiatSource`: `"sender-choice" | "viewer" | "ip"`. When `sender-choice`, you can say "shown in naira because the sender chose Nigeria" and keep the currency chips so the viewer can switch.
+- `v.heldBy`: `{ count, top10Pct, symbol } | null`. "Held by 86,309 people" (the real mainnet token this gift is priced as).
+- `v.cashOut`: `{ symbol, sellUsd, receiveUsd, receiveFiat, costPct, route, fetchedAt } | null`. Copy: "If this were real, selling today gives about {receiveFiat} after costs" (Jupiter sell quote, read only). `costPct` can be slightly negative (the quote beat the price): show "about", never a minus fee.
+- `v.hourly`: `{ fiat, granularity: "hourly" | "daily" | "unknown", points: [ms, price][] }` for the sealed-gift timeline, up to 7 days since the gift.
+Also for the UI: `/send` crashed with no Coingecko key (it read `recipientFiat.amount` from a `key-missing` quote; guard it); "Fakes are refused" copy is now true on the send path (guard runs in `send/build`) but "finds the safest" should read "picks the cheapest of the ones that pass".
+
+### For the protocol and actions agents (R2)
+- `lib/actions-server.ts` `potNow`, `app/api/pot/[slug]/route.ts` and `app/api/practice/chip/route.ts` still price with `PRACTICE.mirrors` and a constant multiplier; price by the stored `meta.mirrors` and the mint's real multiplier like `lib/gifts.ts` does.
 
 ### Coingecko calls used (Dec 4)
 - Production (shared counter, Docs and `/api/health` agree): 123 calls in December as of Dec 4 about 01:25 IST, budget 72,000. This laptop's own counter, from dev and tests: 323.

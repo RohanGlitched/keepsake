@@ -4,6 +4,7 @@ import { CLUSTER } from "@/lib/rpc";
 import { cgMetaShared, MONTHLY_BUDGET } from "@/lib/cg";
 import { cgKeyPresent } from "@/lib/choose";
 import { ok } from "@/lib/api";
+import { fixturesOn } from "@/lib/cgfixtures";
 
 export const dynamic = "force-dynamic";
 
@@ -22,9 +23,10 @@ export async function GET() {
     floors: FLOORS,
     classes: Object.fromEntries(Object.entries(FLOORS).map(([k, v]) => [k, bal == null ? "unknown" : bal >= v ? "ok" : "paused"])),
     capabilities: {
-      coingecko: cgOn ? "ok" : "key-missing",
+      coingecko: fixturesOn() ? "recorded-fixtures" : cgOn ? "ok" : "key-missing",
       sending: relayerOn ? (bal != null && bal < FLOORS.create ? "paused-low-balance" : "ok") : "relayer-missing",
       off: [
+        ...(fixturesOn() ? ["DEMO_FIXTURES=1: Coingecko answers come from recorded real responses, not live calls."] : []),
         ...(cgOn ? [] : ["Coingecko key missing: live prices, picks and quotes are off."]),
         ...(relayerOn ? [] : ["No relayer key: read-only mode. Every page and the quote work; sending, opening and chip-ins are off."]),
       ],

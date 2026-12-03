@@ -8,7 +8,9 @@
     "start": "next start -p 3103",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "shots": "node scripts/shots.mjs"
+    "shots": "node scripts/shots.mjs",
+    "demo": "node scripts/demo.mjs",
+    "record-fixtures": "vitest run -c vitest.record.config.ts"
   },
   "dependencies": {
     "@noble/hashes": "2.4.0",

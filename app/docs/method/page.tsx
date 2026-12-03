@@ -30,12 +30,12 @@ export default async function Method() {
       <p>If a Coingecko call fails, the page shows the last good value with its time, marked as such. It never fills a gap with an invented number.</p>
 
       <h2 id="receipts">How a token is chosen</h2>
-      <p>Several companies issue tokens that track the same asset. Keepsake does not trust any one list. It builds a short list from Coingecko&apos;s tokenized-asset registry, measures each token live, and keeps a receipt of why one won.</p>
+      <p>Several companies issue tokens that track the same asset. Keepsake keeps its own short list of tokens it has reviewed for each asset, checks each one against Coingecko&apos;s tokenized-asset registry, measures it live, and keeps a receipt of how the choice was made. Where only one token passes, or an asset has only one token (Bitcoin, Euros, Dollars), there is no choice to make and the receipt says so.</p>
       <ul className="k-ul">
-        <li><strong>Who is a candidate.</strong> Tokens Coingecko lists for the asset, whose listing matches the token&apos;s address and decimals, that GeckoTerminal does not flag, whose issuer terms we have read, that are not paused, and that the person you give to may hold.</li>
-        <li><strong>Reference price.</strong> Built only from prices that are not candidates, so no issuer sets the yardstick it is measured against.</li>
+        <li><strong>Who is a candidate.</strong> Tokens on our reviewed list that Coingecko&apos;s registry also lists for the asset, whose listing matches the token&apos;s address and decimals, that GeckoTerminal does not flag, whose issuer terms we have read, that are not paused, and that the person you give to may hold.</li>
+        <li><strong>Reference price.</strong> Built only from prices that are not candidates: the same asset issued by other companies on other chains, and for gold, spot gold implied by bitcoin. Coingecko&apos;s all-issuers asset price includes the Solana tokens, so it is shown as a cross-check and left out of the median. Bitcoin, Euros and Dollars each have one source (bitcoin itself, the euro rate implied by bitcoin, the 1:1 dollar peg), and the receipt says that. Tokens in the registry that we have not reviewed are listed with the reason and never picked.</li>
         <li><strong>Cost.</strong> What a live Jupiter quote would pay per token for the gift amount, against the reference. More than {MAX_COST_PCT}% over is dropped, and so is a price impact over {MAX_IMPACT_PCT}%.</li>
-        <li><strong>Depth.</strong> Solana markets must hold at least {DEPTH_MULT} times the gift within 2% of the price (never under ${MIN_DEPTH_USD.toLocaleString("en")}), so the recipient can sell without moving it.</li>
+        <li><strong>Depth.</strong> Solana markets must hold at least {DEPTH_MULT} times the gift within 2% of the price, counted over the token&apos;s own pools only (never under ${MIN_DEPTH_USD.toLocaleString("en")}), so the recipient can sell without moving it.</li>
         <li><strong>Ties.</strong> Within {TIE_PCT}%, the deeper market wins, then the token with more holders.</li>
         <li><strong>Proof.</strong> The whole record is hashed with SHA-256 and the hash is written into the gift on chain. Anyone can recompute it from the receipt page.</li>
       </ul>

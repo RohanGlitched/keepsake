@@ -2,14 +2,17 @@ import "server-only";
 import { BASKETS, basketById, candidateByCgId, type Basket } from "./catalogue";
 import { choose } from "./choose";
 import { getChart, getPriceBook, getRwaMarkets, growth, lttb, priceIn, change24h, type PriceBook } from "./market";
-import { isFiat } from "./fiat";
+import { isFiat, fiatForCountry } from "./fiat";
 import { basketFor } from "./eligibility";
 import { countryName } from "./fiat";
 
 /** The viewer, read from the route key the proxy picked ("fiat.COUNTRY[.basket]"), so pages stay static/ISR. */
 export function viewerFrom(vc: string) {
   const [f, cc, basket] = decodeURIComponent(vc).split(".");
-  return { fiat: f && isFiat(f) ? f.toLowerCase() : "usd", country: (cc || "IN").toUpperCase().slice(0, 2), basket: basket || null };
+  const country = (cc || "IN").toUpperCase().slice(0, 2);
+  // "auto" (gift pages): the viewer made no choice, so the gift's own recipient country decides; the IP country is the fallback.
+  const auto = f === "auto";
+  return { fiat: auto ? fiatForCountry(country) : f && isFiat(f) ? f.toLowerCase() : "usd", country, basket: basket || null, auto };
 }
 
 /** Pages are regenerated at most this often (seconds); the CDN serves the stored copy in between. */
