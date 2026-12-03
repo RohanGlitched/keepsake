@@ -80,4 +80,14 @@ export const COUNTRIES: { code: string; name: string }[] = [
   ["IE", "Ireland"], ["CH", "Switzerland"], ["SE", "Sweden"], ["NO", "Norway"], ["PL", "Poland"], ["IL", "Israel"],
   ["RU", "Russia"], ["IR", "Iran"], ["KP", "North Korea"], ["CU", "Cuba"], ["SY", "Syria"], ["VE", "Venezuela"],
 ].map(([code, name]) => ({ code, name })).sort((a, b) => a.name.localeCompare(b.name));
+/** A real ISO 3166 region (not "ZZ" or "QQ"), checked against the runtime's own region names. */
+export const isCountry = (cc: string) => {
+  if (!/^[A-Z]{2}$/.test(cc)) return false;
+  try {
+    const n = new Intl.DisplayNames(["en"], { type: "region" }).of(cc);
+    return !!n && n !== cc && !/unknown/i.test(n);
+  } catch {
+    return /^[A-Z]{2}$/.test(cc);
+  }
+};
 export const countryName = (cc: string) => COUNTRIES.find((c) => c.code === cc)?.name ?? cc;

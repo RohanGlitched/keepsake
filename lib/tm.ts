@@ -10,22 +10,58 @@ export const TM_ASSETS: TmAsset[] = [
 ];
 export const tmAsset = (id: string) => TM_ASSETS.find((a) => a.id === id) ?? null;
 
-/** Daily prices in one currency and in dollars, on the same days. */
-export type TmSeries = { asset: string; fiat: string; times: number[]; local: number[]; usd: number[]; fetchedAt: number; stale: boolean };
+/**
+ * Daily prices in one currency and in dollars, on the same days. The last point is "now": one live price in both
+ * currencies from a single /simple/price call. `fetchedAt` is the time of that price (what pages show as "as of").
+ */
+export type TmSeries = {
+  asset: string; fiat: string; times: number[]; local: number[]; usd: number[]; fetchedAt: number; stale: boolean;
+  /** False when the exchange rate implied by the series disagrees with the live one by more than 1%: no gap sentence is shown then. */
+  rateOk: boolean;
+};
+export type TmNow = { t: number; local: number; usd: number };
+/** The implied exchange rate (local per dollar) may differ from the live one by at most this many percent. */
+export const RATE_TOLERANCE_PCT = 1;
 
 const day = (t: number) => Math.floor(t / 86_400_000);
 
-/** Pair two daily series by UTC day, so one index means one date in both currencies. */
-export function alignSeries(asset: string, fiat: string, a: [number, number][], u: [number, number][], fetchedAt: number, stale: boolean): TmSeries {
+/**
+ * Pair two daily series by UTC day, so one index means one date in both currencies, drop today's partial day from
+ * both, and end the series with ONE live point (`now`: both prices from the same /simple/price row). Every figure on
+ * every page comes from this one series, so the percentages cannot disagree.
+ */
+export function buildSeries(asset: string, fiat: string, a: [number, number][], u: [number, number][], now: TmNow | null, fetchedAt: number, stale: boolean): TmSeries {
   const um = new Map(u.map((p) => [day(p[0]), p[1]]));
+  const cutoff = day(now?.t ?? Date.now());
   const times: number[] = [], local: number[] = [], usd: number[] = [];
   for (const [t, v] of a) {
     const d = day(t), w = um.get(d);
-    if (w == null || !(v > 0) || !(w > 0)) continue;
+    if (d >= cutoff || w == null || !(v > 0) || !(w > 0)) continue;
     if (times.length && day(times[times.length - 1]) === d) continue;
     times.push(t); local.push(v); usd.push(w);
   }
-  return { asset, fiat, times, local, usd, fetchedAt, stale };
+  let rateOk = true;
+  if (now && now.local > 0 && now.usd > 0) {
+    if (times.length && fiat !== "usd") {
+      const k = times.length - 1;
+      rateOk = Math.abs(local[k] / usd[k] / (now.local / now.usd) - 1) * 100 <= RATE_TOLERANCE_PCT;
+    }
+    times.push(now.t); local.push(now.local); usd.push(now.usd);
+    fetchedAt = now.t;
+  }
+  return { asset, fiat, times, local, usd, fetchedAt, stale, rateOk };
+}
+
+/** The one "a year ago" answer: first day of the series against now. Home, quote, gift, time machine and cover all use it. */
+export function yearOf(s: TmSeries) {
+  const n = s.times.length - 1;
+  if (n < 1) return null;
+  return {
+    pctLocal: (s.local[n] / s.local[0] - 1) * 100,
+    pctUsd: (s.usd[n] / s.usd[0] - 1) * 100,
+    fxMove: (s.local[n] / s.usd[n] / (s.local[0] / s.usd[0]) - 1) * 100,
+    fromMs: s.times[0], toMs: s.times[n], asOf: s.fetchedAt, rateOk: s.rateOk,
+  };
 }
 
 export type TmResult = {
@@ -45,7 +81,7 @@ export function tmCompute(s: TmSeries, i: number, amount: number, curName: strin
   const pctUsd = (s.usd[n] / s.usd[k] - 1) * 100;
   const fxMove = (s.local[n] / s.usd[n] / (s.local[k] / s.usd[k]) - 1) * 100;
   let gap: string | null = null;
-  if (s.fiat !== "usd") {
+  if (s.fiat !== "usd" && s.rateOk) {
     if (Math.abs(pctLocal - pctUsd) < 0.5) gap = `${curName} held steady against the dollar over this time, so the number is almost the same in both.`;
     else if (fxMove > 0) gap = `In ${curName} the gift changed ${formatPct(pctLocal)}, in dollars ${formatPct(pctUsd)}. The gap is the ${curName} getting ${Math.abs(fxMove).toFixed(1)}% weaker against the dollar: a dollar asset is worth more of it.`;
     else gap = `In ${curName} the gift changed ${formatPct(pctLocal)}, in dollars ${formatPct(pctUsd)}. The gap is the ${curName} getting ${Math.abs(fxMove).toFixed(1)}% stronger against the dollar, which takes some of the gain away.`;

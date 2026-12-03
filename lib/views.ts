@@ -3,6 +3,8 @@ import { BASKETS, basketById, candidateByCgId, type Basket } from "./catalogue";
 import { choose } from "./choose";
 import { getChart, getPriceBook, getRwaMarkets, growth, lttb, priceIn, change24h, type PriceBook } from "./market";
 import { isFiat, fiatForCountry } from "./fiat";
+import { getSeriesFor } from "./timemachine";
+import { yearOf } from "./tm";
 import { basketFor } from "./eligibility";
 import { countryName } from "./fiat";
 
@@ -44,9 +46,8 @@ export async function shelf(fiat: string, country: string): Promise<{ items: She
       const pick = await choose(b.id, 25, "IN").catch(() => null); // shelf shows the general pick; per-recipient pick happens at send
       const sym = pick?.receipt.chosen ?? null;
       const cand = b.candidates.find((c) => c.symbol === sym) ?? b.candidates[0];
-      const [sf, su] = await Promise.all([series(cand.cgId, fiat), fiat === "usd" ? null : series(cand.cgId, "usd", 2)]);
-      const gf = growth(sf.raw);
-      const gu = fiat === "usd" ? gf : growth(su?.raw ?? []);
+      const [sf, ys] = await Promise.all([series(cand.cgId, fiat), getSeriesFor(cand.cgId, fiat)]);
+      const yr = ys ? yearOf(ys) : null;
       const el = basketFor(b, country, countryName(country));
       return {
         basket: { id: b.id, plain: b.plain, short: b.short, what: b.what, family: b.family },
@@ -55,8 +56,8 @@ export async function shelf(fiat: string, country: string): Promise<{ items: She
         price: priceIn(book, cand.cgId, fiat),
         change24h: change24h(book, cand.cgId, fiat),
         series: sf.pts.map((p) => p[1]),
-        yearPctFiat: gf?.pct ?? null,
-        yearPctUsd: gu?.pct ?? null,
+        yearPctFiat: yr?.pctLocal ?? null,
+        yearPctUsd: yr?.pctUsd ?? null,
         line: pick?.receipt.line ?? "Live pick unavailable right now.",
         eligible: el,
         receiptHash: pick?.hash ?? null,

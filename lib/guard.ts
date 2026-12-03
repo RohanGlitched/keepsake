@@ -106,7 +106,7 @@ export async function guard(mint: string): Promise<Verdict> {
     : "GeckoTerminal has no page for it.";
 
   // 1. Not a token at all: Solana says so (or has no such account) and nobody lists it.
-  if (!coin && !info.data && !known) {
+  if (!coin && !info.data) {
     if (chain.ok && !st) {
       return { mint, verdict: "invalid", headline: "Not a token mint on Solana", detail: ["Solana has no token mint at this address, and Coingecko and GeckoTerminal don't know it."], sources, facts };
     }
@@ -122,18 +122,21 @@ export async function guard(mint: string): Promise<Verdict> {
   }
 
   // 2. Coingecko lists exactly this address for a real asset.
-  if ((coin && listedHere && gtAgrees && (tokenized || stable || ranked || verified)) || known) {
-    const what = tokenized ? "a tokenized real-world asset" : stable ? "a stablecoin" : "a widely held token";
+  // Identity only: "this is the token Coingecko lists at this address". Nothing here says the token is good, safe or
+  // worth holding; a memecoin that Coingecko lists at its own address is identified just the same. A reviewed address
+  // that Coingecko can't confirm right now is NOT passed on the strength of our own list.
+  if (coin && listedHere && gtAgrees) {
+    const what = tokenized ? "a tokenized real-world asset" : stable ? "a stablecoin" : ranked ? "a ranked coin" : "a listed token";
+    void verified;
     const lines = [
-      coin && listedHere
-        ? `Coingecko lists this exact address as ${coin.name} (id ${coin.id}), ${what}${info.data?.coingecko_coin_id === coin.id ? ", and GeckoTerminal's mapping agrees" : ""}.`
-        : `Keepsake's reviewed list includes this address (${known?.name}). Coingecko couldn't confirm it just now, so this rests on that list.`,
+      `Coingecko lists this exact address as ${coin.name} (id ${coin.id}), ${what}${info.data?.coingecko_coin_id === coin.id ? ", and GeckoTerminal's mapping agrees" : ""}.`,
+      "This confirms identity only: it is the token Coingecko lists at this address. It says nothing about whether the token is a good one.",
       gtLine,
     ];
     if (powerLine) lines.push(powerLine);
     return {
       mint, verdict: "real",
-      headline: `Real: ${name ?? "this token"}${symbol && symbol.toLowerCase() !== (name ?? "").toLowerCase() ? ` (${symbol})` : ""}${facts.issuer ? ` by ${facts.issuer}` : ""}${coin && listedHere ? ", the address Coingecko lists for it" : ", from Keepsake's reviewed list"}`,
+      headline: `Matches Coingecko's listing: ${name ?? "this token"}${symbol && symbol.toLowerCase() !== (name ?? "").toLowerCase() ? ` (${symbol})` : ""}${facts.issuer ? ` by ${facts.issuer}` : ""}, the address Coingecko lists for it`,
       detail: lines,
       sources, facts,
     };

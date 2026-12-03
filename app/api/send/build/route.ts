@@ -40,6 +40,7 @@ export async function POST(req: Request) {
   if (!p) return fail("This box isn't available in practice mode yet.");
 
   const pick = await choose(eff.id, kind === "pot" ? 25 : usd, country);
+  if (pick && !pick.receipt.chosen && pick.receipt.capUsd) return fail(`${pick.receipt.line} Nothing was wrapped.`, 409);
   if (!pick || !pick.receipt.chosen) return fail("There's no token we'd recommend for this gift right now, so nothing was wrapped. Try again in a minute.", 503);
   // The fake-token guard runs on the chosen token before anything is wrapped. A gift is only built for a token the
   // guard calls real; if the guard can't tell (Coingecko or Solana unreachable), nothing is wrapped.

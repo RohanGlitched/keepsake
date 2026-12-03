@@ -98,7 +98,7 @@ export const BASKETS: Basket[] = [
     id: "gold",
     plain: "Gold",
     short: "gold",
-    what: "Real gold held in vaults, split into tokens. One token is one troy ounce, so a gift is a few grams.",
+    what: "Real gold held in vaults, split into tokens. One token is one troy ounce (31 grams), so a $25 gift is a small fraction of a gram, about 0.2 g.",
     family: "gold",
     rwaId: "gold",
     candidates: [

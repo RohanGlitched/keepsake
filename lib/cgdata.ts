@@ -3,6 +3,7 @@ import { cgSafe, TTL } from "./cg";
 import { USDC_MINT, type Basket } from "./catalogue";
 import { getChart, getRwa, median, type RwaToken, type Ticker } from "./market";
 import { fiatName } from "./fiat";
+import { getSeriesFor } from "./timemachine";
 import { uiToRaw } from "./amount";
 import { cacheGet, cacheSet } from "./cache";
 import { depthOf, buildReference, fiatGapOf, type RefInputs, type Reference } from "./cgmath";
@@ -20,10 +21,16 @@ type Row = Record<string, number>;
 const OTHER_CAP = 8;
 
 /** Issuer tokens of the same asset that are NOT Solana tokens (so never a candidate) and not wrapped copies. */
-export function otherIssuerTokens(rwaTokens: RwaToken[], excludeIds: Set<string>): RwaToken[] {
-  return rwaTokens
-    .filter((t) => !t.platforms?.solana && !/^wrapped-/.test(t.id) && !excludeIds.has(t.id) && Object.keys(t.platforms ?? {}).length > 0)
-    .slice(0, OTHER_CAP);
+export function otherIssuerTokens(rwaTokens: RwaToken[], excludeIds: Set<string>, candidateIssuers: string[] = []): { tokens: RwaToken[]; sameIssuerSkipped: string[] } {
+  const norm = (s: string) => s.toLowerCase().replace(/\(.*?\)/g, "").replace(/[^a-z0-9 ]/g, " ").trim();
+  const heads = candidateIssuers.map((c) => norm(c).split(/\s+/)[0]).filter((h) => h.length >= 4);
+  const sameIssuer = (t: RwaToken) => {
+    const n = norm(t.issuer_details?.name ?? "");
+    return !!n && heads.some((h) => n.split(/\s+/)[0] === h);
+  };
+  const base = rwaTokens.filter((t) => !t.platforms?.solana && !/^wrapped-/.test(t.id) && !excludeIds.has(t.id) && Object.keys(t.platforms ?? {}).length > 0);
+  const skipped = base.filter(sameIssuer);
+  return { tokens: base.filter((t) => !sameIssuer(t)).slice(0, OTHER_CAP), sameIssuerSkipped: skipped.map((t) => t.symbol.toUpperCase()) };
 }
 
 /** One /simple/price call for every other-chain issuer token of every basket, plus bitcoin in usd, eur and xau. */
@@ -39,7 +46,7 @@ async function rwaAggregates() {
   return r;
 }
 
-export type BasketReference = Reference & { otherIssuers: string[] };
+export type BasketReference = Reference & { otherIssuers: string[]; sameIssuerSkipped?: string[] };
 
 /**
  * The reference price for a basket, built only from sources that are not the Solana candidates
@@ -50,7 +57,8 @@ export type BasketReference = Reference & { otherIssuers: string[] };
 export async function referenceFor(b: Basket): Promise<BasketReference> {
   const candidateIds = new Set(b.candidates.map((c) => c.cgId));
   const rwa = b.rwaId ? await getRwa(b.rwaId) : null;
-  const others = rwa?.data ? otherIssuerTokens(rwa.data.tokens, candidateIds) : [];
+  const oi = rwa?.data ? otherIssuerTokens(rwa.data.tokens, candidateIds, b.candidates.map((c) => c.issuer)) : { tokens: [] as RwaToken[], sameIssuerSkipped: [] as string[] };
+  const others = oi.tokens;
   const [aggs, book] = await Promise.all([b.rwaId ? rwaAggregates() : Promise.resolve(null), referenceBook(others.map((t) => t.id))]);
   const px = book.data ?? {};
   const btc = px["bitcoin"];
@@ -63,7 +71,9 @@ export async function referenceFor(b: Basket): Promise<BasketReference> {
     btcEur: btc?.eur ?? null,
     euro: b.id === "euros",
   };
-  return { ...buildReference(inputs), otherIssuers: others.map((t) => t.id) };
+  const ref = buildReference(inputs);
+  if (oi.sameIssuerSkipped.length) ref.method += ` Skipped ${oi.sameIssuerSkipped.join(", ")}: the same issuer as a candidate, so not independent.`;
+  return { ...ref, otherIssuers: others.map((t) => t.id), sameIssuerSkipped: oi.sameIssuerSkipped };
 }
 
 /* ------------------------------------------------------------------ depth, holders */
@@ -89,7 +99,7 @@ export async function holdersOf(mint: string): Promise<Holders> {
 export type Hourly = { points: [number, number][]; fetchedAt: number; stale: boolean; granularity: "hourly" | "daily" | "unknown" };
 /** Hourly prices for the last `days` (2 to 90) in a fiat currency, aligned to the hour so the cache is shared. */
 export async function hourlyHistory(cgId: string, fiat: string, days = 14): Promise<Hourly> {
-  const d = Math.min(90, Math.max(2, Math.round(days)));
+  const d = [7, 14, 30, 90].find((x) => x >= days) ?? 90; // snapped to four windows so the cache stays small
   const hour = 3600;
   const to = Math.floor(Date.now() / 1000 / hour) * hour;
   const from = to - d * 24 * hour;
@@ -119,8 +129,11 @@ export type FiatGap = {
 /** "+11.7% in Indian rupee terms vs +7.9% in US dollar terms, because the Indian rupee weakened 3.5%". */
 export async function fiatGap(cgId: string, fiat: string): Promise<FiatGap> {
   const f = fiat.toLowerCase();
-  const [local, usd] = await Promise.all([getChart(cgId, f, 365), f === "usd" ? null : getChart(cgId, "usd", 365)]);
-  return fiatGapOf(f, fiatName(f), local.points, usd?.points ?? local.points);
+  const s = await getSeriesFor(cgId, f);
+  if (!s) return fiatGapOf(f, fiatName(f), [], []);
+  const g = fiatGapOf(f, fiatName(f), s.times.map((t, i) => [t, s.local[i]]), s.times.map((t, i) => [t, s.usd[i]]));
+  // If the exchange rate the series implies disagrees with the live one, say nothing about the currency rather than something wrong.
+  return s.rateOk ? g : { ...g, sentence: null };
 }
 
 /* ------------------------------------------------------------------ cashing out */

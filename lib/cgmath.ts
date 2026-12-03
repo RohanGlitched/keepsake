@@ -11,6 +11,8 @@ export type Reference = {
   crossCheck: RefSource | null;
   /** True when the reference rests on one source only (bitcoin, euros, dollars). */
   singleSource: boolean;
+  /** (highest - lowest) / median of the sources kept, in percent: how far the independent sources disagree. 0 for one source. */
+  spreadPct: number;
   thin: boolean;
   method: string;
 };
@@ -30,6 +32,8 @@ export type RefInputs = {
 
 /** Sources further than this from the median of all sources are dropped (per-gram or per-share variants, stale quotes). */
 export const OUTLIER_PCT = 10;
+/** A median over fewer independent sources than this is flagged as too thin. */
+export const MIN_SOURCES = 3;
 
 const ok = (n: number | null | undefined): n is number => typeof n === "number" && Number.isFinite(n) && n > 0;
 function med(xs: number[]) {
@@ -56,11 +60,11 @@ export function buildReference(i: RefInputs): Reference {
       sources.push({ kind: "peg", label: "1 US dollar", usd: 1 });
       method = "The 1:1 dollar peg.";
     }
-    return { refUsd: sources[0].usd, sources, crossCheck: null, singleSource: true, thin: false, method: method + " One source only: there is no second independent price for it." };
+    return { refUsd: sources[0].usd, sources, crossCheck: null, singleSource: true, spreadPct: 0, thin: false, method: method + " One source only: there is no second independent price for it." };
   }
   if (i.family === "bitcoin") {
     if (ok(i.btcUsd)) sources.push({ kind: "spot", label: "Bitcoin on Coingecko", usd: i.btcUsd });
-    return { refUsd: med(sources.map((s) => s.usd)), sources, crossCheck: null, singleSource: true, thin: sources.length < 1, method: "Bitcoin's own Coingecko price, one source only. The wrapped tokens are measured against it." };
+    return { refUsd: med(sources.map((s) => s.usd)), sources, crossCheck: null, singleSource: true, spreadPct: 0, thin: sources.length < 1, method: "Bitcoin's own Coingecko price, one source only. The wrapped tokens are measured against it." };
   }
   if (i.family === "gold") {
     if (ok(i.btcUsd) && ok(i.btcXau)) sources.push({ kind: "spot", label: "Spot gold implied by bitcoin in USD and in XAU", usd: i.btcUsd / i.btcXau });
@@ -68,18 +72,24 @@ export function buildReference(i: RefInputs): Reference {
   // The registry's all-issuers price includes the Solana candidates, so it is shown as a cross-check, not used.
   const crossCheck: RefSource | null = ok(i.aggregateUsd) ? { kind: "aggregate", label: "Coingecko RWA asset price, all issuers (includes the Solana tokens; not in the median)", usd: i.aggregateUsd } : null;
   for (const o of i.others) if (ok(o.usd)) sources.push({ kind: "other-issuer", label: o.label, usd: o.usd });
-  const m0 = med(sources.map((x) => x.usd));
+  // Gold: spot gold (bitcoin in USD over bitcoin in XAU) is the anchor the others are checked against, because many gold tokens are
+  // priced per gram or per milligram and can outnumber the per-ounce ones. Everything else: the median of what we have.
+  const spot = sources.find((x) => x.kind === "spot");
+  const m0 = spot ? spot.usd : med(sources.map((x) => x.usd));
   const kept = m0 == null ? sources : sources.filter((x) => Math.abs(x.usd / m0 - 1) * 100 <= OUTLIER_PCT);
   const dropped = sources.length - kept.length;
   sources.length = 0;
   sources.push(...kept);
-  const min = i.family === "stock" ? 3 : 2;
+  const min = MIN_SOURCES;
   method =
     i.family === "gold"
       ? "Median of spot gold (bitcoin's price in USD divided by its price in XAU) and other issuers' gold tokens on other chains. Coingecko's all-issuers asset price is shown as a cross-check but is not in the median, because it includes the Solana tokens."
       : "Median of the same asset issued by other companies on other chains, as Coingecko prices each. Coingecko's all-issuers asset price is shown as a cross-check but is not in the median, because it includes the Solana tokens.";
   if (dropped) method += ` ${dropped} source${dropped > 1 ? "s" : ""} more than ${OUTLIER_PCT}% from the median (other units or stale quotes) ${dropped > 1 ? "were" : "was"} dropped.`;
-  return { refUsd: med(sources.map((s) => s.usd)), sources, crossCheck, singleSource: sources.length === 1, thin: sources.length < min, method };
+  const mid = med(sources.map((s) => s.usd));
+  const spreadPct = mid && sources.length > 1 ? ((Math.max(...sources.map((s) => s.usd)) - Math.min(...sources.map((s) => s.usd))) / mid) * 100 : 0;
+  if (sources.length < min) method += ` Only ${sources.length} independent source${sources.length === 1 ? "" : "s"} left; we want at least ${min}, so there are too few independent sources to call the price exact.`;
+  return { refUsd: mid, sources, crossCheck, singleSource: sources.length === 1, spreadPct, thin: sources.length < min, method };
 }
 
 /**

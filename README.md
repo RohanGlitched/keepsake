@@ -33,7 +33,7 @@ You need Node 20 or newer and nothing else. A recorded set of real Coingecko res
 git clone https://github.com/RohanGlitched/keepsake && cd keepsake
 npm ci
 npm run demo                      # http://localhost:3103  (same as: DEMO_FIXTURES=1 npm run dev)
-npm test                          # 6 files, 55 app tests, all passing, no key needed (the 25 program tests run with cargo, see below)
+npm test                          # 6 files, 65 app tests, all passing, no key needed (the 25 program tests run with cargo, see below)
 ```
 
 `fixtures/coingecko.json` holds real responses recorded from the Pro API (`npm run record-fixtures` re-records them), trimmed to the fields the app reads. Prices, charts, the pick's reference price and depth, "held by N" and the fake-token check all work, and every page shows the capture time as its "as of" time, so nothing is passed off as live. What it does not do: serve a currency or date outside the recorded set (eight currencies; a year of daily history), call the live API, or send gifts (that needs the relayer keys below). Jupiter quotes and Solana mainnet reads still go to their public endpoints, so you need a network connection. `/api/health` says `recorded-fixtures` while it is on. With a key in `.env.local` and the flag unset, the app uses the live API.
@@ -64,20 +64,22 @@ curl "http://localhost:3103/api/guard?mint=EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZ
 curl "http://localhost:3103/api/health"
 ```
 
-Example of what `/api/quote` returned on Dec 4 2026 (abridged; live numbers move):
+Example of what `/api/quote` returns under `npm run demo` (the recorded Dec 3 data; abridged). Live numbers move, and in demo mode the cost line compares a live Jupiter quote with day-old recorded prices, so expect a small offset there:
 
 ```json
 {
   "status": "ok",
   "chosen": "SPYx",
-  "line": "Only token that passed: SPYx. $25 of it trades 0.07% under the reference price, and $62k can trade within 2% of the price on Solana. SPYon was left out: $265 of depth within 2% on Solana, under the $2,500 needed.",
-  "reference": { "usd": 738.38, "sources": 7, "thin": false },
-  "recipientFiat": { "code": "inr", "tokenPrice": 68576, "amount": 2322.89, "source": "Coingecko /simple/price sp500-xstock" },
-  "gap": { "sentence": "+11.7% in Indian rupee terms vs +7.9% in US dollar terms, because the Indian rupee weakened 3.5% against the dollar" },
-  "heldBy": { "count": 86309, "top10Pct": 64.8583 },
-  "cashOut": { "usd": 500, "receiveUsd": 500.09, "costPct": -0.02 }
+  "line": "Only token that passed: SPYx. $25 of it trades 0.14% over the reference price, and $63k can trade within 2% of the price on Solana. SPYon was left out: Coingecko's tickers show no Solana pool for it, so its depth can't be measured.",
+  "reference": { "usd": 739.01, "sources": 6, "thin": false },
+  "recipientFiat": { "code": "inr", "tokenPrice": 68698.71, "amount": 2320.79, "source": "Coingecko /simple/price sp500-xstock" },
+  "gap": { "sentence": "+11.8% in Indian rupee terms vs +8.0% in US dollar terms, because the Indian rupee weakened 3.5% against the dollar" },
+  "heldBy": { "count": 86302, "top10Pct": 64.8723 },
+  "cashOut": { "usd": 500, "receiveUsd": 500.85, "costPct": -0.17 }
 }
 ```
+
+The "+11.8% vs +8.0%" year is one shared calculation (`yearOf` in `lib/tm.ts`): a year of whole UTC days from two daily series, ending in one live point taken from a single `/simple/price` row that carries dollars and the local currency together. The home page, the quote, the gift page, the time machine and the cover all read it, so they cannot disagree. If the exchange rate that series implies is more than 1% away from the live one, the currency sentence is suppressed rather than shown wrong.
 
 ### Turn on sending (devnet)
 
@@ -124,7 +126,7 @@ Server only, through one client (`lib/cg.ts`): a request gate (4 in flight, 120 
 | `/rwas/{id}?tokens=true` | **A gate, and the source for the reference.** Candidates are the tokens Keepsake has reviewed (`lib/catalogue.ts`). A reviewed token the registry doesn't list for the asset is dropped. Solana tokens the registry lists that we haven't reviewed are shown on the receipt with the reason and never picked. Tokens issued by other companies on other chains feed the reference price. | `lib/choose.ts`, `lib/cgdata.ts` | 24 h |
 | `/rwas/markets` | The registry's asset-level price (all issuers, all chains), shown beside the reference as a cross-check. It is not in the median, because it includes the Solana tokens we are judging. | `lib/cgdata.ts` | 5 min |
 | `/coins/{id}` | The listing's mint and decimals, checked against the token we are about to use. | `lib/choose.ts` | 6 h |
-| `/coins/{id}/tickers?depth=true` | **Real depth**: for each token, the cost to move the price 2% on its own Solana pools (`cost_to_move_up/down_usd`, smaller side, summed; pairs where the token is only the quote side of another token's pool are not counted). This is the gate ("at least 50 times the gift") and the "what it would cost to cash out" number, not pool TVL. | `lib/cgdata.ts`, `lib/choose.ts` | 1 h |
+| `/coins/{id}/tickers?depth=true` | **Real depth**: for each token, the cost to move the price 2% on its own Solana pools (`cost_to_move_up/down_usd`, smaller side, summed; pairs where the token is only the quote side of another token's pool are not counted). This is the gate ("at least 20 times the gift, never under $2,500") and the "what it would cost to cash out" number, not pool TVL. | `lib/cgdata.ts`, `lib/choose.ts` | 1 h |
 | `/coins/solana/contract/{mint}` | The fake-token guard: which coin does Coingecko list at exactly this address, and is it a tokenized asset, a stablecoin or a ranked coin. | `lib/guard.ts` | 6 h |
 | `/onchain/networks/solana/tokens/{mint}/info` | GeckoTerminal's verification flag and score, and "held by N people" (holder count and the top-10 share). | `lib/market.ts`, `lib/cgdata.ts` | 24 h |
 
@@ -147,13 +149,14 @@ What Coingecko is *not* doing here: it does not decide who may hold what (issuer
 | **Instructions** | `create`, `deposit`, `accept`, `open`, `cancel`, `refund`, `close_pot`, `sweep_empty`, `close_chip`. A gift is a PDA at `["gift", claim_key]` whose vault only the one-time claim key can open, never before its unlock date. Pots add a Contribution PDA per guest. |
 | **Token coverage** | One code path for SPL Token and Token-2022, including the extensions on real xStocks, Ondo and PAXG: permanent delegate, pausable, transfer fee, scaled UI amount, transfer hook. |
 | **Tests** | 25 LiteSVM tests, with real mainnet SPYx, SPYon, PAXG, XAUt0 and USDC accounts as fixtures ([program/README.md](program/README.md)). |
+| **Escape hatch** | With the link key and any wallet keypair that holds a little SOL, `node scripts/open-gift.mjs --key <link key> --keypair <wallet.json>` opens a gift straight from the program, talking only to a Solana RPC node (no Keepsake site, API or relayer). Proven on devnet; see [docs/UPGRADE-AND-VERIFY.md](docs/UPGRADE-AND-VERIFY.md). |
 | **Security** | A critical bug (a decoy vault could close a gift while the real vault kept its tokens) was found in internal review and fixed in `6ace1c3`; see [SECURITY.md](SECURITY.md). Every vault-touching instruction now requires the canonical vault address. |
 | **Devnet proof** | A gift [created](https://explorer.solana.com/tx/ptzMAKsWmzA4b3Md34nzuEy6ebfkAohXBogjU1xJkZ5DCF6q3rhBDP87Nhxq2D5RgkBY6qwQ1JHWupRKwdvonFA?cluster=devnet) and [opened by claim key](https://explorer.solana.com/tx/3LB4pHZ349cfhnBtT8tvJDNENdNBPcS6t3K8QC3BiRN4XYyX3V9A24J3h1T5NNLvcz3VGjnKWiycRnnxyQGcRWXS?cluster=devnet) in the browser; every signature of the scripted round trip (single gift, pot, cancel, time capsule, pot cancel with refunds) is in [`program/devnet-roundtrip.json`](program/devnet-roundtrip.json). |
 | **Receipts on chain** | The receipt hash is written into the gift account at `create`, so the reasoning can't change afterwards. `/r/<hash>` recomputes the hash and compares it with the one stored on chain. |
 | **Blinks and Solana Pay** | Pot chip-ins and gift Blinks under `/api/actions/*`, discovery at `/actions.json`, a Solana Pay QR for chip-ins. See [docs/SOLANA.md](docs/SOLANA.md) for the map and a 60-second try-it for each. |
 | **Mainnet, read only** | Mint state (authorities, extensions, pause flag, UI multiplier) through RPC, and Jupiter swap quotes. Nothing is signed or sent on mainnet. |
 | **Relayer** | Pays fees and rent. It only co-signs transactions the server built, from an allowlist of programs. |
-| **Claim key** | Lives in the URL fragment, which never reaches the server. Gift pages send `no-referrer` and a strict CSP. |
+| **Claim key** | Lives in the URL fragment, which never reaches the server. Gift pages send `no-referrer` and are served with a content security policy that restricts where they can connect (it still allows inline scripts and the Privy sign-in code, so it is not a strong barrier). The page code is something you trust. |
 
 ---
 
@@ -164,7 +167,7 @@ Captured from the live app (https://keepsake-seven-nu.vercel.app) in practice mo
 | | |
 |---|---|
 | ![Landing page](docs/screens/home.png) | ![Send a gift, step 1 of 7](docs/screens/send.png) |
-| The landing page | Sending: seven short steps, a live preview and the price pick |
+| The landing page | Sending: five short steps, a live preview and the price pick |
 | ![The gift time machine](docs/screens/time-machine.png) | ![A sealed gift as the person receives it](docs/screens/gift-open.png) |
 | The gift time machine: what a gift from a date up to a year ago is worth today, no wallet | A sealed gift, shown in the recipient's currency |
 | ![A receipt](docs/screens/receipt.png) | |
@@ -192,7 +195,7 @@ tests/               vitest: scaled UI amounts, the pick, the reference, depth, 
 
 - Devnet and practice tokens. A gift made here is not money.
 - Gifts are $5 to $100 during the beta. Where tokenized stocks aren't offered (for example the US and UK), a stock gift becomes gold; that rule is self-declared by the recipient, with no KYC, and isn't legal advice.
-- Depth is read from the first 100 Coingecko tickers by volume, so a very small venue can be missed, and a token Coingecko lists no Solana market for (SPYon today) can't be measured, so it is left out rather than called thin. Reference prices from other issuers can lag when those tokens trade thinly; sources more than 10% from the median are dropped and the receipt says so.
+- Depth is read from the first 100 Coingecko tickers by volume, so a very small venue can be missed, and a token Coingecko lists no Solana market for (SPYon today) shows as "No Solana market data": it can't be measured, so it is left out rather than called thin. Reference prices from other issuers can lag when those tokens trade thinly; sources more than 10% from the median are dropped and the receipt says so.
 - Price history is price only: it does not include dividend accrual that scaled-UI tokens carry in their multiplier.
 
 ## Security

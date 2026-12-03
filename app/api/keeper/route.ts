@@ -1,6 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { runKeeper } from "@/lib/solana/keeper";
 import { fail, ok } from "@/lib/api";
+import { prewarm } from "@/lib/warm";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -13,5 +14,7 @@ export async function POST(req: Request) {
   const got = req.headers.get("x-admin-token") || "";
   const a = Buffer.from(want), b = Buffer.from(got);
   if (!want || a.length !== b.length || !timingSafeEqual(a, b)) return fail("Not allowed", 403);
-  return ok(await runKeeper());
+  const out = await runKeeper();
+  const warm = await prewarm().catch(() => ({ warmed: 0, failed: 0 }));
+  return ok({ ...out, warm });
 }

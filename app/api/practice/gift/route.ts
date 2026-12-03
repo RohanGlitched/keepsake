@@ -1,5 +1,6 @@
 import { PublicKey, Transaction } from "@solana/web3.js";
 import { choose } from "@/lib/choose";
+import { guard } from "@/lib/guard";
 import { basketById, PRACTICE } from "@/lib/catalogue";
 import { basketFor } from "@/lib/eligibility";
 import { countryName } from "@/lib/fiat";
@@ -41,6 +42,11 @@ export async function POST(req: Request) {
   if (!p) return fail("This box isn't available in practice mode yet.");
   const [pick, book] = await Promise.all([choose(eff.id, usd, country), getPriceBook()]);
   if (!pick || !pick.receipt.chosen) return fail("There's no token we'd recommend for this gift right now. Try again in a minute.", 503);
+  const chosenRow = pick.receipt.rows.find((r) => r.symbol === pick.receipt.chosen);
+  if (chosenRow) {
+    const g = await guard(chosenRow.mint).catch(() => null);
+    if (!g || g.verdict !== "real") return fail(g ? `We stopped this gift: ${g.headline}. Nothing was wrapped.` : "We couldn't check the token against Coingecko right now, so nothing was wrapped. Try again in a minute.", g ? 422 : 503);
+  }
   const pricedAs = pick.receipt.rows.find((r) => r.symbol === pick.receipt.chosen)?.cgId ?? p.mirrors;
   const priceUsd = priceIn(book, pricedAs, "usd");
   if (!priceUsd) return fail("Live prices are unavailable right now. Try again in a minute.", 503);

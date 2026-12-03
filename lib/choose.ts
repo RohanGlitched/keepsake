@@ -28,6 +28,10 @@ export type Receipt = {
   refCrossCheck?: { kind: string; label: string; usd: number } | null;
   /** v2: the reference rests on one source only (bitcoin, euros, dollars). */
   refSingleSource?: boolean;
+  /** v2: how far apart the independent reference sources are, percent. */
+  refSpreadPct?: number;
+  /** v2: set when no token passes only because Solana depth is too thin for this gift size: the size that would work now. */
+  capUsd?: number | null;
   /** v2: the depth floor the pick applied, USD. */
   depthFloorUsd?: number;
   rule: string;
@@ -139,7 +143,7 @@ export async function chooseDetailed(basketId: string, amountUsd: number, countr
     return { status: "data-unavailable", message: "Coingecko didn't answer, so there is no live pick right now. Try again in a minute." };
   }
   const noSwap = b.candidates.every((c) => c.mint === USDC_MINT);
-  const d = decide(facts, ref.refUsd, { noSwap, amountUsd: amt });
+  const d = decide(facts, ref.refUsd, { noSwap, amountUsd: amt, spreadPct: ref.spreadPct });
   const receipt: Receipt = {
     v: 2,
     basket: b.id,
@@ -152,10 +156,12 @@ export async function chooseDetailed(basketId: string, amountUsd: number, countr
     refThin: ref.thin,
     refCrossCheck: ref.crossCheck,
     refSingleSource: ref.singleSource,
+    refSpreadPct: Math.round(ref.spreadPct * 100) / 100,
+    capUsd: d.capUsd,
     depthFloorUsd: d.depthFloorUsd,
     rule: d.rule,
     chosen: d.chosen?.symbol ?? null,
-    line: oneLine(d, amt, b.short),
+    line: oneLine(d, amt, b.short) + (ref.thin && !ref.singleSource ? " Too few independent sources for the reference, so the cost figure is only indicative." : ""),
     rows: d.rows,
     endpoints: ENDPOINTS,
   };

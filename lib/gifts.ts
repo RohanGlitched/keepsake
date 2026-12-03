@@ -1,5 +1,5 @@
 import "server-only";
-import { basketById, BASKETS, PRACTICE, type AssetFamily } from "./catalogue";
+import { basketById, BASKETS, PRACTICE, practiceByMint, type AssetFamily } from "./catalogue";
 import { getChart, getPriceBook, getRange, lttb, priceIn } from "./market";
 import { rawToUi } from "./amount";
 import { readGift, vaultBalance, listChips } from "./solana/relayer";
@@ -47,6 +47,12 @@ export type GiftView = {
     usd: { then: number | null; now: number | null; pct: number | null };
     fiat: { code: string; then: number | null; now: number | null; pct: number | null };
   };
+  /**
+   * What the vault actually holds, so the page never calls a practice token real. `kind: "practice"` means a devnet stand-in
+   * (symbol pSPY) for `standsInFor` (SPYx, the real token the gift is priced as and `heldBy`/`cashOut` describe).
+   * Suggested copy: "Practice token pSPY, standing in for SPYx (real: held by 86,309)".
+   */
+  token: { kind: "practice" | "real" | "sample"; symbol: string; standsInFor: string | null; standsInForName: string | null };
   /** How many people hold the real token the gift is priced as (mainnet, Coingecko onchain), or null. */
   heldBy: { count: number | null; top10Pct: number | null; symbol: string } | null;
   /** "If this were real, selling today gives about X after costs": a read-only Jupiter sell quote for the gift's value, or null. */
@@ -126,13 +132,18 @@ async function build(meta: GiftMeta, account: GiftAccount | null, fiat: string, 
     mainnet && nowUsd && nowUsd > 0
       ? readMints([mainnet.mint]).then((m) => cashOutCost(mainnet.mint, mainnet.decimals, m[mainnet.mint]?.multiplier ?? 1, pNowUsd, nowUsd)).catch(() => null)
       : null,
-    hourlyHistory(meta.mirrors, fiat, Math.min(7, Math.max(2, Math.ceil(ageHours / 24) + 1))).catch(() => null),
+    hourlyHistory(meta.mirrors, fiat, 7).catch(() => null),
   ]);
   const y0 = year.points[0]?.[1];
   const y0u = yearUsd ? yearUsd.points[0]?.[1] : y0;
   const yearAgo =
     y0 && pNow && valueAtGift
-      ? { value: valueAtGift * (pNow / y0), pctFiat: (pNow / y0 - 1) * 100, pctUsd: y0u && pNowUsd ? (pNowUsd / y0u - 1) * 100 : null }
+      ? (() => {
+          // The shared year figures (lib/tm.ts yearOf, through fiatGap) so every page shows the same percentage.
+          const pf = gap?.yearPctFiat ?? (pNow / y0 - 1) * 100;
+          const pu = gap?.yearPctUsd ?? (y0u && pNowUsd ? (pNowUsd / y0u - 1) * 100 : null);
+          return { value: valueAtGift * (1 + pf / 100), pctFiat: pf, pctUsd: pu };
+        })()
       : null;
 
   let state: GiftState;
@@ -165,6 +176,9 @@ async function build(meta: GiftMeta, account: GiftAccount | null, fiat: string, 
     ageHours,
     baseline: senderUsd != null ? "sender" : "series",
     since: sinceBlock,
+    token: sample ? { kind: "sample", symbol: meta.symbol, standsInFor: null, standsInForName: null } : practiceByMint(meta.mint) || meta.cluster === "devnet"
+      ? { kind: "practice", symbol: meta.symbol, standsInFor: mainnet?.symbol ?? null, standsInForName: mainnet?.name ?? null }
+      : { kind: "real", symbol: meta.symbol, standsInFor: null, standsInForName: null },
     heldBy: mainnet && holders ? { count: holders.count, top10Pct: holders.top10Pct, symbol: mainnet.symbol } : null,
     cashOut: mainnet && cash
       ? { symbol: mainnet.symbol, sellUsd: cash.usd, receiveUsd: cash.receiveUsd, receiveFiat: fxNow != null ? cash.receiveUsd * fxNow : null, costPct: cash.costPct, route: cash.route, fetchedAt: cash.fetchedAt }

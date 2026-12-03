@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { decide, oneLine, depthFloor, type Facts } from "@/lib/pick";
 import { buildReference, depthOf, fiatGapOf } from "@/lib/cgmath";
 import type { Ticker } from "@/lib/market";
+import { buildSeries, yearOf, tmCompute } from "@/lib/tm";
 
 const base = (o: Partial<Facts>): Facts => ({
   symbol: "A", name: "A", cgId: "a", mint: "m", issuer: "i", decimals: 8, program: "token-2022", vetted: true, termsPublished: true, eligible: true, paused: false,
@@ -34,9 +35,30 @@ describe("data-driven pick", () => {
     const mid = base({ symbol: "PAXG", mint: "p", fillUsd: 3743, depthUsd: 4_400 });
     const deep = base({ symbol: "XAUt0", mint: "t", fillUsd: 3750, depthUsd: 21_000 });
     expect(depthFloor(25)).toBe(2_500);
-    expect(depthFloor(100)).toBe(5_000);
-    expect(decide([mid, deep], 3739, { amountUsd: 25 }).chosen?.symbol).toBe("PAXG");
-    expect(decide([mid, deep], 3739, { amountUsd: 100 }).chosen?.symbol).toBe("XAUt0");
+    expect(depthFloor(100)).toBe(2_500);
+    expect(depthFloor(300)).toBe(6_000);
+    expect(decide([mid, deep], 3739, { amountUsd: 100 }).chosen?.symbol).toBe("PAXG");
+    expect(decide([mid, deep], 3739, { amountUsd: 300 }).chosen?.symbol).toBe("XAUt0");
+  });
+
+  it("never dead-ends: when only thin depth blocks a gift it says how big a gift works now", () => {
+    const only = base({ symbol: "PAXG", mint: "p", fillUsd: 3743, depthUsd: 4_459 });
+    const d = decide([only], 3739, { amountUsd: 300 });
+    expect(d.chosen).toBeNull();
+    expect(d.capUsd).toBe(222);
+    expect(oneLine(d, 300, "gold")).toMatch(/up to \$222/);
+    expect(oneLine(d, 300, "gold")).not.toMatch(/paused/);
+  });
+
+  it("calls a tie when the reference sources disagree more than the winning margin", () => {
+    const a = base({ symbol: "PAXG", mint: "p", fillUsd: 3743.2, depthUsd: 4_500 });
+    const b = base({ symbol: "XAUt0", mint: "t", fillUsd: 3746.0, depthUsd: 17_000 });
+    const noSpread = decide([a, b], 3749, { amountUsd: 25, spreadPct: 0 });
+    expect(noSpread.chosen?.symbol).toBe("PAXG");
+    const wide = decide([a, b], 3749, { amountUsd: 25, spreadPct: 1.3 });
+    expect(wide.chosen?.symbol).toBe("XAUt0");
+    expect(wide.tied).toBe(true);
+    expect(oneLine(wide, 25, "gold")).toMatch(/Too close to call/);
   });
 
   it("uses Coingecko's registry as a gate", () => {
@@ -163,5 +185,47 @@ describe("currency gap", () => {
   it("has no sentence for dollars", () => {
     const s: [number, number][] = [[0, 100], [1, 110]];
     expect(fiatGapOf("usd", "US dollar", s, s).sentence).toBeNull();
+  });
+});
+
+describe("time machine series (R3: one aligned series, one live point)", () => {
+  const D = 86_400_000;
+  const t0 = Date.UTC(2025, 11, 4);
+  const days = (n: number) => Array.from({ length: n }, (_, i) => t0 + i * D);
+  it("drops today's partial day, ends on the live point and keeps the implied rate at about the real one", () => {
+    const ts = days(10);
+    const usd: [number, number][] = ts.map((t, i) => [t, 100 + i]);
+    const inr: [number, number][] = ts.map((t, i) => [t, (100 + i) * 92.5]);
+    const nowT = ts[9] + 10 * 3600_000; // 10:00 UTC on the last day; that day's 00:00 point is partial and must go
+    const s = buildSeries("sp", "inr", inr, usd, { t: nowT, local: 109.5 * 93, usd: 109.5 }, 0, false);
+    expect(s.times.length).toBe(10); // 9 whole days + now
+    expect(s.times[s.times.length - 1]).toBe(nowT);
+    const fx = s.local[9] / s.usd[9];
+    expect(fx).toBeCloseTo(93, 6); // the live rate, not 106 from mixing instants
+    expect(s.rateOk).toBe(true);
+    expect(yearOf(s)!.pctUsd).toBeCloseTo((109.5 / 100 - 1) * 100, 6);
+  });
+  it("suppresses the currency sentence when the implied rate is more than 1% off the live one", () => {
+    const ts = days(10);
+    const usd: [number, number][] = ts.map((t) => [t, 100]);
+    const inr: [number, number][] = ts.map((t) => [t, 100 * 106]); // series implies 106 per dollar
+    const s = buildSeries("btc", "inr", inr, usd, { t: ts[9] + 3600_000, local: 100 * 93, usd: 100 }, 0, false);
+    expect(s.rateOk).toBe(false);
+    expect(tmCompute(s, 0, 1000, "rupee").gap).toBeNull();
+  });
+});
+
+describe("same-issuer sources are not independent", () => {
+  it("skips other-chain tokens by the issuer of a candidate", async () => {
+    const { otherIssuerTokens } = await import("@/lib/cgdata");
+    const t = (id: string, symbol: string, issuer: string) => ({ id, symbol, name: id, platforms: { ethereum: "0x1" }, issuer_details: { id: issuer, name: issuer } });
+    const r = otherIssuerTokens([t("tether-gold", "XAUT", "Tether"), t("pax-gold-eth", "PAXG", "Paxos Trust Company"), t("dgld", "DGLD", "Digital Gold Ltd")], new Set(), ["Tether", "Paxos"]);
+    expect(r.tokens.map((x) => x.symbol)).toEqual(["DGLD"]);
+    expect(r.sameIssuerSkipped).toEqual(["XAUT", "PAXG"]);
+  });
+  it("flags a reference with fewer than three independent sources", () => {
+    const r = buildReference({ family: "gold", aggregateUsd: null, others: [{ label: "A", usd: 3740 }], btcUsd: 52_000, btcXau: 13.9, btcEur: null });
+    expect(r.thin).toBe(true);
+    expect(r.method).toMatch(/too few independent sources/);
   });
 });
