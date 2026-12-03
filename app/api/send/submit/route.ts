@@ -21,6 +21,12 @@ export async function POST(req: Request) {
   if (!b?.gift || !b.tx) return fail("Bad request");
   const build = await recallBuild(b.gift);
   if (!build) return fail("This gift took too long to wrap. Start again; nothing was sent.");
+  // The record is only ever written for the transaction we built for this gift, and never over a gift that already has one.
+  let same = false;
+  try { same = messageHash(b.tx) === build.msgHash; } catch { /* malformed tx */ }
+  if (!same) return fail("That isn't the transaction we prepared for this gift, so nothing was sent.", 400);
+  const existing = await store.getGift(b.gift).catch(() => null);
+  if (existing?.createSig) return fail("This gift already exists.", 409);
   let sig: string;
   try {
     sig = await relayClientSigned(b.tx);

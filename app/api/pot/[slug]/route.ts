@@ -90,7 +90,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ slug: string }
     if (rawToUi(total, p.decimals, pr.multiplier) * pu + usd > 1000) return fail("This pot is at its $1,000 beta cap.");
     const { raw } = await practiceRaw(pot.basket, usd, pu);
     const built = await buildChip({ gift: pot.gift, contributor: b.contributor, basket: pot.basket, amountRaw: raw });
-    await cacheSet("chip", `${slug}:${b.contributor}`, { usd, raw: raw.toString(), name: (b.name || "A guest").slice(0, 40), note: (b.note || "").slice(0, 140), country: (b.country || "").slice(0, 2) });
+    await cacheSet("chip", `${slug}:${b.contributor}`, { usd, raw: raw.toString(), name: (b.name || "A guest").slice(0, 40), note: (b.note || "").slice(0, 140), country: (b.country || "").slice(0, 2), msgHash: messageHash(built.tx) });
     return ok({ tx: built.tx, chip: built.chip });
   }
   if (b.action === "submit") {
