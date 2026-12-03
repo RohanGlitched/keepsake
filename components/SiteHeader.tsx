@@ -9,6 +9,7 @@ import ThemeToggle from "./ThemeToggle";
 export const NAV = [
   { href: "/#how", label: "How it works" },
   { href: "/#passes", label: "Gifts" },
+  { href: "/time-machine", label: "Time machine" },
   { href: "/#pots", label: "Group pots" },
   { href: "/safety", label: "Safety" },
   { href: "/pricing", label: "Pricing" },

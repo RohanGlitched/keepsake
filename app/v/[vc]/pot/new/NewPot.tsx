@@ -22,7 +22,8 @@ export default function NewPot({ country }: { country: string }) {
   const [seal, setSeal] = useState(false);
   const [basket, setBasket] = useState("gold");
   const [goal, setGoal] = useState("");
-  const [listed, setListed] = useState(true);
+  const [listed, setListed] = useState(false);
+  const [touched, setTouched] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -108,7 +109,7 @@ export default function NewPot({ country }: { country: string }) {
     <div className="stack" style={{ gap: 18 }}>
       <div className="field">
         <label htmlFor="names">Whose pot is it?</label>
-        <input id="names" className="input" value={names} maxLength={60} onChange={(e) => setNames(e.target.value)} placeholder="Priya & Arjun" />
+        <input id="names" className="input" value={names} maxLength={60} onChange={(e) => setNames(e.target.value)} onBlur={() => names && setTouched(true)} placeholder="Priya & Arjun" />
       </div>
       <div className="field">
         <span className="label">Occasion</span>
@@ -138,15 +139,15 @@ export default function NewPot({ country }: { country: string }) {
       </div>
       <label className="fl-check">
         <input type="checkbox" checked={listed} onChange={(e) => setListed(e.target.checked)} />
-        <span>Show this pot on the Keepsake home page</span>
+        <span>List this pot on the Keepsake home page. Anyone could then see the names and every guest&apos;s note. Off keeps it to people with the link.</span>
       </label>
       <IssuerNote />
       {err && <div className="fl-error" role="alert"><p>{err}</p></div>}
-      {why && !busy && <p className="fl-why" role="status">{why}</p>}
+      {why && touched && !busy && <p className="fl-why" role="status">{why}</p>}
       <div className="stack" style={{ gap: 10 }}>
-        <button className="btn btn-primary btn-lg" disabled={!ready || !!busy} onClick={() => create("device")}>{busy ?? "Open the pot"}</button>
+        <button className="btn btn-primary btn-lg" aria-disabled={!ready || !!busy} onClick={() => { if (!ready) { setTouched(true); return; } if (!busy) create("device"); }}>{busy ?? "Open the pot"}</button>
         <p className="small fl-faint">{PRACTICE_LINE} A practice wallet is made in this browser to run the pot.</p>
-        {hasPhantom() && !busy && <Details title="I have my own Solana wallet"><button className="btn btn-quiet" disabled={!ready} onClick={() => create("phantom")}>Use Phantom (set to the test network)</button></Details>}
+        {hasPhantom() && !busy && <Details title="I have my own Solana wallet"><button className="btn btn-quiet" aria-disabled={!ready} onClick={() => { if (!ready) { setTouched(true); return; } create("phantom"); }}>Use Phantom (set to the test network)</button></Details>}
       </div>
     </div>
   );

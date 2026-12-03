@@ -49,7 +49,7 @@ export default function About() {
             Keepsake is a prototype made for the Long Tail hackathon, Consumer track, run by Coingecko and Superteam. It is in practice mode on purpose.
           </SectionHead>
           <ol className="k-tsteps">
-            <li><b>Sign in with email for the person opening.</b><span>Replaces the wallet kept in the browser, so a gift survives a cleared phone.</span></li>
+            <li><b>Sign-in proven on real devices.</b><span>Google and email sign-in is offered today, with skip-and-keep-on-this-phone as the fallback. Before real money it needs a full test on many phones.</span></li>
             <li><b>Lock or share the upgrade key.</b><span>Before any real money, the program stops being changeable by one key.</span></li>
             <li><b>A real purchase.</b><span>Practice mode mints a look-alike token. Mainnet buys the real one at the best live price.</span></li>
             <li><b>An outside review.</b><span>A security review of the program before mainnet.</span></li>

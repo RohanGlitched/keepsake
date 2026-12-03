@@ -24,7 +24,7 @@ export default async function MePage({ params }: { params: Promise<{ vc: string 
         <div className="col stack">
           <h2>Why only this browser</h2>
           <p className="muted">A gift link holds the key that opens the gift, and Keepsake never sees that part. So the list of your links lives here, on this device, and nowhere else. If you clear your browser data, the gifts are still safe on chain: the person holding the link can still open them, and you can still cancel an unopened gift from the same practice wallet.</p>
-          <p className="muted">When sign-in with email arrives, your sent gifts will follow you between devices. The links themselves still won&apos;t be stored by us.</p>
+          <p className="muted">Sending does not need an account yet, so this list stays on this device. The links themselves are never stored by us.</p>
         </div>
       </section>
     </>

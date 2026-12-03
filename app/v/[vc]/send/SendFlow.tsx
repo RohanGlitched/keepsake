@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { deviceWallet, hasPhantom, phantomWallet, short, type GiftWallet } from "@/lib/wallet";
 import { COUNTRIES, countryName, fiatForCountry, fiatName, formatFiat } from "@/lib/fiat";
 import { formatTokenAmount } from "@/lib/amount";
@@ -18,11 +18,12 @@ import "@/components/flows/flows.css";
 type B = { id: string; plain: string; short: string; family: AssetFamily; price: number | null; practice: boolean };
 type Quote = {
   basket: string; requested: string; eligibility: { ok: boolean; reason?: string; swapTo?: string }; chosen: string | null; line: string | null; receiptHash: string | null;
-  tokenAmount: number | null; fees: { feeUsd: number; postageUsd: number; totalUsd: number }; recipientFiat: { code: string; rate: number | null; amount: number | null };
+  status?: string; message?: string | null;
+  tokenAmount: number | null; fees: { feeUsd: number; postageUsd: number; totalUsd: number }; recipientFiat?: { code: string; rate: number | null; amount: number | null };
   practice: { available: boolean; symbol?: string };
 };
 
-const STEPS = ["Occasion", "What", "How much", "Who", "Card", "When", "Wrap"];
+const STEPS = ["Gift", "Who", "Card", "When", "Wrap"];
 const FIN = ["sp", "gold", "nv"] as const;
 const FIN_COLOR: Record<string, string> = { sp: "#2a47c9", gold: "#e7c56f", btc: "#ff9a2b", nv: "#2fc592", cash: "#1fa3b5" };
 const FIN_BG: Record<string, string> = {
@@ -50,6 +51,10 @@ export default function SendFlow({ baskets, fiat, country, rate, initialBasket }
   const [progress, setProgress] = useState<Step | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [done, setDone] = useState<Wrapped | null>(null);
+  const h1Ref = useRef<HTMLHeadingElement>(null);
+  const moved = useRef(false);
+  // Move focus to the new step's heading, so keyboard and screen-reader users land where the content is.
+  useEffect(() => { if (moved.current) h1Ref.current?.focus(); }, [step, done]);
 
   useEffect(() => setPhantom(hasPhantom()), []);
 
@@ -68,7 +73,13 @@ export default function SendFlow({ baskets, fiat, country, rate, initialBasket }
     setQErr(null);
     const t = setTimeout(() => {
       fetch(`/api/quote?basket=${basket}&usd=${usd.toFixed(2)}&country=${rc}&fiat=${fiat}&rfiat=${rfiat}`)
-        .then(async (r) => { const j = await r.json(); if (!r.ok) throw new Error(j.error); setQuote(j); })
+        .then(async (r) => {
+          const j = await r.json();
+          if (!r.ok) throw new Error(j.error);
+          // "no-token", "key-missing" and "data-unavailable" carry no price: say so instead of going on without one.
+          if (j.status && j.status !== "ok" && j.status !== "blocked") { setQuote(null); setQErr(j.message || "Live prices are not available right now, so a gift cannot be priced. Try again in a minute."); return; }
+          setQuote(j);
+        })
         .catch((e) => setQErr(e.message || "Live prices are unavailable right now."));
     }, 350);
     return () => clearTimeout(t);
@@ -76,19 +87,19 @@ export default function SendFlow({ baskets, fiat, country, rate, initialBasket }
 
   const unlockTs = useMemo(() => (seal && sealDate ? Math.floor(Date.parse(sealDate + "T00:00:00Z") / 1000) : 0), [seal, sealDate]);
   const eligible = !!quote && (quote.eligibility.ok || !!quote.eligibility.swapTo);
-  const checks: boolean[] = [true, true, amountOk && !!quote, name.trim().length > 0 && eligible, !usePass || !passphraseProblem(pass), !seal || unlockTs > Date.now() / 1000, true];
+  const checks: boolean[] = [amountOk && !!quote && quote.status !== "blocked", name.trim().length > 0 && eligible, !usePass || !passphraseProblem(pass), !seal || unlockTs > Date.now() / 1000, true];
   const canNext = checks[step];
   const range = `${formatFiat(Math.ceil(5 * (rate ?? 1)), fiat)} to ${formatFiat(Math.floor(100 * (rate ?? 1)), fiat)}`;
   // Why Continue is off, in words, right above the button.
   const why: (string | null)[] = [
-    null, null,
     amountOk ? (quote ? null : qErr ?? "Getting a live price. This takes a second.") : `Pick an amount from ${range}. Gifts are limited to that range while Keepsake is in beta.`,
-    !name.trim() ? "Type their first name to go on. It is written on the gift tag." : quote && !eligible ? quote.eligibility.reason ?? "This gift cannot go to that country." : !quote ? "Checking what can be sent there." : null,
+    !name.trim() ? "Type their first name to go on. It is written on the gift tag." : quote && !eligible ? quote.eligibility.reason ?? "This gift cannot go to that country." : !quote ? qErr ?? "Checking what can be sent there." : null,
     usePass ? passphraseProblem(pass) : null,
     seal && !(unlockTs > Date.now() / 1000) ? "Pick a date after today, or choose Right away." : null,
     null,
   ];
   const reason = canNext ? null : why[step];
+  const go = (n: number) => { moved.current = true; setStep((x) => Math.max(0, Math.min(STEPS.length - 1, x + n))); };
 
   const wrap = async (kind: "device" | "phantom") => {
     setErr(null);
@@ -108,6 +119,14 @@ export default function SendFlow({ baskets, fiat, country, rate, initialBasket }
 
   if (done) return <Done d={done} name={name} wallet={wallet} />;
 
+  const miniAmt = amountOk ? formatFiat(quote?.recipientFiat?.amount != null && rfiat === fiat ? quote.recipientFiat.amount : Number(amount), fiat) : "—";
+  const mini = (
+    <div className="fl-mini" aria-hidden="true" style={{ ["--mc" as string]: (FIN_BG[asset] ?? FIN_COLOR[asset]) }}>
+      <i style={{ background: (FIN_BG[asset] ?? FIN_COLOR[asset]) }} />
+      <span><b>{miniAmt}</b> of {quote?.eligibility.swapTo ? "gold" : b.short}</span>
+      <span className="s">{name ? `for ${name}` : "for someone special"}{quote ? `, you pay ${formatFiat(quote.fees.totalUsd * (rate ?? 1), fiat)}` : ""}</span>
+    </div>
+  );
   const rail = (
     <aside className="fl-rail" aria-label="Gift summary">
       <div className={`pass ${ASSET_META[asset].fin}`} role="img" aria-label={`Preview of the gift pass for ${who}`}>
@@ -118,25 +137,26 @@ export default function SendFlow({ baskets, fiat, country, rate, initialBasket }
         <div className="pass-bot">
           <div>
             <div className="pass-for">{name ? `For ${name}` : "For someone special"}</div>
-            <div className="pass-amt" style={{ ["--s" as string]: "0.9" }}>{amountOk ? formatFiat(Number(amount), fiat) : "—"}</div>
+            <div className="pass-amt" style={{ ["--s" as string]: "0.9" }}>{amountOk ? formatFiat(quote?.recipientFiat?.amount != null && rfiat === fiat ? quote.recipientFiat.amount : Number(amount), fiat) : "—"}</div>
           </div>
           <div className="pass-side">{seal && unlockTs > 0 ? <>Opens<small>{new Date(unlockTs * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })}</small></> : <>{occ.label}</>}</div>
         </div>
       </div>
       <div className="fl-card">
-        <p className="muted">of {quote?.eligibility.swapTo ? "gold" : b.short}{name ? `, for ${name}` : ""}</p>
+        <h2 style={{ fontSize: 18 }}>What you pay</h2>
+        <p className="muted">{amountOk ? `${formatFiat(Number(amount), fiat)} of ${quote?.eligibility.swapTo ? "gold" : b.short}` : "Pick an amount"}{name ? `, for ${name}` : ""}</p>
         {quote ? (
           <dl className="fl-kv">
             <dt>Keepsake fee</dt><dd>{formatFiat(quote.fees.feeUsd * (rate ?? 1), fiat)}</dd>
-            <dt>Delivery charge</dt><dd>{formatFiat(quote.fees.postageUsd * (rate ?? 1), fiat)}</dd>
+            <dt>Delivery (network) charge</dt><dd>{formatFiat(quote.fees.postageUsd * (rate ?? 1), fiat)}</dd>
             <dt><strong>You pay</strong></dt><dd><strong>{formatFiat(quote.fees.totalUsd * (rate ?? 1), fiat)}</strong></dd>
-            <dt>{name || "They"} will see</dt><dd>about {formatFiat(quote.recipientFiat.amount, rfiat)}</dd>
+            <dt>{name || "They"} will see</dt><dd>{quote.recipientFiat?.amount != null ? `about ${formatFiat(quote.recipientFiat.amount, rfiat)}` : "a live price once it is wrapped"}</dd>
           </dl>
         ) : (
           <p className="small fl-faint">{amountOk ? "Getting a live price…" : "Choose an amount to see the cost."}</p>
         )}
         <p className="small fl-faint">{PRACTICE_LINE} The fee and delivery charge show what the real version will cost.</p>
-        <p className="small fl-faint">{PLAIN.postage}</p>
+        <p className="small fl-faint">Fee: {PLAIN.fee.replace("Keepsake's fee: ", "")} Delivery: {PLAIN.postage}</p>
       </div>
       {quote?.line && (
         <div className="fl-card">
@@ -156,31 +176,34 @@ export default function SendFlow({ baskets, fiat, country, rate, initialBasket }
     <div className="fl-send">
       <div className="min0 stack" style={{ gap: 20 }}>
         <CapabilityBanner />
+        {mini}
         <div className="stack" style={{ gap: 8 }}>
           <ol className="fl-steps" aria-label="Steps">
             {STEPS.map((s, i) => <li key={s} data-done={i < step} aria-current={i === step ? "step" : undefined}>{s}</li>)}
           </ol>
-          <span className="fl-stepname">Step {step + 1} of {STEPS.length}: {STEPS[step]}</span>
+          <span className="fl-stepname" role="status" aria-live="polite">Step {step + 1} of {STEPS.length}: {STEPS[step]}</span>
         </div>
         <div className="stack" style={{ gap: 20 }}>
           {step === 0 && (
             <>
-              <h1>What&apos;s the occasion?</h1>
-              <div className="chips" role="group" aria-label="Occasion">
-                {OCCASIONS.map((o) => <button key={o.id} className="chip" aria-pressed={occasion === o.id} onClick={() => setOccasion(o.id)}>{o.label}</button>)}
+              <h1 ref={h1Ref} tabIndex={-1}>What would you like to give?</h1>
+              <div className="field">
+                <label htmlFor="amt">How much, in {fiatName(fiat)}</label>
+                <div className="money-input">
+                  <input id="amt" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ""))} aria-describedby="amt-hint" />
+                  <span className="cur">{fiat.toUpperCase()}</span>
+                </div>
+                <span id="amt-hint" className="hint">{amountOk ? `That is $${usd.toFixed(2)}. ` : ""}Gifts are {range} during the beta.</span>
               </div>
-              <p className="muted">You send a link by message, or print a card. Whoever opens it sees the gift in their own money. They need to know nothing about crypto.</p>
-            </>
-          )}
-          {step === 1 && (
-            <>
-              <h1>What would you like to give?</h1>
-              <ul className="fl-pick">
+              <div className="chips" role="group" aria-label="Quick amounts">
+                {[10, 25, 50, 100].map((u) => <button key={u} className="chip" aria-pressed={Math.abs(usd - u) < 0.5} onClick={() => setAmount(String(Math.round(u * (rate ?? 1))))}>{formatFiat(Math.round(u * (rate ?? 1)), fiat)}</button>)}
+              </div>
+              <ul className="fl-pick" aria-label="What to give">
                 {baskets.map((x) => {
                   const a = assetForBasket(x.id);
                   return (
                     <li key={x.id}>
-                      <button aria-pressed={basket === x.id} onClick={() => setBasket(x.id)} disabled={!x.practice} style={{ ["--fin" as string]: FIN_COLOR[a] }}>
+                      <button aria-pressed={basket === x.id} aria-disabled={!x.practice} onClick={() => x.practice && setBasket(x.id)} style={{ ["--fin" as string]: FIN_COLOR[a] }}>
                         <span className="t">{x.plain}</span>
                         <span className="s">{x.practice ? `Live price ${formatFiat(x.price, fiat)} a unit` : "Not in the practice version yet"}</span>
                       </button>
@@ -191,28 +214,12 @@ export default function SendFlow({ baskets, fiat, country, rate, initialBasket }
               <p className="attr">Live prices. <a href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">Data provided by Coingecko</a></p>
             </>
           )}
-          {step === 2 && (
+          {step === 1 && (
             <>
-              <h1>How much?</h1>
-              <div className="field">
-                <label htmlFor="amt">Amount in {fiatName(fiat)}</label>
-                <div className="money-input">
-                  <input id="amt" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ""))} aria-describedby="amt-hint" />
-                  <span className="cur">{fiat.toUpperCase()}</span>
-                </div>
-                <span id="amt-hint" className="hint">{amountOk ? `That is $${usd.toFixed(2)}. ` : ""}Gifts are {range} during the beta.</span>
-              </div>
-              <div className="chips">
-                {[10, 25, 50, 100].map((u) => <button key={u} className="chip" aria-pressed={Math.abs(usd - u) < 0.5} onClick={() => setAmount(String(Math.round(u * (rate ?? 1))))}>{formatFiat(Math.round(u * (rate ?? 1)), fiat)}</button>)}
-              </div>
-            </>
-          )}
-          {step === 3 && (
-            <>
-              <h1>Who is it for?</h1>
+              <h1 ref={h1Ref} tabIndex={-1}>Who is it for?</h1>
               <div className="field">
                 <label htmlFor="nm">Their first name</label>
-                <input id="nm" className="input" value={name} onChange={(e) => setName(e.target.value.slice(0, 40))} placeholder="Maya" autoComplete="off" />
+                <input id="nm" className="input" value={name} onChange={(e) => setName(e.target.value.slice(0, 40))} placeholder="For example, Maya" autoComplete="off" />
                 <span className="hint">It goes on the gift tag. It is scrambled so only someone with the link can read it.</span>
               </div>
               <div className="field">
@@ -220,14 +227,21 @@ export default function SendFlow({ baskets, fiat, country, rate, initialBasket }
                 <select id="rc" className="select" value={rc} onChange={(e) => setRc(e.target.value)}>
                   {countries.map((c) => <option key={c.code} value={c.code}>{c.name} ({fiatName(fiatForCountry(c.code))})</option>)}
                 </select>
-                <span className="hint" role="status">{who === "them" ? "They" : name.trim()} will see the gift in {fiatName(rfiat)}, the money used in {countryName(rc)}.</span>
+                <span className="hint">We ask because some countries cannot hold some gifts, and because it sets the currency {who === "them" ? "they" : name.trim()} see first.</span>
+                <span className="hint" role="status">If {who} opens it in {countryName(rc)}, the gift shows in {fiatName(rfiat)}. {who === "them" ? "They" : name.trim()} can switch currency on the gift page.</span>
               </div>
               {quote && !quote.eligibility.ok && <div className="fl-note"><p>{quote.eligibility.reason}</p></div>}
             </>
           )}
-          {step === 4 && (
+          {step === 2 && (
             <>
-              <h1>Write the card</h1>
+              <h1 ref={h1Ref} tabIndex={-1}>Write the card</h1>
+              <div className="field">
+                <span className="label" id="occ-l">Occasion (optional)</span>
+                <div className="chips" role="group" aria-labelledby="occ-l">
+                  {OCCASIONS.map((o) => <button key={o.id} className="chip" aria-pressed={occasion === o.id} onClick={() => setOccasion(o.id)}>{o.label}</button>)}
+                </div>
+              </div>
               <div className="field">
                 <label htmlFor="msg">Your note</label>
                 <textarea id="msg" className="textarea" value={message} maxLength={400} onChange={(e) => setMessage(e.target.value)} placeholder={occ.note(name.trim() || "Maya")} />
@@ -236,6 +250,7 @@ export default function SendFlow({ baskets, fiat, country, rate, initialBasket }
               <div className="field">
                 <label htmlFor="from">Sign it</label>
                 <input id="from" className="input" value={from} maxLength={40} onChange={(e) => setFrom(e.target.value)} placeholder={occ.sign} />
+                <span className="hint">This is the name {who} sees on the sealed gift.</span>
               </div>
               <div className="field">
                 <span className="label">Pass colour</span>
@@ -261,9 +276,9 @@ export default function SendFlow({ baskets, fiat, country, rate, initialBasket }
               </div>
             </>
           )}
-          {step === 5 && (
+          {step === 3 && (
             <>
-              <h1>When can {who} open it?</h1>
+              <h1 ref={h1Ref} tabIndex={-1}>When can {who} open it?</h1>
               <div className="chips" role="group" aria-label="When">
                 <button className="chip" aria-pressed={!seal} onClick={() => setSeal(false)}>Right away</button>
                 <button className="chip" aria-pressed={seal} onClick={() => setSeal(true)}>On a date I choose</button>
@@ -272,15 +287,15 @@ export default function SendFlow({ baskets, fiat, country, rate, initialBasket }
                 <div className="field">
                   <label htmlFor="sd">Opens on this date</label>
                   <input id="sd" type="date" className="input" value={sealDate} min={new Date(Date.now() + 86400000).toISOString().slice(0, 10)} max={new Date(Date.now() + 20 * 365 * 86400000).toISOString().slice(0, 10)} onChange={(e) => setSealDate(e.target.value)} />
-                  <span className="hint">Until then the gift stays locked. Nobody can open it early, not even you or us. Up to 20 years ahead. Dates count in universal time (UTC).</span>
+                  <span className="hint">Until then the gift stays locked. It cannot be opened early, though you can still take it back until they accept it. Up to 20 years ahead. Dates count in universal time (UTC).</span>
                 </div>
               )}
             </>
           )}
-          {step === 6 && (
+          {step === 4 && (
             <>
-              <h1>Wrap it</h1>
-              <p className="muted">One tap buys {quote?.eligibility.swapTo ? "gold" : b.short}, locks it in a safe box that belongs only to this gift, and gives you the link. Keepsake pays the network costs.</p>
+              <h1 ref={h1Ref} tabIndex={-1}>Wrap it</h1>
+              <p className="muted">In practice mode, one tap makes a look-alike {quote?.eligibility.swapTo ? "gold" : b.short} token, locks it in a safe box that belongs only to this gift, and gives you the link. Keepsake pays the network costs.</p>
               <IssuerNote />
               {!progress && (
                 <div className="stack" style={{ gap: 12 }}>
@@ -308,8 +323,8 @@ export default function SendFlow({ baskets, fiat, country, rate, initialBasket }
           )}
           {reason && <p className="fl-why" id="why" role="status">{reason}</p>}
           <div className="fl-bar">
-            <button className="btn btn-quiet" onClick={() => setStep((s) => Math.max(0, s - 1))} disabled={step === 0 || !!progress}>Back</button>
-            {step < 6 && <button className="btn btn-primary" onClick={() => setStep((s) => s + 1)} disabled={!canNext} aria-describedby={reason ? "why" : undefined}>Continue</button>}
+            <button className="btn btn-quiet" onClick={() => step > 0 && !progress && go(-1)} aria-disabled={step === 0 || !!progress}>Back</button>
+            {step < STEPS.length - 1 && <button className="btn btn-primary" onClick={() => canNext && go(1)} aria-disabled={!canNext} aria-describedby={reason ? "why" : undefined}>Continue</button>}
           </div>
         </div>
       </div>
@@ -319,15 +334,18 @@ export default function SendFlow({ baskets, fiat, country, rate, initialBasket }
 }
 
 function Done({ d, name, wallet }: { d: Wrapped; name: string; wallet: GiftWallet | null }) {
+  const ref = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { ref.current?.focus(); }, []);
+  const [says, opens, they, They] = name ? ["says", "opens", name, name] : ["say", "open", "they", "They"];
   return (
     <div className="fl-narrow" style={{ maxWidth: 720 }}>
-      <h1>Wrapped. It&apos;s ready for {name || "them"}.</h1>
+      <h1 ref={ref} tabIndex={-1}>Wrapped. It&apos;s ready for {name || "them"}.</h1>
       <p className="lede">Send this link, or print the card. Anyone who has the whole link can open the gift, so send it only to {name || "them"}.</p>
       <SharePanel link={d.link} qr={d.qr} name={name} cardLink={d.cardLink} openTab />
       <div className="fl-note">
-        <p><strong>Make sure it arrives whole.</strong> The secret key is the long part after the # sign. If {name || "they"} say it did not open, copy the link again or print the card. {name || "They"} can also ask you to resend it.</p>
+        <p><strong>Make sure it arrives whole.</strong> The secret key is the long part after the # sign. If {they} {says} it did not open, copy the link again or print the card. {They} can also ask you to resend it.</p>
       </div>
-      <p className="small muted">A copy of this link is saved in this browser under <Link href="/me">My gifts</Link>, where you can also take the gift back until {name || "they"} open it.</p>
+      <p className="small muted">A copy of this link is saved in this browser under <Link href="/me">My gifts</Link>, where you can also take the gift back until {they} {opens} it.</p>
       <Details>
         <dl className="fl-kv wide">
           <dt>Proof</dt><dd><a href={d.proof} target="_blank" rel="noreferrer">Wrap transaction on Solana (practice network)</a></dd>

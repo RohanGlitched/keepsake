@@ -127,7 +127,7 @@ export default function CardClient(p: {
             )}
             <ol className="card-steps">
               <li>Scan the code with your phone camera</li>
-              <li>Sign in with your email</li>
+              <li>Sign in with Google or email, or skip it</li>
               <li>Untie the ribbon</li>
             </ol>
             {p.protectedGift && <p className="card-fine">You&apos;ll also need the passphrase{note?.from ? ` from ${note.from}` : ""}.</p>}

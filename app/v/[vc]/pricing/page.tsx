@@ -57,9 +57,9 @@ export default async function PricingPage({ params }: { params: Promise<{ vc: st
             <article className="tile hi"><h3>Wedding pot</h3><p>One link and one QR for the invitation. Guests pay 1% on each chip-in.</p><div className="k-price">$19<small>per pot</small></div>
               <ul className="k-ticks"><li>Guests chip in in their own currency</li><li>A public wall of notes</li><li>Organiser can close and refund</li><li>Up to $5,000 per pot after review</li></ul>
               <Link className="btn btn-quiet" href="/pot/new">Start a pot, free in practice mode</Link></article>
-            <article className="tile"><h3>Teams</h3><p>For companies marking anniversaries and spot awards in many countries.</p><div className="k-price">$79<small>a month</small></div>
-              <ul className="k-ticks"><li>30 gifts included, then $2 each plus 0.5%</li><li>Upload a list; each person sees their currency</li><li>Country rules handled for you</li></ul>
-              <span className="small faint">Coming after the beta</span></article>
+            <article className="tile"><h3>Teams</h3><p>For companies marking anniversaries and spot awards in many countries.</p><div className="k-price">Not built<small>an idea, not a product</small></div>
+              <ul className="k-ticks"><li>Upload a list; each person sees their currency</li><li>No price is set</li></ul>
+              <span className="small faint">Nothing to buy here yet</span></article>
           </div>
           <p className="small faint" style={{ marginTop: 18 }}>During the beta, Keepsake runs in practice mode on Solana devnet and charges nothing. These are the prices planned for mainnet.</p>
         </div>
@@ -69,7 +69,7 @@ export default async function PricingPage({ params }: { params: Promise<{ vc: st
         <div className="wide k-two top">
           <div>
             <SectionHead title="A worked example">A ${gift} birthday gift of the S&amp;P 500, shown in dollars and in {fiatName(fiat)}.</SectionHead>
-            <p className="muted">They receive the full ${gift} of the S&amp;P 500, bought at the best live price across issuers. The receipt shows the price paid against an independent reference, so you can see nothing was skimmed.</p>
+            <p className="muted">On mainnet they would receive the full ${gift} of the S&amp;P 500, bought at the best live price across issuers, with a receipt that compares the price paid against a reference. In practice mode nothing is bought: a look-alike token is made, priced from the real one.</p>
             <Attr at={sol.fetchedAt} stale={sol.stale} />
           </div>
           <table className="data-table k-solid">
@@ -87,7 +87,7 @@ export default async function PricingPage({ params }: { params: Promise<{ vc: st
       <section className="k-sec">
         <div className="wide">
           <SectionHead title="What the network costs us, per gift">
-            Solana charges a deposit (&ldquo;rent&rdquo;) for every account it stores, and a small fee per signature. We pay these so the recipient does not have to. Amounts are read live from Solana and priced at today&apos;s SOL price{solUsd ? ` of $${solUsd.toFixed(2)}` : ""}.
+            Solana charges a deposit (&ldquo;rent&rdquo;) for every account it stores, and a small fee per signature. We pay these so the recipient does not have to. Amounts are read live from Solana mainnet (practice gifts on devnet cost about half) and priced at today&apos;s SOL price{solUsd ? ` of $${solUsd.toFixed(2)}` : ""}.
           </SectionHead>
           <table className="data-table k-solid">
             <thead><tr><th>What</th><th>SOL</th><th>Dollars</th><th>Comes back?</th></tr></thead>
@@ -115,7 +115,7 @@ export default async function PricingPage({ params }: { params: Promise<{ vc: st
             <details><summary>Does the person I give to pay anything?</summary><p>No. Opening a gift is free for them, and we pay the network fees. If they later sell for dollars or move the tokens, the exchange or wallet they use may charge its own fee.</p></details>
             <details><summary>Can I get my money back?</summary><p>Until the person accepts the gift, you can cancel it from My gifts and the tokens come back to your wallet. The fee and postage are not refunded, because the network costs were already paid.</p></details>
             <details><summary>Why not a flat fee?</summary><p>A flat fee would make small gifts expensive. With 1% at a $0.25 minimum, a $10 gift costs $10.50 and a $100 gift costs $101.25.</p></details>
-            <details><summary>Is there a spread hidden in the price?</summary><p>No. The token is bought through a public exchange route at the live price, and the receipt for every gift compares that price with the median of several independent prices.</p></details>
+            <details><summary>Is there a spread hidden in the price?</summary><p>Not in the plan. On mainnet the token will be bought through a public exchange route at the live price, and the receipt will compare that price with the median of other prices. Practice mode buys nothing, so there is nothing to skim.</p></details>
             <details><summary>What does practice mode cost?</summary><p>Nothing. Practice gifts use test tokens on Solana devnet, priced off the real ones, and we pay the test-network fees.</p></details>
           </div>
         </div>

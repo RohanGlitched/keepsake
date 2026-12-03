@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/cover.png" alt="Keepsake: give a slice of the S&amp;P 500, gold, Bitcoin or dollars, by link. SP500 xStock over one year: +11.6% in Indian rupees, +7.9% in US dollars." width="100%"></p>
+<p align="center"><img src="docs/cover.png" alt="Keepsake: give a slice of the S&amp;P 500, gold, Bitcoin or dollars, by link. SP500 xStock over one year: +11.7% in Indian rupees, +7.9% in US dollars." width="100%"></p>
 
 <p align="center">
 <a href="https://keepsake-seven-nu.vercel.app"><b>Live app</b></a> ·
@@ -25,16 +25,29 @@ Data provided by [Coingecko](https://www.coingecko.com/en/api). On-chain data pr
 
 ---
 
-## Run it in 2 minutes
+## Run it in 2 minutes, no keys needed
 
-You need Node 20 or newer and a Coingecko **Pro** (paid) API key. The RWA registry and onchain endpoints are not on the Demo plan, so a Demo key shows the app but not the live picks.
+You need Node 20 or newer. A recorded set of real Coingecko responses is included, so you can run the whole app with no API key and no wallet:
+
+```bash
+git clone https://github.com/RohanGlitched/keepsake && cd keepsake
+npm ci
+DEMO_FIXTURES=1 npm run dev       # http://localhost:3103 (on Windows PowerShell: $env:DEMO_FIXTURES=1; npm run dev)
+npm test                          # 6 files, 55 tests, all passing
+```
+
+Open the landing page, the [gift time machine](http://localhost:3103/time-machine) and the sample gift at `/g/sample`. Prices come from the recorded responses; anything they do not cover shows as unavailable. Sending a real practice gift needs the relayer keys, so it stays off and the site says so.
+
+### With your own Coingecko key
+
+You need a Coingecko **Pro** (paid) API key. The RWA registry and onchain endpoints are not on the Demo plan, so a Demo key shows the app but not the live picks.
 
 ```bash
 git clone https://github.com/RohanGlitched/keepsake && cd keepsake
 npm ci
 cp .env.example .env.local        # then set COINGECKO_API_KEY=...
 npm run dev                       # http://localhost:3103
-npm test                          # 4 files, 43 tests, all passing
+npm test
 ```
 
 With only that key the app runs in **read-only mode**: every page works, and so do the quote and the token check. Sending a gift is off, and the site says so (`/api/health` lists what is off under `capabilities`).

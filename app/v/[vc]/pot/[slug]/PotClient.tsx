@@ -9,13 +9,16 @@ import { dialToUrl, potActionUrl, solanaPayUrl } from "@/lib/actions";
 import Details from "@/components/flows/Details";
 import IssuerNote from "@/components/flows/IssuerNote";
 import { PRACTICE_LINE } from "@/components/flows/copy";
+import Pass, { type PassAsset } from "@/components/Pass";
 import CapabilityBanner from "@/components/flows/CapabilityBanner";
 import "@/components/flows/flows.css";
 
 type Slip = { name: string; note: string; usd: number; ts: number; proof: string; value: number | null };
 const AMOUNTS = [10, 25, 50];
 
-export default function PotClient(p: { slug: string; gift: string; organiser: string; fiat: string; country: string; open: boolean; closed: boolean; basketShort: string; rate: number | null; issuer: string | null; initialWall: Slip[] }) {
+type Head = { asset: PassAsset; values: number[]; times: number[]; name: string; forLine: string; pill: string; total: number | null; guests: number; ui: number; goalLocal: number | null; gold: boolean; basketShort: string; gramsPerUnit: number };
+
+export default function PotClient(p: { head: Head; slug: string; gift: string; organiser: string; fiat: string; country: string; open: boolean; closed: boolean; basketShort: string; rate: number | null; issuer: string | null; initialWall: Slip[] }) {
   const router = useRouter();
   const [usd, setUsd] = useState(25);
   const [name, setName] = useState("");
@@ -27,6 +30,10 @@ export default function PotClient(p: { slug: string; gift: string; organiser: st
   const [mine, setMine] = useState<GiftWallet | null>(null);
   const [phantom, setPhantom] = useState(false);
   const [closed, setClosed] = useState(p.closed);
+  const [total, setTotal] = useState<number | null>(p.head.total);
+  const [guests, setGuests] = useState(p.head.guests);
+  const [ui, setUi] = useState(p.head.ui);
+  const take = (j: { wall: Slip[]; potClosed: boolean; total: number | null; contributors: number; tokenUi: number }) => { setWall(j.wall); setClosed(j.potClosed); if (j.total != null) setTotal(j.total); setGuests(Math.max(j.contributors ?? 0, j.wall.length)); if (j.tokenUi != null) setUi(j.tokenUi); };
   const [cancelled, setCancelled] = useState(false);
   const [share, setShare] = useState<{ link: string; qr: string; payQr: string; blink: string } | null>(null);
   const [copied, setCopied] = useState(false);
@@ -44,7 +51,7 @@ export default function PotClient(p: { slug: string; gift: string; organiser: st
     const t = setInterval(async () => {
       try {
         const r = await fetch(`/api/pot/${p.slug}?fiat=${p.fiat}`, { cache: "no-store" });
-        if (r.ok) { const j = await r.json(); setWall(j.wall); setClosed(j.potClosed); }
+        if (r.ok) take(await r.json());
       } catch {}
     }, 10_000);
     return () => clearInterval(t);
@@ -52,7 +59,7 @@ export default function PotClient(p: { slug: string; gift: string; organiser: st
 
   const refresh = async () => {
     const j = await (await fetch(`/api/pot/${p.slug}?fiat=${p.fiat}&_=${Date.now()}`, { cache: "no-store" })).json();
-    setWall(j.wall);
+    take(j);
     router.refresh();
   };
 
@@ -131,11 +138,35 @@ export default function PotClient(p: { slug: string; gift: string; organiser: st
 
   return (
     <div className="stack" style={{ gap: 20 }}>
+      <Pass
+        asset={p.head.asset}
+        values={p.head.values}
+        times={p.head.times}
+        fiat={p.fiat}
+        given={total ?? 0}
+        amountText={formatFiat(total, p.fiat)}
+        chip={`${guests} ${guests === 1 ? "guest" : "guests"}`}
+        name={p.head.name}
+        forLine={p.head.forLine}
+        state="opened"
+        pill={p.head.pill}
+        scrub={false}
+        label={`The pot holds ${formatFiat(total, p.fiat)} so far, from ${guests} ${guests === 1 ? "guest" : "guests"}.`}
+      />
+      <div className="stack" style={{ gap: 8 }} aria-live="polite">
+        <p className="muted">{p.head.gold ? `${(ui * p.head.gramsPerUnit).toFixed(2)} g of gold` : `of ${p.head.basketShort}`} so far, from {guests} {guests === 1 ? "guest" : "guests"}. Shown in {p.fiat.toUpperCase()}; every guest sees it in their own money.</p>
+        {p.head.goalLocal && total != null && (
+          <>
+            <div className="fl-goal" role="img" aria-label={`${Math.round((total / p.head.goalLocal) * 100)}% of the goal`}><span style={{ width: `${Math.min(100, (total / p.head.goalLocal) * 100)}%` }} /></div>
+            <span className="small fl-faint">Goal {formatFiat(p.head.goalLocal, p.fiat)}</span>
+          </>
+        )}
+      </div>
       <CapabilityBanner />
       {acceptingChips ? (
         <div className="fl-card">
           <h2 style={{ fontSize: 24 }}>Chip in</h2>
-          <p className="muted">Pick an amount, add your name and a line for the wall. No app, no wallet, nothing to sign up for.</p>
+          <p className="muted">Pick an amount, add your name and a line for the wall. Practice chip-ins need no wallet or sign-up. Real ones will need USDC on Solana; card payment is planned, not built yet.</p>
           <div className="fl-amounts" role="group" aria-label="Amount">
             {AMOUNTS.map((u) => <button key={u} className="chip" aria-pressed={usd === u} onClick={() => setUsd(u)}>{local(u)}</button>)}
           </div>
@@ -193,7 +224,7 @@ export default function PotClient(p: { slug: string; gift: string; organiser: st
       {share && (
         <div className="fl-card">
           <h3>Share this pot</h3>
-          <p className="muted small">Anyone with a phone camera can scan this, no wallet needed.</p>
+          <p className="muted small">Anyone with a phone camera can scan this to reach the pot page.</p>
           <div className="fl-qr-wrap">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img className="fl-qr" src={share.qr} alt="QR code for this pot page" />

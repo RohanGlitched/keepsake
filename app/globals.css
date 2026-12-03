@@ -29,7 +29,7 @@
   --warn: #8a4b0f;
   --glow: rgba(70, 104, 255, 0.22);
   --shadow: 0 1px 2px rgba(15, 18, 34, 0.05), 0 8px 24px -12px rgba(15, 18, 34, 0.16);
-  --nav: rgba(243, 244, 248, 0.84);
+  --nav: rgba(243, 244, 248, 0.97);
   --scrim: rgba(11, 13, 20, 0.5);
   --f: var(--f-figtree), "Figtree", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -51,7 +51,7 @@
     --bg: #0b0d14; --surface: #151926; --surface-2: #1d2233; --ink: #f2f4fb; --ink-2: #bac1d6; --muted: #939bb4;
     --line: rgba(255, 255, 255, 0.09); --line-2: rgba(255, 255, 255, 0.17); --btn: #f2f4fb; --btn-ink: #0b0d14;
     --focus: #8ea2ff; --accent: #8ea2ff; --pos: #4fd69c; --neg: #ff8a93; --warn: #f0b36c; --glow: rgba(70, 104, 255, 0.34);
-    --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 10px 30px -14px rgba(0, 0, 0, 0.7); --nav: rgba(11, 13, 20, 0.82);
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 10px 30px -14px rgba(0, 0, 0, 0.7); --nav: rgba(11, 13, 20, 0.97);
     --btc: #ffb066; --btc-under: #ff9a2b; --gold-under: #e7c56f;
     color-scheme: dark;
   }
@@ -60,7 +60,7 @@
   --bg: #0b0d14; --surface: #151926; --surface-2: #1d2233; --ink: #f2f4fb; --ink-2: #bac1d6; --muted: #939bb4;
   --line: rgba(255, 255, 255, 0.09); --line-2: rgba(255, 255, 255, 0.17); --btn: #f2f4fb; --btn-ink: #0b0d14;
   --focus: #8ea2ff; --accent: #8ea2ff; --pos: #4fd69c; --neg: #ff8a93; --warn: #f0b36c; --glow: rgba(70, 104, 255, 0.34);
-  --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 10px 30px -14px rgba(0, 0, 0, 0.7); --nav: rgba(11, 13, 20, 0.82);
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 10px 30px -14px rgba(0, 0, 0, 0.7); --nav: rgba(11, 13, 20, 0.97);
   --btc: #ffb066; --btc-under: #ff9a2b; --gold-under: #e7c56f;
   color-scheme: dark;
 }
@@ -205,7 +205,8 @@ code, kbd, .mono { font-family: var(--mono); font-size: 0.9em; }
   .k-nav .actions { margin-left: auto; }
   .k-nav .bar { gap: 12px; }
 }
-@media (max-width: 420px) { .k-nav .btn { padding: 0 14px; } .k-nav .actions { gap: 8px; } }
+@media (max-width: 420px) { .k-nav .btn { padding: 0 12px; font-size: 14px; white-space: nowrap; } .k-nav .actions { gap: 6px; } .k-nav .bar { gap: 8px; } }
+.k-nav .btn { white-space: nowrap; }
 .k-banner { background: var(--surface-2); color: var(--ink-2); font-size: 14px; border-bottom: 1px solid var(--line); }
 .k-banner .wide { display: flex; gap: 10px; align-items: center; min-height: 40px; padding-top: 6px; padding-bottom: 6px; }
 .k-banner a { color: var(--ink); }

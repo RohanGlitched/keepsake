@@ -5,7 +5,7 @@ import { explorer } from "@/lib/solana/relayer";
 
 const COLS: { h: string; links: [string, string][] }[] = [
   { h: "Use", links: [["Send a gift", "/send"], ["Try it without a wallet", "/try"], ["Open a sample gift", "/g/sample"], ["Start a group pot", "/pot/new"], ["My gifts", "/me"]] },
-  { h: "Learn", links: [["How it works", "/#how"], ["What you can give", "/#passes"], ["Safety in plain words", "/safety"], ["Pricing", "/pricing"], ["About", "/about"]] },
+  { h: "Learn", links: [["How it works", "/#how"], ["Gift time machine", "/time-machine"], ["What you can give", "/#passes"], ["Safety in plain words", "/safety"], ["Pricing", "/pricing"], ["About", "/about"]] },
   { h: "Docs", links: [["Overview", "/docs"], ["Method", "/docs/method"], ["Data sources", "/docs/data"], ["Actions and API", "/docs/api"], ["Limits", "/docs/limits"]] },
   { h: "Check our work", links: [["Check a token", "/docs/check"], ["Read a receipt", "/docs/method#receipts"], ["Changelog", "/docs/changelog"], ["Gift program on Explorer", explorer("address", programId().toBase58())]] },
 ];

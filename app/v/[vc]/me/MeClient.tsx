@@ -84,7 +84,7 @@ export default function MeClient({ fiat }: { fiat: string }) {
       <div className="chips" role="tablist" aria-label="Which gifts">
         {TABS.map(([id, l]) => {
           const n = (saved ?? []).filter((g) => (id === "pots" ? g.kind === "pot" : g.kind !== "pot" && g.role === id)).length;
-          return <button key={id} role="tab" className="chip" aria-selected={tab === id} aria-pressed={tab === id} onClick={() => setTab(id)}>{l}{saved ? ` (${n})` : ""}</button>;
+          return <button key={id} role="tab" className="chip" aria-selected={tab === id} aria-controls="me-panel" id={`me-tab-${id}`} onClick={() => setTab(id)}>{l}{saved ? ` (${n})` : ""}</button>;
         })}
       </div>
       {loadErr && <div className="error-box" role="alert"><p>{loadErr}</p></div>}
@@ -95,7 +95,7 @@ export default function MeClient({ fiat }: { fiat: string }) {
       ) : rows.length === 0 ? (
         <Empty tab={tab} />
       ) : (
-        <ul className="me-list" role="tabpanel">
+        <ul className="me-list" role="tabpanel" id="me-panel" aria-labelledby={`me-tab-${tab}`}>
           {rows.map((g) => {
             const st = status[g.gift];
             const frag = g.link.includes("#") ? g.link.split("#")[1] : null;
@@ -105,7 +105,7 @@ export default function MeClient({ fiat }: { fiat: string }) {
                 <div className="me-top">
                   <div className="stack" style={{ gap: 2 }}>
                     <strong>{g.kind === "pot" ? `${g.to}'s pot` : tab === "sent" ? `For ${g.to || "someone"}` : g.to ? `For ${g.to}` : "A gift you opened"}</strong>
-                    <span className="small faint">{st?.short ?? g.basket}, {g.kind === "pot" ? "started" : tab === "sent" ? "sent" : "opened"} {new Date(g.at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</span>
+                    <span className="small faint">{st?.short ?? g.basket}, {g.kind === "pot" ? "started" : tab === "sent" ? "sent" : "opened"} {new Date(g.at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })}</span>
                   </div>
                   <span className={`badge ${st?.state === "opened" ? "ok" : st?.state === "cancelled" || st?.state === "emptied" ? "bad" : ""}`}>{st ? LABEL[st.state] ?? st.state : "Checking…"}</span>
                 </div>

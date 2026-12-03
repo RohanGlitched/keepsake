@@ -52,7 +52,7 @@ export default function Program() {
       </table>
       <h2>Open a gift without us</h2>
       <p>The program does not need our servers. With the link, anyone can open a gift using a standard Solana wallet.</p>
-      <pre><code>{`claim = Keypair.fromSeed(base58decode(link_fragment))
+      <pre tabIndex={0}><code>{`claim = Keypair.fromSeed(base58decode(link_fragment))
 gift  = PDA(["gift", claim.publicKey], ${pid.slice(0, 8)}…)
 tx    = [ createAta(recipient, mint), open(claim, gift, vault, recipient_ata) ]
 sign with claim + your wallet, send`}</code></pre>

@@ -3,12 +3,12 @@ import Attr from "@/components/Attr";
 import CurrencyPicker from "@/components/CurrencyPicker";
 import Pass, { type PassAsset } from "@/components/Pass";
 import HeroStage from "@/components/site/HeroStage";
-import PhoneDemo from "@/components/site/PhoneDemo";
 import { Fold, Icon, SectionHead } from "@/components/site/Ui";
 import { viewerFrom, shelf } from "@/lib/views";
 import { line, pctOf, fxAtStart, HOMES, getPriceBook } from "@/lib/landing";
 import { formatFiat, formatPct, fiatName } from "@/lib/fiat";
 import { store } from "@/lib/store";
+import { publicPots } from "@/lib/pots";
 import { basketById } from "@/lib/catalogue";
 import { explorer } from "@/lib/solana/relayer";
 
@@ -36,10 +36,9 @@ export default async function Home({ params }: { params: Promise<{ vc: string }>
   const homeLines = Object.fromEntries(homeCurs.map((c, i) => [c, rest[FOUR.length + i]]));
   const fx = fxAtStart(fourLines[0], usd) ?? 1; // fiat per dollar on the first day
   const given = GIVEN_USD * fx;
-  const phoneSeries = Object.fromEntries(["inr", "aed", "gbp", "ngn", "usd"].map((c) => [c, homeLines[c]]));
   const [gifts, pots] = await Promise.all([
     store.listGifts({ limit: 12 }).catch(() => []),
-    store.listPots(6).then((p) => p.filter((x) => x.listed)).catch(() => []),
+    publicPots(6),
   ]);
   const proof = gifts.filter((g) => !g.demo).slice(0, 4);
   const pot = pots[0];
@@ -58,10 +57,10 @@ export default async function Home({ params }: { params: Promise<{ vc: string }>
             </p>
             <div className="k-cta">
               <Link href="/send" className="btn btn-lg">Send a gift</Link>
-              <Link href="/g/sample" className="btn btn-lg btn-quiet">Open a sample gift</Link>
+              <Link href="/time-machine" className="btn btn-lg btn-quiet">Try the gift time machine</Link>
             </div>
             <p className="k-hero-note">
-              No wallet yet? <Link href="/try">Try the whole thing in 30 seconds</Link>.
+              No wallet yet? <Link href="/try">Make a practice gift in 30 seconds</Link>, or <Link href="/g/sample">open a sample gift</Link>.
             </p>
             <div className="k-hero-cur"><CurrencyPicker value={fiat} /></div>
           </div>
@@ -82,8 +81,8 @@ export default async function Home({ params }: { params: Promise<{ vc: string }>
         <div className="wide k-facts">
           {[
             ["globe", "Their own currency", `Every gift is priced in 73 currencies, so rupees, dirhams, pounds and naira all read naturally.`],
-            ["lock", "Sealed until the day", "Pick a date. The gift stays shut until then, even for you."],
-            ["shield", "A checked token", "Before anything is sent, the token is checked against Coingecko. Fakes are refused."],
+            ["lock", "Sealed until the day", "Pick a date. The gift stays shut until then. The sender can still take it back until it is accepted."],
+            ["shield", "A checked token", "The token Keepsake picks is checked against Coingecko's issuer listing, and one that does not match is dropped."],
             ["chart", "Honest ups and downs", "The gift page shows the real number, up or down, and never hides a fall."],
           ].map(([i, t, d]) => (
             <div key={t} className="k-fact">
@@ -120,7 +119,7 @@ export default async function Home({ params }: { params: Promise<{ vc: string }>
             </article>
             <article className="tile">
               <div className="k-mini" aria-label="Sending a gift">
-                <div className="k-field"><span>keepsake.gift/g/7HqT2m</span><span className="k-chip">Copy</span></div>
+                <div className="k-field"><span>Your gift link</span><span className="k-chip">Copy</span></div>
                 <div className="k-chips"><span className="k-chip">$25</span><span className="k-chip">Sealed until a date you choose</span></div>
                 <div className="k-row card"><Icon name="qr" />A QR for the invitation</div>
                 <div className="k-row card"><Icon name="print" />A printed card</div>
@@ -169,33 +168,8 @@ export default async function Home({ params }: { params: Promise<{ vc: string }>
         </div>
       </section>
 
-      {/* 5. What the guest sees */}
-      <section className="k-sec" id="guest">
-        <div className="wide k-two top">
-          <div>
-            <SectionHead title="What they see on their phone">
-              One screen, one button, and an amount big enough to read at a glance. The sample phone is live: tap Opened, then try the currency chips.
-            </SectionHead>
-            <ul className="k-list">
-              {[
-                ["lock", "Sealed until the date.", "Until then the gift sits in a vault the chain keeps shut. The sender can still cancel until the person accepts it."],
-                ["globe", "Their own currency.", "Switch between five currencies on the phone and watch the same gift re-price."],
-                ["shield", "A checked token.", "The gift page says which token it is and why it was picked, in one line."],
-                ["wave", "The real price line.", "Drag a finger across the card to read the value on any day of the year."],
-              ].map(([i, b, t]) => (
-                <li key={b}><Icon name={i as "lock"} /><span><strong>{b}</strong> {t}</span></li>
-              ))}
-            </ul>
-            <p className="small faint" style={{ marginTop: 18 }}>
-              A $50 gift made a year ago, shown in the recipient&apos;s currency. Sample figures use live Coingecko history.
-            </p>
-          </div>
-          <PhoneDemo series={phoneSeries} usd={50} why="The S&P 500 gift is held as a token that follows the index. Keepsake checks it against Coingecko before every gift." />
-        </div>
-      </section>
-
       {/* 6. Same gift, four homes */}
-      <section className="k-sec alt" id="homes">
+      <section className="k-sec" id="homes">
         <div className="wide">
           <SectionHead title="One gift, four homes">
             Priya gives {formatFiat(50, "usd")} of the S&amp;P 500. Four people open it on the same day, and each reads it in the money they spend.
@@ -218,12 +192,13 @@ export default async function Home({ params }: { params: Promise<{ vc: string }>
               );
             })}
           </div>
+          <div className="k-cta" style={{ marginTop: 24 }}><Link href="/time-machine" className="btn btn-quiet">See your own: the gift time machine</Link></div>
           <Attr at={book.fetchedAt} />
         </div>
       </section>
 
       {/* 7. Group pots */}
-      <section className="k-sec" id="pots">
+      <section className="k-sec alt" id="pots">
         <div className="wide k-two">
           <div>
             <SectionHead title="One pot for the whole guest list">
@@ -234,71 +209,66 @@ export default async function Home({ params }: { params: Promise<{ vc: string }>
                 <div key={n}><span>{n}<small>Sample guest</small></span><b>{a}</b></div>
               ))}
             </div>
-            <div className="k-bar" role="img" aria-label="Sample pot, 68 percent of the way to its goal"><i style={{ width: "68%" }} /></div>
-            <div className="k-potmeta"><span>4 sample guests so far</span><span>68% of the goal</span></div>
+            <div className="k-bar" role="img" aria-label="Sample pot, 69 percent of the way to its goal"><i style={{ width: "69%" }} /></div>
+            <div className="k-potmeta"><span>4 sample guests so far</span><span>69% of a $175 goal</span></div>
             <div className="k-cta" style={{ marginTop: 22 }}>
               <Link href="/pot/new" className="btn">Start a group pot</Link>
               {pot && <Link href={`/pot/${pot.slug}`} className="btn btn-quiet">See a live pot</Link>}
             </div>
           </div>
-          <Pass asset="sp" name="S&P 500" pill="Pot" values={homeLines.usd.values} times={homeLines.usd.times} fiat="usd" given={115} forLine="Meera and Arjun's first portfolio" />
+          <Pass asset="sp" name="S&P 500" pill="Pot" values={homeLines.usd.values} times={homeLines.usd.times} fiat="usd" given={120} forLine="Meera and Arjun's first portfolio" />
         </div>
       </section>
 
-      {/* 8. Proof */}
-      <section className="k-sec alt" id="proof">
+      {/* 8. Proof and try */}
+      <section className="k-sec" id="proof">
         <div className="wide">
-          <SectionHead title="Real gifts, on Solana's test network">
-            Every gift made here is a real transaction on Solana devnet, the network used for testing. Each line links to its record on Solana Explorer, so you can check it without trusting us.
+          <SectionHead title="Practice gifts, recorded on devnet">
+            These practice gifts were made by the Keepsake team on Solana&apos;s test network, with practice tokens. Each line links to its record on Solana Explorer, so you can check it without trusting us.
           </SectionHead>
-          <div className="k-proof">
-            {proof.length === 0 ? (
-              <div className="k-proof-empty">
-                <p>The first gifts are being made. Meanwhile, open the live sample, or check the gift program on Explorer.</p>
-                <div className="k-cta"><Link href="/g/sample" className="btn">Open the sample gift</Link></div>
-              </div>
-            ) : (
-              <table className="data-table">
-                <thead><tr><th>Gift</th><th>Made</th><th>Status</th><th>Record</th></tr></thead>
-                <tbody>
-                  {proof.map((g) => {
-                    const b = basketById(g.basket);
-                    const st = g.openSig ? "Opened" : g.cancelSig ? "Cancelled" : g.unlockTs * 1000 > Date.now() ? "Sealed until " + new Date(g.unlockTs * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : g.kind === "pot" ? "Pot open" : "Waiting to be opened";
-                    return (
-                      <tr key={g.address}>
-                        <td data-label="Gift">{g.kind === "pot" ? "A pot of " : "A gift of "}{b?.short ?? g.basket}</td>
-                        <td data-label="Made">{new Date(g.createdTs * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</td>
-                        <td data-label="Status">{st}</td>
-                        <td data-label="Record"><a href={explorer("tx", g.openSig ?? g.createSig)} target="_blank" rel="noreferrer">View on Explorer</a></td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            )}
-            {pot && (
-              <p className="small muted" style={{ marginTop: 16 }}>
-                A live pot: <Link href={`/pot/${pot.slug}`}>{pot.names}</Link>, {pot.chips.length} {pot.chips.length === 1 ? "chip-in" : "chip-ins"} so far.
-              </p>
-            )}
+          <div className="k-two top">
+            <div className="k-proof">
+              {proof.length === 0 ? (
+                <div className="k-proof-empty">
+                  <p>The first gifts are being made. Meanwhile, open the live sample, or check the gift program on Explorer.</p>
+                  <div className="k-cta"><Link href="/g/sample" className="btn">Open the sample gift</Link></div>
+                </div>
+              ) : (
+                <table className="data-table">
+                  <thead><tr><th>Gift</th><th>Made</th><th>Status</th><th>Record</th></tr></thead>
+                  <tbody>
+                    {proof.map((g) => {
+                      const b = basketById(g.basket);
+                      const st = g.openSig ? "Opened" : g.cancelSig ? "Cancelled" : g.unlockTs * 1000 > Date.now() ? "Sealed until " + new Date(g.unlockTs * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : g.kind === "pot" ? "Pot open" : "Waiting to be opened";
+                      return (
+                        <tr key={g.address}>
+                          <td data-label="Gift">{g.kind === "pot" ? "A pot of " : "A gift of "}{b?.short ?? g.basket}</td>
+                          <td data-label="Made">{new Date(g.createdTs * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" })}</td>
+                          <td data-label="Status">{st}</td>
+                          <td data-label="Record"><a href={explorer("tx", g.openSig ?? g.createSig)} target="_blank" rel="noreferrer">View on Explorer</a></td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              )}
+              {pot && (
+                <p className="small muted" style={{ marginTop: 16 }}>
+                  A pot we seeded with practice guests: <Link href={`/pot/${pot.slug}`}>{pot.names}</Link>, {pot.chips.length} {pot.chips.length === 1 ? "chip-in" : "chip-ins"} so far.
+                </p>
+              )}
+            </div>
+            <div id="try">
+              <h3 style={{ marginTop: 0 }}>Try it without a wallet</h3>
+              <p className="muted">Thirty seconds, nothing to install and nothing to pay. We make a practice gift for you and open it in a second step, so you see both sides.</p>
+              <ol className="k-tsteps">
+                <li><b>Make a gift.</b><span>Pick the S&amp;P 500 and an amount. A practice wallet is made for you on this device.</span></li>
+                <li><b>Copy its link.</b><span>This is what the person you give to would receive in a message.</span></li>
+                <li><b>Open it.</b><span>The card engraves its line, counts up and shows what it is worth in your currency.</span></li>
+              </ol>
+              <div className="k-cta" style={{ marginTop: 18 }}><Link href="/try" className="btn btn-lg">Try it now</Link><Link href="/safety#practice" className="btn btn-lg btn-quiet">What practice means</Link></div>
+            </div>
           </div>
-        </div>
-      </section>
-
-      {/* 9. Try without a wallet */}
-      <section className="k-sec" id="try">
-        <div className="wide k-try">
-          <div>
-            <SectionHead title="Try it without a wallet">
-              Thirty seconds, nothing to install and nothing to pay. We make a practice gift for you and open it in a second step, so you see both sides.
-            </SectionHead>
-            <div className="k-cta"><Link href="/try" className="btn btn-lg">Try it now</Link><Link href="/safety#practice" className="btn btn-lg btn-quiet">What practice means</Link></div>
-          </div>
-          <ol className="k-tsteps">
-            <li><b>Make a gift.</b><span>Pick the S&amp;P 500 and an amount. A practice wallet is made for you on this device.</span></li>
-            <li><b>Copy its link.</b><span>This is what the person you give to would receive in a message.</span></li>
-            <li><b>Open it.</b><span>The card engraves its line, counts up and shows what it is worth in your currency.</span></li>
-          </ol>
         </div>
       </section>
 
@@ -310,7 +280,7 @@ export default async function Home({ params }: { params: Promise<{ vc: string }>
           </SectionHead>
           <div className="k-safe">
             {[
-              ["lock", "The vault only opens after the date", "The date is checked by the Solana network, not by our server, so nobody can open early."],
+              ["lock", "The vault only opens after the date", "The date is checked by the Solana network, not by our server, so it cannot be opened early."],
               ["key", "Only the link opens it", "The key lives in the part of the link after the # sign, which is never sent to us."],
               ["swap", "The sender can cancel until it is accepted", "Until the person accepts the gift, the sender can take it back in full. After that it is theirs."],
               ["pot", "A pot organiser stays in control", "The organiser can close a pot and refund every guest. Guests are told who that is."],
@@ -352,7 +322,7 @@ export default async function Home({ params }: { params: Promise<{ vc: string }>
               ["The price", "Live value in 73 currencies from one call, so a rupee gift and a dirham gift always agree."],
               ["The history", "365 daily prices become the engraved line on every card, and the year-ago comparison."],
               ["Your currency", "The same history is asked for in the guest's own currency, so a currency move never hides inside a gain."],
-              ["The guard", "Coingecko's issuer map must match the token's address, or the gift cannot be sent."],
+              ["The guard", "Coingecko's issuer map must match the token's address, or that token is dropped from the choice."],
               ["The receipt", "Prices from several sources are compared and hashed, and the hash is written next to the gift."],
             ].map(([t, d]) => (
               <li key={t}><h3>{t}</h3><p>{d}</p></li>
@@ -361,23 +331,11 @@ export default async function Home({ params }: { params: Promise<{ vc: string }>
         </div>
       </section>
 
-      {/* 12. Pricing */}
-      <section className="k-sec alt" id="pricing">
-        <div className="wide">
-          <SectionHead title="Pricing that is easy to read">The person you give to never pays. You pay a small fee on the gift, or a flat price for a wedding pot. Everything is free during practice mode.</SectionHead>
-          <div className="k-prices">
-            <article className="tile"><h3>One gift</h3><p>For a birthday, a Diwali, a first salary.</p><div className="k-price">1%<small>+ $0.25 postage</small></div><ul className="k-ticks"><li>Every basket</li><li>Sealed until a date</li><li>Link, QR and printed card</li></ul></article>
-            <article className="tile hi"><h3>Wedding pot</h3><p>One link and one QR for the invitation.</p><div className="k-price">$19<small>per pot</small></div><ul className="k-ticks"><li>Guests chip in in their own currency</li><li>A public wall of notes</li><li>Opens on the wedding day</li></ul></article>
-            <article className="tile"><h3>Teams</h3><p>For companies marking anniversaries.</p><div className="k-price">$79<small>a month, later</small></div><ul className="k-ticks"><li>Upload a list</li><li>Country rules handled</li><li>Coming after the beta</li></ul></article>
-          </div>
-          <div className="k-cta" style={{ marginTop: 24 }}><Link href="/pricing" className="btn btn-quiet">See a worked example</Link></div>
-        </div>
-      </section>
-
       {/* 13. FAQ */}
-      <section className="k-sec" id="faq">
+      <section className="k-sec alt" id="faq">
         <div className="wide">
           <SectionHead title="Questions people ask first" center />
+          <p className="k-pricestrip">The person you give to never pays. You pay 1% of the gift (at least $0.25) plus $0.25 postage, or $19 for a wedding pot. Everything is free in practice mode. <Link href="/pricing">See a worked example</Link>.</p>
           <div className="k-faq">
             <details><summary>Do I need a crypto wallet to open a gift?</summary><p>No. Keepsake sets up a place to hold the gift on the phone you open it on. The person sending needs a Solana wallet today, which is the one part we have not made simpler yet.</p></details>
             <details><summary>Is this real money?</summary><p>Not yet. Keepsake runs in practice mode on Solana&apos;s test network, using look-alike tokens priced from live Coingecko data. Nothing is charged and nothing real is held.</p></details>

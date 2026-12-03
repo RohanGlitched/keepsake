@@ -24,7 +24,7 @@ export const PLAIN = {
   fee: "Keepsake's fee: 1% of the gift, at least 25 cents.",
   vault: "A locked box on the Solana network that belongs to this one gift.",
   issuer: (name: string) =>
-    `One honest limit. ${name}, the company that created this token, keeps the power to freeze it, move it or take it back, for example after a court order. Keepsake cannot stop that. Your link is the only key to the vault, but that company's power sits above it. It is rare, and it is the price of holding a token that tracks a real share.`,
+    `One honest limit. ${name}, the company that created this token, keeps the power to freeze it, move it or take it back, for example after a court order. Keepsake cannot stop that. Your link is the only key to the vault, but that company's power sits above it. It is rare, and it is the price of holding a token that tracks a real asset.`,
   issuerGeneric: "One honest limit. The company that creates this kind of token keeps the power to freeze it, move it or take it back, for example after a court order. Keepsake cannot stop that. Your link is the only key to the vault, but that power sits above it. It is rare.",
 };
 
@@ -36,3 +36,11 @@ export const fmtDate = (ts: number) => new Date(ts * 1000).toLocaleDateString("e
 /** Catalogue basket id to a pass finish (server-safe copy of the Pass helper). */
 export const passAsset = (id: string): "sp" | "gold" | "btc" | "nv" | "cash" =>
   id === "sp500" ? "sp" : id === "gold" ? "gold" : id === "bitcoin" ? "btc" : id === "nvidia" ? "nv" : id === "dollars" || id === "euros" ? "cash" : "sp";
+
+/** Currency names the way people say them: "rupee" and "rupees", not "Indian rupee" used as a plural. */
+const SAME_PLURAL = new Set(["naira", "yen", "yuan", "renminbi", "won", "baht", "rand", "dong", "rupiah", "ringgit", "shekel", "krona"]);
+export function fiatWord(name: string): { one: string; many: string } {
+  const last = name.trim().split(/\s+/).pop()!.toLowerCase();
+  const one = last === "sterling" ? "pound" : last;
+  return { one, many: SAME_PLURAL.has(one) || one.endsWith("s") ? one : `${one}s` };
+}

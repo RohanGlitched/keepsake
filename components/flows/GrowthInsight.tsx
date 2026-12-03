@@ -1,32 +1,47 @@
 import { fiatName, formatFiat, formatPct } from "@/lib/fiat";
+import { fiatWord } from "./copy";
 
 /** Why a gift grew more or less in the viewer's currency than in dollars, in one plain sentence. */
 export function gapSentence(fiat: string, pctFiat: number | null, pctUsd: number | null): string | null {
   if (fiat === "usd" || pctFiat == null || pctUsd == null) return null;
-  const cur = fiatName(fiat);
+  const w = fiatWord(fiatName(fiat));
   const gap = pctFiat - pctUsd;
-  if (Math.abs(gap) < 1) return `It moved about the same in ${cur} and in dollars, because the ${cur} held steady against the dollar.`;
+  if (Math.abs(gap) < 1) return `It moved about the same in ${w.many} and in dollars, because the ${w.one} held steady against the dollar.`;
   return gap > 0
-    ? `It grew more in ${cur} than in dollars, because the ${cur} lost ground against the dollar. The same dollars are now worth more ${cur}.`
-    : `It grew less in ${cur} than in dollars, because the ${cur} gained ground against the dollar. The same dollars now buy fewer ${cur}.`;
+    ? `It grew more in ${w.many} than in dollars, because the ${w.one} lost ground against the dollar. The same dollars are now worth more ${w.many}.`
+    : `It grew less in ${w.many} than in dollars, because the ${w.one} gained ground against the dollar. The same dollars now buy fewer ${w.many}.`;
 }
 
-/** The lead insight: the value in the viewer's currency, the change in it and in dollars, and why they differ. */
-export default function GrowthInsight(p: { fiat: string; value: number | null; given: number | null; pctFiat: number | null; pctUsd: number | null; since: string; yearSentence?: string | null }) {
+/**
+ * The one hero pair: the change in the viewer's currency and in dollars, over one stated period (since the gift
+ * was given). A gift under a day old shows "Just given" instead of a gain it has not had.
+ */
+export default function GrowthInsight(p: {
+  fiat: string; value: number | null; given: number | null; pctFiat: number | null; pctUsd: number | null; since: string;
+  justGiven?: boolean; sender?: string | null; basketName: string; yearSentence?: string | null;
+}) {
   const cur = fiatName(p.fiat);
   const sentence = gapSentence(p.fiat, p.pctFiat, p.pctUsd);
-  const showUsd = p.fiat !== "usd" && p.pctUsd != null;
+  const usdToo = p.fiat !== "usd" && p.pctUsd != null;
   const cls = (n: number | null) => (n == null ? "" : n >= 0 ? " pos" : " neg");
-  return (
-    <div className="stack" style={{ gap: 14 }}>
-      <div className="fl-stats">
-        <div><span className="k">Given on {p.since}</span><span className="v">{formatFiat(p.given, p.fiat)}</span></div>
-        <div><span className="k">Worth today</span><span className="v">{formatFiat(p.value, p.fiat)}</span></div>
-        <div><span className="k">Change in {cur}</span><span className={`v${cls(p.pctFiat)}`}>{formatPct(p.pctFiat)}</span></div>
-        <div><span className="k">{showUsd ? "Change in dollars" : "In dollars"}</span><span className={`v${cls(p.pctUsd)}`}>{showUsd || p.fiat === "usd" ? formatPct(p.pctFiat != null && p.fiat === "usd" ? p.pctFiat : p.pctUsd) : "—"}</span></div>
+  const word = (n: number) => (n >= 0 ? "Up" : "Down");
+  if (p.justGiven) {
+    return (
+      <div className="fl-hero">
+        <span className="fl-just">Just given</span>
+        <p className="basis">Worth <b>{formatFiat(p.value, p.fiat)}</b> today, about what {p.sender ?? "the sender"} paid. The change shows once it has had a day to move.</p>
+        {p.yearSentence && <p className="small fl-faint">{p.basketName.charAt(0).toUpperCase() + p.basketName.slice(1)} over the last 12 months: {p.yearSentence}</p>}
       </div>
+    );
+  }
+  return (
+    <div className="fl-hero">
+      <div className="row1">
+        <span className={`chg${cls(p.pctFiat)}`}>{p.pctFiat != null ? `${word(p.pctFiat)} ${formatPct(Math.abs(p.pctFiat)).replace(/^[+-]/, "")}` : "No change yet"} since {p.since}</span>
+      </div>
+      <p className="basis">Given as <b>{formatFiat(p.given, p.fiat)}</b>, worth <b>{formatFiat(p.value, p.fiat)}</b> today{usdToo && p.pctUsd != null ? <>. In dollars it is <b>{word(p.pctUsd).toLowerCase()} {formatPct(Math.abs(p.pctUsd)).replace(/^[+-]/, "")}</b> over the same time.</> : "."}</p>
       {sentence && <p className="fl-why-sentence">{sentence}</p>}
-      {p.yearSentence && <p className="small fl-faint">Over the last year: {p.yearSentence}</p>}
+      {p.yearSentence && <p className="small fl-faint">{p.basketName.charAt(0).toUpperCase() + p.basketName.slice(1)} over the last 12 months: {p.yearSentence}</p>}
     </div>
   );
 }

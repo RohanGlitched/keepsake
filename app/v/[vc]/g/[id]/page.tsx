@@ -18,13 +18,15 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
     title: id === "sample" ? "A sample gift" : "A gift for you",
     description: "Someone sent you a slice of something real. Open it in your own currency; no crypto knowledge needed.",
     robots: { index: false },
+    openGraph: { images: [{ url: "/api/og?kind=gift", width: 1200, height: 630, alt: "A Keepsake gift" }] },
+    twitter: { card: "summary_large_image", images: ["/api/og?kind=gift"] },
   };
 }
 
 export default async function GiftPage({ params }: { params: Promise<{ id: string; vc: string }> }) {
   const { id, vc } = await params;
-  const { fiat, country } = viewerFrom(vc);
-  const view = id === "sample" ? await sampleGift(fiat) : await giftView(id, fiat).catch(() => null);
+  const { fiat, country, auto } = viewerFrom(vc);
+  const view = id === "sample" ? await sampleGift(fiat) : await giftView(id, fiat, auto).catch(() => null);
   if (!view) notFound();
   const real = candidateByCgId(view.meta.mirrors);
   const [verdict, receipt] = await Promise.all([

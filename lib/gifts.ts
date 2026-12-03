@@ -1,5 +1,5 @@
 import "server-only";
-import { basketById, PRACTICE, type AssetFamily } from "./catalogue";
+import { basketById, BASKETS, PRACTICE, type AssetFamily } from "./catalogue";
 import { getChart, getPriceBook, getRange, lttb, priceIn } from "./market";
 import { rawToUi } from "./amount";
 import { readGift, vaultBalance, listChips } from "./solana/relayer";
@@ -7,7 +7,8 @@ import { store, type GiftMeta } from "./store";
 import type { GiftAccount } from "./solana/program";
 import { readMints, giftConn, CLUSTER } from "./rpc";
 import { resolveClosed } from "./closed";
-import { fiatGap, type FiatGap } from "./cgdata";
+import { fiatForCountry } from "./fiat";
+import { fiatGap, cashOutCost, holdersOf, hourlyHistory, type FiatGap } from "./cgdata";
 
 export type GiftState =
   | "sealed" | "ready" | "accepted" | "opened" | "cancelled" | "emptied" | "paused" | "not-found" | "gone";
@@ -20,6 +21,8 @@ export type GiftView = {
   account: GiftAccount | null;
   basket: { id: string; plain: string; short: string; what: string; family: AssetFamily };
   fiat: string;
+  /** Why this currency: the recipient country the sender chose, the viewer's own pick, or their IP as a fallback. */
+  fiatSource: "sender-choice" | "viewer" | "ip";
   tokenUi: number;
   valueNow: number | null;
   valueAtGift: number | null;
@@ -27,6 +30,29 @@ export type GiftView = {
   pctSinceFiat: number | null;
   pctSinceUsd: number | null;
   yearAgo: { value: number; pctFiat: number; pctUsd: number | null } | null;
+  /** True when the gift is under 24 hours old: no change is shown, the sender's amount is the baseline. */
+  justGiven: boolean;
+  /** Hours since the gift was wrapped (the sample counts a year). */
+  ageHours: number;
+  /** Where the baseline came from: the sender's dollars at wrapping (stored on the gift), or the price series when the gift has no stored amount. */
+  baseline: "sender" | "series";
+  /**
+   * ONE time basis for every "since the gift" number: the sender's dollars at wrapping against the value now, in
+   * dollars and in the viewer's currency. Show this pair as the hero. Null percentages while the gift is under 24 hours old.
+   */
+  since: {
+    fromTs: number;
+    justGiven: boolean;
+    label: string;
+    usd: { then: number | null; now: number | null; pct: number | null };
+    fiat: { code: string; then: number | null; now: number | null; pct: number | null };
+  };
+  /** How many people hold the real token the gift is priced as (mainnet, Coingecko onchain), or null. */
+  heldBy: { count: number | null; top10Pct: number | null; symbol: string } | null;
+  /** "If this were real, selling today gives about X after costs": a read-only Jupiter sell quote for the gift's value, or null. */
+  cashOut: { symbol: string; sellUsd: number; receiveUsd: number; receiveFiat: number | null; costPct: number; route: string; fetchedAt: number } | null;
+  /** Hourly prices since the gift (up to 7 days) in the viewer's currency; granularity says what Coingecko returned. Empty when unavailable. */
+  hourly: { fiat: string; granularity: "hourly" | "daily" | "unknown"; points: [number, number][] };
   /** The year in the viewer's currency against dollars, with the sentence to lead with ("+11.7% in Indian rupee terms vs +7.9% in US dollar terms, because ..."). */
   gap: FiatGap | null;
   ribbon: { values: number[]; bowAt: number; points: [number, number][]; giftIndex: number };
@@ -73,7 +99,35 @@ async function build(meta: GiftMeta, account: GiftAccount | null, fiat: string, 
   const downGi = down.findIndex((q) => q[0] >= meta.createdTs * 1000);
 
   const valueNow = pNow != null ? tokenUi * pNow : null;
-  const valueAtGift = pAtGift != null ? rawToUi(meta.amountRaw, meta.decimals, mult) * pAtGift : null;
+  const ageHours = Math.max(0, (Date.now() / 1000 - meta.createdTs) / 3600);
+  const justGiven = !sample && ageHours < 24;
+  // Baseline: the dollars the sender put in, stored on the gift, not a daily price bucket. In the viewer's currency it
+  // is those dollars at the exchange rate of the gift day (the ratio of the two price series at that moment).
+  const fxThen = fiat === "usd" ? 1 : pAtGift && uAt ? pAtGift / uAt : null;
+  const fxNow = fiat === "usd" ? 1 : pNow && pNowUsd ? pNow / pNowUsd : null;
+  const senderUsd = meta.kind === "single" && meta.usdAtGift > 0 ? meta.usdAtGift : null;
+  const seriesFiat = pAtGift != null ? rawToUi(meta.amountRaw, meta.decimals, mult) * pAtGift : null;
+  const seriesUsd = uAt != null ? rawToUi(meta.amountRaw, meta.decimals, mult) * uAt : null;
+  const thenUsd = senderUsd ?? seriesUsd;
+  const thenFiat = senderUsd != null ? (justGiven ? (fxNow != null ? senderUsd * fxNow : null) : fxThen != null ? senderUsd * fxThen : seriesFiat) : seriesFiat;
+  const nowUsd = pNowUsd != null ? tokenUi * pNowUsd : null;
+  const pctOf = (now: number | null, then: number | null) => (justGiven || now == null || !then ? null : (now / then - 1) * 100);
+  const valueAtGift = thenFiat;
+  const sinceBlock: GiftView["since"] = {
+    fromTs: meta.createdTs,
+    justGiven,
+    label: justGiven ? "Just given" : `Since ${new Date(meta.createdTs * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })}`,
+    usd: { then: thenUsd, now: nowUsd, pct: pctOf(nowUsd, thenUsd) },
+    fiat: { code: fiat, then: thenFiat, now: valueNow, pct: pctOf(valueNow, thenFiat) },
+  };
+  const mainnet = BASKETS.flatMap((x) => x.candidates).find((c) => c.cgId === meta.mirrors) ?? null;
+  const [holders, cash, hour] = await Promise.all([
+    mainnet ? holdersOf(mainnet.mint).catch(() => null) : null,
+    mainnet && nowUsd && nowUsd > 0
+      ? readMints([mainnet.mint]).then((m) => cashOutCost(mainnet.mint, mainnet.decimals, m[mainnet.mint]?.multiplier ?? 1, pNowUsd, nowUsd)).catch(() => null)
+      : null,
+    hourlyHistory(meta.mirrors, fiat, Math.min(7, Math.max(2, Math.ceil(ageHours / 24) + 1))).catch(() => null),
+  ]);
   const y0 = year.points[0]?.[1];
   const y0u = yearUsd ? yearUsd.points[0]?.[1] : y0;
   const yearAgo =
@@ -99,13 +153,23 @@ async function build(meta: GiftMeta, account: GiftAccount | null, fiat: string, 
     account,
     basket: { id: b.id, plain: b.plain, short: b.short, what: b.what, family: b.family },
     fiat,
+    fiatSource: "viewer",
     tokenUi,
     valueNow,
     valueAtGift,
     usdNow: pNowUsd != null ? tokenUi * pNowUsd : null,
-    pctSinceFiat: pNow && pAtGift ? (pNow / pAtGift - 1) * 100 : null,
-    pctSinceUsd: pNowUsd && uAt ? (pNowUsd / uAt - 1) * 100 : null,
+    pctSinceFiat: sinceBlock.fiat.pct,
+    pctSinceUsd: sinceBlock.usd.pct,
     yearAgo,
+    justGiven,
+    ageHours,
+    baseline: senderUsd != null ? "sender" : "series",
+    since: sinceBlock,
+    heldBy: mainnet && holders ? { count: holders.count, top10Pct: holders.top10Pct, symbol: mainnet.symbol } : null,
+    cashOut: mainnet && cash
+      ? { symbol: mainnet.symbol, sellUsd: cash.usd, receiveUsd: cash.receiveUsd, receiveFiat: fxNow != null ? cash.receiveUsd * fxNow : null, costPct: cash.costPct, route: cash.route, fetchedAt: cash.fetchedAt }
+      : null,
+    hourly: { fiat, granularity: hour?.granularity ?? "unknown", points: (hour?.points ?? []).filter((q) => q[0] >= meta.createdTs * 1000 - 3600_000 || ageHours > 168) },
     gap,
     ribbon: {
       values: down.map((q) => q[1]),
@@ -152,7 +216,11 @@ function metaFromChain(address: string, a: GiftAccount): GiftMeta | null {
   };
 }
 
-export async function giftView(address: string, fiat: string): Promise<GiftView | null> {
+/**
+ * `auto`: the viewer chose no currency, so the gift shows in the currency of the recipient country the sender
+ * picked (stored on the gift); `fiat` (from the viewer's IP) is only the fallback when the gift has no country.
+ */
+export async function giftView(address: string, fiat: string, auto = false): Promise<GiftView | null> {
   let meta = await store.getGift(address);
   const chain = await readGift(address);
   if (!meta && chain?.account) meta = metaFromChain(address, chain.account);
@@ -167,7 +235,11 @@ export async function giftView(address: string, fiat: string): Promise<GiftView 
     const st = (await readMints([account.mint], giftConn(), 30))[account.mint];
     paused = Boolean(st?.paused);
   }
-  return build(meta, account, fiat, false, vaultRaw, paused);
+  const useRecipient = auto && !!meta.recipientCountry;
+  const shown = useRecipient ? fiatForCountry(meta.recipientCountry) : fiat;
+  const v = await build(meta, account, shown, false, vaultRaw, paused);
+  v.fiatSource = useRecipient ? "sender-choice" : auto ? "ip" : "viewer";
+  return v;
 }
 
 export async function potChips(giftAddress: string) {

@@ -1,8 +1,8 @@
 "use client";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Keypair, PublicKey } from "@solana/web3.js";
-import Pass, { assetForBasket } from "@/components/Pass";
+import { assetForBasket } from "@/components/Pass";
 import type { GiftView } from "@/lib/gifts";
 import { formatFiat, formatPct, fiatName, COUNTRIES, countryName } from "@/lib/fiat";
 import { formatTokenAmount, OUNCE_GRAMS } from "@/lib/amount";
@@ -21,6 +21,9 @@ import Details from "@/components/flows/Details";
 import IssuerNote from "@/components/flows/IssuerNote";
 import ResendHelp from "@/components/flows/ResendHelp";
 import CapabilityBanner from "@/components/flows/CapabilityBanner";
+import GiftStage from "@/components/flows/GiftStage";
+import HistoryChart from "@/components/flows/HistoryChart";
+import CashOut, { useGiftQuote } from "@/components/flows/CashOut";
 import "@/components/flows/flows.css";
 
 type Note = { to?: string; from?: string; message?: string; occasion?: string };
@@ -37,7 +40,7 @@ type Props = {
   homes: { code: string; value: number | null }[];
 };
 
-const SAMPLE_NOTE: Note = { to: "you", from: "Keepsake", message: "This is a sample. Open it to see what someone you give to will see. Every number here is live.", occasion: "sample" };
+const SAMPLE_NOTE: Note = { to: "Meera", from: "Priya", message: "Happy first year together, Meera. Here is a small slice of something real, from Dubai.", occasion: "sample" };
 const explorerTx = (sig: string) => `https://explorer.solana.com/tx/${sig}?cluster=devnet`;
 const explorerAddr = (a: string) => `https://explorer.solana.com/address/${a}?cluster=devnet`;
 const stashKey = (addr: string) => `keepsake.seed.${addr}`;
@@ -72,6 +75,10 @@ function GiftInner({ view, viewerCountry, realToken, verdict, links, homes }: Pr
   const [keyChecked, setKeyChecked] = useState(false);
   const [openedHere, setOpenedHere] = useState(false);
   const [now, setNow] = useState(() => Date.now());
+  const h1Ref = useRef<HTMLHeadingElement>(null);
+  const signRef = useRef<HTMLHeadingElement>(null);
+  const quote = useGiftQuote(v.basket.id, v.usdNow, country, v.fiat);
+  useEffect(() => { if (signIn) signRef.current?.focus(); }, [signIn]);
 
   // Read the key from the #fragment, then drop it from the address bar. It also waits in this tab's
   // session storage, so a reload (or a chat app's in-app browser reloading the page) does not lose it.
@@ -234,177 +241,209 @@ function GiftInner({ view, viewerCountry, realToken, verdict, links, homes }: Pr
   // The gift is gold and the recipient lives where tokenised stocks are not offered: say why, in one line.
   const stockBarred = v.basket.family === "gold" && !v.sample && !!v.meta.recipientCountry && !basketFor(BASKETS.find((x) => x.id === "sp500")!, v.meta.recipientCountry, countryName(v.meta.recipientCountry)).ok;
   const heading = from ? `${from} sent you a gift` : "A gift for you";
-  const sub = `${v.meta.occasion ? occasionGift(v.meta.occasion) : "A gift"} for ${to}. Given on ${since}.`;
+  const sub = v.sample ? "For your first year together. Sealed a year ago, from Dubai." : `${v.meta.occasion ? occasionGift(v.meta.occasion) : "A gift"} for ${to}. Given on ${since}.`;
+  const firstV = ptsV[0] || 1;
+  const lastV = ptsV[ptsV.length - 1] || 1;
+  const stageGiven = v.valueNow != null ? (v.valueNow * firstV) / lastV : 0;
+  const unlockable = !(state === "cancelled" || state === "gone");
+  const showNote = !!(from || note?.message) && state !== "cancelled";
 
   return (
     <section className="fl-page">
       <div className="col">
-        <div className="fl-narrow" style={{ maxWidth: 560 }}>
-          {v.sample && <p className="fl-note"><span><strong>Sample gift.</strong> Nothing is sent and no wallet is made. The numbers are live.</span></p>}
-          <div className="fl-head">
-            <h1 style={{ fontSize: "clamp(28px, 7vw, 40px)" }}>{state === "cancelled" ? `${from ?? "The sender"} took this gift back` : heading}</h1>
-            {state !== "cancelled" && <p className="sub">{sub}</p>}
+        <div className="fl-gift">
+          <div className="fl-gift-head">
+            {v.sample && <span className="badge fl-sample-tag">Practice sample, live numbers</span>}
+            <div className="fl-head">
+              <h1 ref={h1Ref} tabIndex={-1} style={{ fontSize: "clamp(28px, 7vw, 40px)" }}>{state === "cancelled" ? `${from ?? "The sender"} took this gift back` : heading}</h1>
+              {state !== "cancelled" && <p className="sub">{sub}</p>}
+            </div>
+            <CapabilityBanner />
+            {stockBarred && <p className="fl-note"><span><strong>Sent as gold.</strong> Tokenised stocks aren&apos;t offered where you live, so a stock gift to {countryName(v.meta.recipientCountry)} is sent as gold instead.</span></p>}
           </div>
-          <CapabilityBanner />
-          {stockBarred && <p className="fl-note"><span><strong>Sent as gold.</strong> Tokenised stocks aren&apos;t offered where you live, so a stock gift to {countryName(v.meta.recipientCountry)} is sent as gold instead.</span></p>}
-          <CurrencyChips value={fiat} />
 
-          {!(state === "cancelled" || state === "gone") && (
-            <Pass
-              asset={assetForBasket(v.basket.id)}
-              values={ptsV.length > 1 ? ptsV : [1, 1]}
-              times={ptsT}
-              fiat={fiat}
-              given={v.valueAtGift ?? v.valueNow ?? 0}
-              amountText={formatFiat(v.valueNow, fiat)}
-              chip={v.pctSinceFiat != null ? formatPct(v.pctSinceFiat) : undefined}
-              name={v.basket.short}
-              forLine={`For ${to}${from ? `, from ${from}` : ""}`}
-              state={phase === "closed" ? "sealed" : "opened"}
-              sealedNote={state === "sealed" || state === "accepted" ? ["Opens", new Date(sealedUntil * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" })] : ["Ready to", "open"]}
-              pill={state === "paused" || state === "emptied" ? "Unavailable" : undefined}
-              onOpened={() => setPhase("opened")}
-              className=""
-              label={phase === "closed" ? `A sealed gift for ${to}. It will open to show its value in ${cur}.` : undefined}
-            />
-          )}
+          <div className="fl-gift-a">
+            <CurrencyChips value={fiat} />
+            {unlockable && (
+              <GiftStage
+                asset={assetForBasket(v.basket.id)}
+                values={ptsV.length > 1 ? ptsV : [1, 1]}
+                times={ptsT}
+                fiat={fiat}
+                given={stageGiven}
+                amountText={formatFiat(v.valueNow, fiat)}
+                chip={v.justGiven ? "Just given" : v.pctSinceFiat != null ? formatPct(v.pctSinceFiat) : undefined}
+                name={v.basket.short}
+                forLine={`For ${to}${from ? `, from ${from}` : ""}`}
+                big
+                phase={phase}
+                tied={!dead}
+                sealedNote={state === "sealed" || state === "accepted" ? ["Opens", new Date(sealedUntil * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" })] : [`From ${from ?? "a friend"}`]}
+                pill={state === "paused" || state === "emptied" ? "Unavailable" : undefined}
+                onOpened={() => setPhase("opened")}
+                label={phase === "closed" ? `A sealed gift for ${to}${from ? ` from ${from}` : ""}. It will open to show its value in ${cur}.` : undefined}
+              />
+            )}
+            {showNote && (
+              <div className="fl-sender">
+                <span className="av" aria-hidden="true">{(from ?? "?").trim().charAt(0).toUpperCase()}</span>
+                <span className="who">{from ?? "Someone who cares"}</span>
+                <span className="what">{note?.message ? "sent you a note with it" : "sent you this gift"}</span>
+                {note?.message && <blockquote>{note.message}</blockquote>}
+              </div>
+            )}
+          </div>
 
-          {/* BEFORE OPENING */}
-          {phase === "closed" && (
-            <div className="stack" style={{ gap: 14 }} aria-live="polite">
-              {needsPass && (
-                <form className="fl-card" onSubmit={(e) => { e.preventDefault(); setErr(null); setPass(passDraft); }}>
-                  <div className="field">
-                    <label htmlFor="pass"><strong>This gift has a secret word.</strong> {from ?? "The sender"} should have written it inside the card or told you. Type it exactly.</label>
-                    <input id="pass" className="input" autoComplete="off" autoCapitalize="none" value={passDraft} onChange={(e) => setPassDraft(e.target.value)} />
-                  </div>
-                  <button className="btn btn-primary btn-block" type="submit" disabled={!passDraft.trim()}>Unlock the gift</button>
-                  <span className="small fl-faint">{PLAIN.passphrase.split(". ")[0]}. Not sure what it is? Ask {from ?? "the sender"}.</span>
-                </form>
-              )}
-              {err && needsPass && <div className="fl-error" role="alert"><p>{err}</p></div>}
-
-              {state === "ready" && (key || v.sample) && (
-                <>
-                  {!v.sample && (
+          <div className="fl-gift-b">
+            {/* BEFORE OPENING */}
+            {phase === "closed" && (
+              <div className="stack" style={{ gap: 14 }} aria-live="polite">
+                {needsPass && (
+                  <form className="fl-card" onSubmit={(e) => { e.preventDefault(); setErr(null); setPass(passDraft); }}>
                     <div className="field">
-                      <label htmlFor="country">Which country do you live in?</label>
-                      <select id="country" className="select" value={country} onChange={(e) => setCountry(e.target.value)}>
-                        {countries.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
-                      </select>
-                      {!swap.ok && <span className="hint">{swap.reason} In the practice version you get the original gift; in the real one it becomes gold in the same step.</span>}
+                      <label htmlFor="pass"><strong>This gift has a secret word.</strong> {from ?? "The sender"} should have written it inside the card or told you. Type it exactly.</label>
+                      <input id="pass" className="input" autoComplete="off" autoCapitalize="none" value={passDraft} onChange={(e) => setPassDraft(e.target.value)} />
                     </div>
-                  )}
-                  {!signIn ? (
-                    <button className="btn btn-primary btn-lg btn-block" onClick={openGift} disabled={!!busy || (rw.privyEnabled && !rw.ready)}>
-                      {busy ?? "Open your gift"}
-                    </button>
-                  ) : (
-                    <div className="fl-card">
-                      <h3>Sign in so the gift is yours</h3>
-                      <p className="muted small">You use the same sign-in whenever you come back. No app and no seed phrase.</p>
-                      <button className="btn btn-primary btn-block" onClick={rw.signInWithGoogle}>Continue with Google</button>
-                      <button className="btn btn-quiet btn-block" onClick={rw.signInWithEmail}>Continue with email</button>
-                      <button className="link-btn" onClick={() => openWith(rw.useDeviceWallet())}>Skip sign-in and keep it on this phone</button>
-                    </div>
-                  )}
-                  <p className="small muted" style={{ textAlign: "center", justifySelf: "center" }}>
-                    {v.sample
-                      ? "Tap to open it."
-                      : rw.privyEnabled
-                        ? "No app and no seed phrase. You sign in with Google or your email."
-                        : "No app and no seed phrase. We keep your gift in a wallet on this phone. Signing in with Google or email is not switched on yet."}
-                  </p>
-                  <IssuerNote issuer={issuerName} />
-                  {!v.sample && (
-                    <Details title="Other ways to receive it">
-                      {phantom && <button className="btn btn-quiet" onClick={() => openOther("phantom")} disabled={!!busy}>Receive it in Phantom</button>}
+                    <button className="btn btn-primary btn-block" type="submit" disabled={!passDraft.trim()}>Unlock the gift</button>
+                    <span className="small fl-faint">{PLAIN.passphrase.split(". ")[0]}. Not sure what it is? Ask {from ?? "the sender"}.</span>
+                  </form>
+                )}
+                {err && needsPass && <div className="fl-error" role="alert"><p>{err}</p></div>}
+
+                {state === "ready" && (key || v.sample) && (
+                  <>
+                    {!v.sample && (
                       <div className="field">
-                        <label htmlFor="addr">Paste a Solana wallet address</label>
-                        <input id="addr" className="input" value={addr} onChange={(e) => setAddr(e.target.value)} autoComplete="off" placeholder="For experienced users" />
-                        <button className="btn btn-quiet" onClick={() => openOther("address")} disabled={!addr.trim() || !!busy}>Send the gift to that address</button>
-                        <span className="hint">The gift goes to the address as it is. Check it carefully: a wrong address cannot be undone.</span>
+                        <label htmlFor="country">Which country do you live in?</label>
+                        <select id="country" className="select" value={country} onChange={(e) => setCountry(e.target.value)}>
+                          {countries.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
+                        </select>
+                        <span className="hint">We ask so we can check which gifts you can hold where you live. Nothing else is done with it.</span>
+                        {!swap.ok && <span className="hint">{swap.reason} In the practice version you get the original gift; in the real one it becomes gold in the same step.</span>}
                       </div>
-                    </Details>
-                  )}
-                </>
+                    )}
+                    {!signIn ? (
+                      <button className="btn btn-primary btn-lg btn-block" onClick={openGift} disabled={!!busy || (!v.sample && rw.privyEnabled && !rw.ready)}>
+                        {busy ?? "Open your gift"}
+                      </button>
+                    ) : (
+                      <div className="fl-card">
+                        <h2 ref={signRef} tabIndex={-1} style={{ fontSize: 20 }}>Sign in so the gift is yours</h2>
+                        <p className="muted small">Pick how you want to find it again. No app and no seed phrase.</p>
+                        <button className="btn btn-primary btn-block" onClick={rw.signInWithGoogle}>Continue with Google</button>
+                        <button className="btn btn-quiet btn-block" onClick={rw.signInWithEmail}>Continue with email</button>
+                        <span className="small muted">Google or email: come back to it from any phone.</span>
+                        <button className="btn btn-quiet btn-block" onClick={() => openWith(rw.useDeviceWallet())}>Skip sign-in, keep it on this phone</button>
+                        <span className="small muted">It then lives only in this browser until the real version launches. You save a file to get back in.</span>
+                      </div>
+                    )}
+                    <p className="small muted" style={{ textAlign: "center", justifySelf: "center" }}>
+                      {v.sample
+                        ? "Tap to open it."
+                        : rw.privyEnabled
+                          ? "No app and no seed phrase."
+                          : "No app and no seed phrase. We keep your gift in a wallet on this phone."}
+                    </p>
+                    {!v.sample && (
+                      <Details title="Other ways to receive it">
+                        {phantom && <button className="btn btn-quiet" onClick={() => openOther("phantom")} disabled={!!busy}>Receive it in Phantom</button>}
+                        <div className="field">
+                          <label htmlFor="addr">Paste a Solana wallet address</label>
+                          <input id="addr" className="input" value={addr} onChange={(e) => setAddr(e.target.value)} autoComplete="off" placeholder="For experienced users" />
+                          <button className="btn btn-quiet" onClick={() => openOther("address")} disabled={!addr.trim() || !!busy}>Send the gift to that address</button>
+                          <span className="hint">The gift goes to the address as it is. Check it carefully: a wrong address cannot be undone.</span>
+                        </div>
+                      </Details>
+                    )}
+                  </>
+                )}
+
+                {state === "sealed" && (
+                  <div className="fl-card fl-status">
+                    <h2 style={{ fontSize: 20 }}>Locked until {fmtDate(sealedUntil)} (UTC)</h2>
+                    <p className="fl-count">{countdown(sealedLeft)}</p>
+                    <p className="muted small">{from ?? "The sender"} chose this date. It cannot be opened early. Come back on the day with the same link.</p>
+                    {key && (
+                      <>
+                        <p className="muted small">If you reserve it now, it is tied to you: nobody else can open it, even with this link. It opens on the day.</p>
+                        <button className="btn btn-primary btn-block" onClick={accept} disabled={!!busy}>{busy ?? "Reserve it for me"}</button>
+                      </>
+                    )}
+                  </div>
+                )}
+
+                {state === "accepted" && (
+                  <div className="fl-card fl-status">
+                    <h2 style={{ fontSize: 20 }}>Reserved for you</h2>
+                    <p className="muted">{v.account?.recipient ? `Wallet ${short(v.account.recipient)} holds the claim. ` : ""}Nobody else can open it now.</p>
+                    {sealedLeft > 0 ? (
+                      <p className="muted">It opens on {fmtDate(sealedUntil)} (UTC), in {countdown(sealedLeft)}.</p>
+                    ) : (
+                      <button className="btn btn-primary btn-lg btn-block" onClick={openGift} disabled={!!busy}>Open your gift</button>
+                    )}
+                    {proof && <a className="small" href={explorerTx(proof)} target="_blank" rel="noreferrer">See the reservation on Solana</a>}
+                  </div>
+                )}
+
+                {state === "cancelled" && <StatusNote title="Nothing to open here" text="The gift went back to the sender before it was opened. If you think that is a mistake, ask them to send it again. A new gift has a new link." />}
+                {state === "paused" && <StatusNote title="The company behind this token has paused it" text="Its issuer has paused transfers, so the gift cannot move right now. It is still in its vault, and nothing is lost. Try again later; pauses are usually short." />}
+                {state === "emptied" && <StatusNote title="The company behind this token took it back" text="The issuer used its power to move or burn this token, so the vault is empty. This is the risk of any token that follows a real asset, and it is why we say it up front. The vault's history on the explorer shows the transaction." details={v.address} />}
+                {state === "gone" && (
+                  <StatusNote
+                    title={openedHere ? "You already opened this gift" : "This gift has already been opened"}
+                    text={openedHere ? "It is in the wallet this phone made for you. Find it under My gifts." : `Someone opened it with this link. If that was not you, tell ${from ?? "the sender"}. They can see which wallet opened it.`}
+                    link={openedHere ? { href: "/me", label: "Go to My gifts" } : undefined}
+                  />
+                )}
+                {err && !needsPass && <div className="fl-error" role="alert"><p>{err}</p></div>}
+              </div>
+            )}
+
+            {/* WHILE OPENING */}
+            {phase === "opening" && (
+              <div className="stack" style={{ gap: 12 }} aria-live="polite">
+                {!err && <p className="muted" role="status" style={{ textAlign: "center", justifySelf: "center" }}>Opening your gift…</p>}
+                {err && (
+                  <>
+                    <div className="fl-error" role="alert"><p>{err} Your gift is still safe in its vault.</p></div>
+                    <button className="btn btn-primary btn-block" onClick={retry} disabled={!!busy}>{busy ?? "Try again"}</button>
+                  </>
+                )}
+              </div>
+            )}
+
+            {/* OPENED */}
+            {openedNow && (
+              <Opened v={v} proof={proof} wallet={wallet ?? rw.wallet} links={links} err={err} retry={retry} busy={busy} rw={rw} since={since} homes={homes} from={from ?? null} quote={quote} country={country} realToken={realToken} />
+            )}
+
+            {!openedNow && !dead && (
+              <Details title="What is this token?">
+                <p>{v.basket.what}</p>
+                <p className="attr">As of {asOf(v.fetchedAt) ?? "now"}. <a href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">Data provided by Coingecko</a></p>
+              </Details>
+            )}
+
+            <SafeBlock v={v} sealedUntil={sealedUntil} realToken={realToken} verdict={verdict} issuer={issuerName}>
+              {openedNow && (
+                <dl className="fl-kv wide">
+                  {(wallet ?? rw.wallet) && <><dt>Your wallet</dt><dd><a href={explorerAddr((wallet ?? rw.wallet)!.publicKey.toBase58())} target="_blank" rel="noreferrer">{(wallet ?? rw.wallet)!.publicKey.toBase58()}</a> ({(wallet ?? rw.wallet)!.label})</dd></>}
+                  {links.vault && <><dt>The gift&apos;s vault</dt><dd><a href={links.vault} target="_blank" rel="noreferrer">{v.address}</a></dd></>}
+                  {links.create && <><dt>Wrapped</dt><dd><a href={links.create} target="_blank" rel="noreferrer">Transaction</a></dd></>}
+                  <dt>Amount held</dt><dd>{formatTokenAmount(v.tokenUi)} {v.meta.cluster === "devnet" && !v.sample ? `practice ${v.meta.symbol}` : v.meta.symbol}{v.basket.family === "gold" ? ` (${(v.tokenUi * OUNCE_GRAMS).toFixed(2)} g)` : ""}</dd>
+                  <dt>Why this token</dt>
+                  <dd>{v.meta.receiptHash ? <Link href={`/r/${v.meta.receiptHash}`}>See the receipt</Link> : "The sample uses today's best pick for the S&P 500."}</dd>
+                </dl>
               )}
-
-              {state === "sealed" && (
-                <div className="fl-card fl-status">
-                  <h3>Locked until {fmtDate(sealedUntil)} (UTC)</h3>
-                  <p className="fl-count">{countdown(sealedLeft)}</p>
-                  <p className="muted small">{from ?? "The sender"} chose this date. Nobody can open it early, not even them. Come back on the day with the same link.</p>
-                  {key && (
-                    <>
-                      <p className="muted small">If you reserve it now, it is tied to you: nobody else can open it, even with this link. It opens on the day.</p>
-                      <button className="btn btn-primary btn-block" onClick={accept} disabled={!!busy}>{busy ?? "Reserve it for me"}</button>
-                    </>
-                  )}
-                  <IssuerNote issuer={issuerName} />
-                </div>
-              )}
-
-              {state === "accepted" && (
-                <div className="fl-card fl-status">
-                  <h3>Reserved for you</h3>
-                  <p className="muted">{v.account?.recipient ? `Wallet ${short(v.account.recipient)} holds the claim. ` : ""}Nobody else can open it now.</p>
-                  {sealedLeft > 0 ? (
-                    <p className="muted">It opens on {fmtDate(sealedUntil)} (UTC), in {countdown(sealedLeft)}.</p>
-                  ) : (
-                    <button className="btn btn-primary btn-lg btn-block" onClick={openGift} disabled={!!busy}>Open your gift</button>
-                  )}
-                  {proof && <a className="small" href={explorerTx(proof)} target="_blank" rel="noreferrer">See the reservation on Solana</a>}
-                </div>
-              )}
-
-              {state === "cancelled" && <StatusNote title="Nothing to open here" text="The gift went back to the sender before it was opened. If you think that is a mistake, ask them to send it again. A new gift has a new link." />}
-              {state === "paused" && <StatusNote title="The company behind this token has paused it" text="Its issuer has paused transfers, so the gift cannot move right now. It is still in its vault, and nothing is lost. Try again later; pauses are usually short." />}
-              {state === "emptied" && <StatusNote title="The company behind this token took it back" text="The issuer used its power to move or burn this token, so the vault is empty. This is the risk of any token that follows a real share, and it is why we say it up front. The vault's history on the explorer shows the transaction." details={v.address} />}
-              {state === "gone" && (
-                <StatusNote
-                  title={openedHere ? "You already opened this gift" : "This gift has already been opened"}
-                  text={openedHere ? "It is in the wallet this phone made for you. Find it under My gifts." : `Someone opened it with this link. If that was not you, tell ${from ?? "the sender"}. They can see which wallet opened it.`}
-                  link={openedHere ? { href: "/me", label: "Go to My gifts" } : undefined}
-                />
-              )}
-              {err && !needsPass && <div className="fl-error" role="alert"><p>{err}</p></div>}
-            </div>
-          )}
-
-          {/* WHILE OPENING */}
-          {phase === "opening" && (
-            <div className="stack" style={{ gap: 12 }} aria-live="polite">
-              {!err && <p className="muted" role="status" style={{ textAlign: "center", justifySelf: "center" }}>Opening your gift…</p>}
-              {err && (
-                <>
-                  <div className="fl-error" role="alert"><p>{err} Your gift is still safe in its vault.</p></div>
-                  <button className="btn btn-primary btn-block" onClick={retry} disabled={!!busy}>{busy ?? "Try again"}</button>
-                </>
-              )}
-            </div>
-          )}
-
-          {/* OPENED */}
-          {openedNow && (
-            <Opened v={v} proof={proof} wallet={wallet ?? rw.wallet} links={links} note={note} err={err} retry={retry} busy={busy} rw={rw} issuer={issuerName} since={since} homes={homes} />
-          )}
-
-          {!openedNow && !dead && (
-            <div className="stack" style={{ gap: 8 }}>
-              <p>{v.basket.what}</p>
-              <p className="attr">As of {asOf(v.fetchedAt) ?? "now"}. <a href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">Data provided by Coingecko</a></p>
-            </div>
-          )}
-
-          <SafeBlock v={v} sealedUntil={sealedUntil} realToken={realToken} verdict={verdict} issuer={issuerName} showIssuer={!(phase === "closed" && (state === "ready" || state === "sealed"))} />
+            </SafeBlock>
+          </div>
         </div>
       </div>
     </section>
   );
 }
 
-function SafeBlock({ v, sealedUntil, realToken, verdict, issuer, showIssuer }: { v: GiftView; sealedUntil: number; realToken: Props["realToken"]; verdict: Props["verdict"]; issuer: string | null; showIssuer: boolean }) {
+function SafeBlock({ v, sealedUntil, realToken, verdict, issuer, children }: { v: GiftView; sealedUntil: number; realToken: Props["realToken"]; verdict: Props["verdict"]; issuer: string | null; children?: React.ReactNode }) {
   return (
     <div className="fl-card">
       <h2 style={{ fontSize: 22 }}>Is this safe?</h2>
@@ -412,10 +451,10 @@ function SafeBlock({ v, sealedUntil, realToken, verdict, issuer, showIssuer }: {
       <ul className="fl-list">
         <li><strong>Where it waits</strong><span>In a locked box that belongs only to this gift. Only the key in your link can open it{sealedUntil ? `, and only after ${fmtDate(sealedUntil)}` : ""}.</span></li>
         <li><strong>What you need</strong><span>Nothing. No app, no seed phrase, no fees: Keepsake pays the network cost to open it.</span></li>
-        <li><strong>What it is</strong><span>{realToken ? `A digital version of ${v.basket.short}, made by ${realToken.issuer}. It follows the real price but is not the share itself.` : v.basket.what}</span></li>
+        <li><strong>What it is</strong><span>{realToken ? `A digital version of ${v.basket.short}, made by ${realToken.issuer}. It follows the real price but is not the asset itself.` : v.basket.what}</span></li>
         <li><strong>Is it the real thing?</strong><span>{verdict ? verdict.headline : "We check the token against its issuer's own published list before a gift can be sent."}</span></li>
+        <li><strong>One honest limit</strong><span>{issuer ? PLAIN.issuer(issuer).replace(/^One honest limit\. /, "") : PLAIN.issuerGeneric.replace(/^One honest limit\. /, "")}</span></li>
       </ul>
-      {showIssuer && <IssuerNote issuer={issuer} />}
       <Details>
         {realToken && (
           <dl className="fl-kv wide">
@@ -425,6 +464,7 @@ function SafeBlock({ v, sealedUntil, realToken, verdict, issuer, showIssuer }: {
           </dl>
         )}
         {verdict?.detail?.map((d, i) => <p key={i} className="small muted">{d}</p>)}
+        {children}
         <p className="small muted">A practice gift uses a practice token that behaves like the real one, with the same issuer powers, priced off the live price.</p>
       </Details>
       <p><Link href="/safety">Read the safety notes</Link></p>
@@ -432,14 +472,19 @@ function SafeBlock({ v, sealedUntil, realToken, verdict, issuer, showIssuer }: {
   );
 }
 
-function Opened({ v, proof, wallet, links, note, err, retry, busy, rw, issuer, since, homes }: { v: GiftView; proof: string | null; wallet: GiftWallet | null; links: Props["links"]; note: Note | null; err: string | null; retry: () => void; busy: string | null; rw: RW; issuer: string | null; since: string; homes: Props["homes"] }) {
+function Opened({ v, proof, wallet, links, err, retry, busy, rw, since, homes, from, quote, country, realToken }: { v: GiftView; proof: string | null; wallet: GiftWallet | null; links: Props["links"]; err: string | null; retry: () => void; busy: string | null; rw: RW; since: string; homes: Props["homes"]; from: string | null; quote: ReturnType<typeof useGiftQuote>; country: string; realToken: Props["realToken"] }) {
   const fiat = v.fiat;
-  const cur = fiatName(fiat);
-  const isGold = v.basket.family === "gold";
   const pending = !v.sample && !proof && !err;
+  const hRef = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { hRef.current?.focus({ preventScroll: true }); }, []);
+  useEffect(() => { quote.load(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
+  const held = quote.q?.heldBy;
+  // A gift opened a year ago says nothing new in a separate "last year" line: the hero already covers that span.
+  const yearLine = v.ageHours < 24 * 300 ? v.gap?.sentence ?? null : null;
   return (
-    <div className="stack" style={{ gap: 18 }}>
-      <GrowthInsight fiat={fiat} value={v.valueNow} given={v.valueAtGift} pctFiat={v.pctSinceFiat} pctUsd={v.pctSinceUsd} since={since} yearSentence={v.gap?.sentence ?? null} />
+    <div className="stack" style={{ gap: 16 }}>
+      <h2 ref={hRef} tabIndex={-1} className="sr-only">Your gift is open</h2>
+      <GrowthInsight fiat={fiat} value={v.valueNow} given={v.valueAtGift} pctFiat={v.pctSinceFiat} pctUsd={v.pctSinceUsd} since={since} justGiven={v.justGiven} sender={from} basketName={v.basket.short} yearSentence={yearLine} />
       <p className="attr">Prices and history: <a href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">Data provided by Coingecko</a>. Touch the line on the pass to read any day.</p>
 
       {pending && <p className="muted" role="status">Moving it into your wallet…</p>}
@@ -449,47 +494,28 @@ function Opened({ v, proof, wallet, links, note, err, retry, busy, rw, issuer, s
           <button className="btn btn-primary" onClick={retry} disabled={!!busy}>{busy ?? "Try again"}</button>
         </div>
       )}
-      {proof && <p className="fl-note"><span><strong>In your wallet{wallet ? ` (${short(wallet.publicKey)})` : ""}.</strong> <a href={explorerTx(proof)} target="_blank" rel="noreferrer">See the transaction</a></span></p>}
-
-      {note?.message && (
-        <blockquote className="fl-card fl-message" style={{ margin: 0 }}>
-          <span>{note.message}</span>
-          {note.from && <cite>{note.from}</cite>}
-        </blockquote>
+      {proof && (
+        <p className="fl-note"><span>
+          {wallet ? <><strong>In your wallet ({short(wallet.publicKey)}).</strong> </> : <><strong>This gift has been opened.</strong> </>}
+          <a href={explorerTx(proof)} target="_blank" rel="noreferrer">See the transaction</a>
+        </span></p>
       )}
 
       {!v.sample && wallet && <RecoveryCard rw={rw} kind={wallet.kind} />}
 
-      <FourHomes homes={homes} current={fiat} />
+      <div className="fl-card">
+        <h3>The last two weeks, hour by hour</h3>
+        <HistoryChart cg={v.meta.mirrors} fiat={fiat} name={v.basket.short} />
+        {held?.count != null && held.count > 0 && <p className="fl-held">Held by <b>{held.count.toLocaleString("en")}</b> {held.count === 1 ? "person" : "people"} on Solana{realToken ? ` (${realToken.symbol})` : ""}.</p>}
+      </div>
 
-      {v.yearAgo && (
-        <div className="fl-card">
-          <h3>If it had been given a year ago</h3>
-          <p className="muted">
-            The same gift would be worth <strong>{formatFiat(v.yearAgo.value, fiat)}</strong> today ({formatPct(v.yearAgo.pctFiat)} in {cur}
-            {v.yearAgo.pctUsd != null && fiat !== "usd" ? `, ${formatPct(v.yearAgo.pctUsd)} in dollars` : ""}).
-          </p>
-        </div>
-      )}
+      <FourHomes homes={homes} current={fiat} />
 
       <div className="fl-card">
         <h3>What you can do with it</h3>
-        <ul className="fl-list">
-          <li><strong>Keep it.</strong><span>It stays in your wallet. Come back to this page any time to see what it is worth in {cur}.</span></li>
-          <li><strong>Cash out: not in the practice version.</strong><span>These are practice tokens with no market, so there is nothing to sell yet. In the real version, one tap turns the gift into dollars (USDC). You then send those dollars to an exchange account of yours, which gives you a Solana deposit address, or to any wallet. The cost is shown before you confirm.</span></li>
-        </ul>
+        <p className="muted"><strong>Keep it.</strong> It stays in your wallet. Come back to this page any time to see what it is worth in {fiatName(fiat)}.</p>
       </div>
-
-      <Details>
-        <dl className="fl-kv wide">
-          {wallet && <><dt>Your wallet</dt><dd><a href={explorerAddr(wallet.publicKey.toBase58())} target="_blank" rel="noreferrer">{wallet.publicKey.toBase58()}</a> ({wallet.label})</dd></>}
-          {links.vault && <><dt>The gift&apos;s vault</dt><dd><a href={links.vault} target="_blank" rel="noreferrer">{v.address}</a></dd></>}
-          {links.create && <><dt>Wrapped</dt><dd><a href={links.create} target="_blank" rel="noreferrer">Transaction</a></dd></>}
-          <dt>Token</dt><dd>{formatTokenAmount(v.tokenUi)} {v.meta.cluster === "devnet" && !v.sample ? `practice ${v.meta.symbol}` : v.meta.symbol}{isGold ? ` (${(v.tokenUi * OUNCE_GRAMS).toFixed(2)} g)` : ""}</dd>
-          <dt>Why this token</dt>
-          <dd>{v.meta.receiptHash ? <Link href={`/r/${v.meta.receiptHash}`}>See the receipt</Link> : "The sample uses today's best pick for the S&P 500."}</dd>
-        </dl>
-      </Details>
+      <CashOut q={quote.q} state={quote.state} load={quote.load} usdNow={v.usdNow} valueNow={v.valueNow} fiat={fiat} tokenLabel={realToken ? `${v.basket.short} token (${realToken.symbol})` : v.basket.short} />
     </div>
   );
 }

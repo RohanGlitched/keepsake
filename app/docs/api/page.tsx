@@ -43,7 +43,7 @@ export default function Api() {
         </tbody>
       </table>
       <h2>Try one</h2>
-      <pre><code>{`curl -s https://keepsake-seven-nu.vercel.app/actions.json
+      <pre tabIndex={0}><code>{`curl -s https://keepsake-seven-nu.vercel.app/actions.json
 curl -s "https://keepsake-seven-nu.vercel.app/api/guard?mint=XsoCS1TfEyfFhfvj8EtZ528L3CaKBDBRqRapnBbDF2W"`}</code></pre>
     </>
   );

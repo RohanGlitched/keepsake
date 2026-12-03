@@ -14,6 +14,7 @@ export const metadata: Metadata = {
   description:
     "Gift a slice of the S&P 500, gold, Bitcoin or dollars as a link or a printed card. They open it in their own currency, with no crypto knowledge needed.",
   openGraph: { siteName: "Keepsake", type: "website" },
+  twitter: { card: "summary_large_image" },
 };
 
 export const viewport: Viewport = {

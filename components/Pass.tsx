@@ -205,9 +205,9 @@ export default function Pass(p: PassProps) {
   const opened = phase !== "sealed";
   const shownAmt = amt != null ? amt : finalAmt;
   const hoverVal = hover != null ? given * (values[hover] / first) : 0;
-  const date = (t: number) => new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+  const date = (t: number) => new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
   const today = new Date();
-  const sealNote = p.sealedNote ?? ["Opens today", today.toLocaleDateString("en-GB", { day: "numeric", month: "short" })];
+  const sealNote = p.sealedNote ?? ["Opens today", today.toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" })];
   const aria = p.label ?? (phase === "sealed" ? `${meta.name} gift, sealed.` : `${meta.name} gift worth ${p.amountText ?? money(finalAmt)}, ${formatPct(pct)} since it was given.`);
 
   return (
