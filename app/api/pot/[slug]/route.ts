@@ -72,7 +72,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ slug: string }
   try { new PublicKey(b.contributor); } catch { return fail("Bad wallet"); }
   const p = PRACTICE[pot.basket];
   if (b.action === "build") {
-    if (!paced(`chip:${await ipKey()}`, 10, 10 * 60_000)) return fail("Too many chip-ins from here. Try again in a few minutes.", 429);
+    if (!await paced(`chip:${await ipKey()}`, 10, 10 * 60_000)) return fail("Too many chip-ins from here. Try again in a few minutes.", 429);
     if (!(await floorOk("create"))) return fail("Chip-ins are paused while the fee wallet is topped up.", 503);
     const usd = Number(b.usd);
     if (!Number.isFinite(usd) || usd < 1 || usd > 100) return fail("Chip in $1 to $100 during the beta.");

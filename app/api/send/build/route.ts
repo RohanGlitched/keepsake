@@ -20,7 +20,7 @@ export async function POST(req: Request) {
   if (!b) return fail("Bad request");
   if (!relayerConfigured()) return fail("Sending is switched off on this server.", 503);
   if (!(await floorOk("create"))) return fail("New gifts are paused while the fee wallet is topped up. Opening gifts still works.", 503);
-  if (!paced(`send:${await ipKey()}`, 12, 10 * 60_000) || !paced("send:all", 120, 10 * 60_000)) return fail("Too many gifts from here in a short time. Try again in a few minutes.", 429);
+  if (!await paced(`send:${await ipKey()}`, 12, 10 * 60_000) || !await paced("send:all", 120, 10 * 60_000)) return fail("Too many gifts from here in a short time. Try again in a few minutes.", 429);
   if (!isB58(b.sender) || !isB58(b.claim)) return fail("Bad wallet or claim key");
   try { new PublicKey(b.sender); new PublicKey(b.claim); } catch { return fail("Bad wallet or claim key"); }
   const kind = b.kind === "pot" ? "pot" : "single";

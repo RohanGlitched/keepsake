@@ -1,3 +1,4 @@
+import { rateOk } from "../limits";
 import "server-only";
 import crypto from "node:crypto";
 import bs58 from "bs58";
@@ -42,15 +43,9 @@ export async function floorOk(cls: keyof typeof FLOORS) {
   return b == null ? true : b >= FLOORS[cls];
 }
 
-// Pace: per key (IP or wallet) and overall, in memory per instance.
-const hits = new Map<string, number[]>();
-export function paced(key: string, max: number, windowMs: number) {
-  const now = Date.now();
-  const arr = (hits.get(key) ?? []).filter((t) => now - t < windowMs);
-  if (arr.length >= max) return false;
-  arr.push(now);
-  hits.set(key, arr);
-  return true;
+// Pace: per key (IP or wallet) and overall, counted in shared Firestore buckets (lib/limits.ts).
+export function paced(key: string, max: number, windowMs: number): Promise<boolean> {
+  return rateOk(key, max, windowMs);
 }
 
 async function finalize(ixs: TransactionInstruction[], signers: Keypair[], conn: Connection = giftConn()) {
@@ -131,7 +126,12 @@ export async function buildCreate(a: {
 }
 
 /** A guest's chip-in to a pot (practice mint stands in for the swap). The relayer co-signs as rent payer. */
+/** At most this many chip-ins per pot (each one costs the fee wallet rent for a chip account). */
+export const MAX_CHIPS_PER_POT = 200;
+
 export async function buildChip(a: { gift: string; contributor: string; basket: string; amountRaw: bigint }) {
+  const cur = await readGift(a.gift);
+  if (cur?.account && cur.account.contributors >= MAX_CHIPS_PER_POT) throw new Error(`This pot already has ${MAX_CHIPS_PER_POT} chip-ins, which is the most one pot takes.`);
   const p = PRACTICE[a.basket];
   const mint = new PublicKey(p.mint);
   const tp = tokenProgramOf(p.program);
@@ -213,6 +213,8 @@ export async function submitClaim(a: { giftAddress: string; message: string; sig
 export async function openAccepted(a: { giftAddress: string; gift: GiftAccount }) {
   const g = a.gift;
   if (!g.recipient) throw new Error("Not accepted yet");
+  // The fee wallet pays for the recipient's token account, so only sponsored mints get opened for free.
+  if (!mintAllowed(g.mint)) throw new Error("This token isn't one Keepsake sponsors.");
   const mint = new PublicKey(g.mint);
   const tp = tokenProgramOf(g.tokenProgram);
   const recipient = new PublicKey(g.recipient);

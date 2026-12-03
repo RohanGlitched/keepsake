@@ -17,9 +17,13 @@ export async function withHookAccounts<T extends TransactionInstruction>(
   const st = (await readMints([a.mint], giftConn(), 300))[a.mint];
   const hook = st?.transferHookProgram;
   if (!hook || hook === "11111111111111111111111111111111") return ix;
-  const probe = new TransactionInstruction({ programId: ix.programId, keys: [], data: Buffer.alloc(0) });
-  const out = await addExtraAccountMetasForExecute(giftConn(), probe, new PublicKey(hook), a.vault, new PublicKey(a.mint), a.destination, a.authority, a.amount);
-  if (!out) throw new Error("This token's transfer hook couldn't be resolved, so the gift can't move yet. It is safe in its vault.");
-  ix.keys.push(...out.keys);
+  // spl-token resolves the extras against a probe that must already hold the four transfer accounts, and it
+  // appends [extras..., hook program, validation state] to the probe. We keep only what it appended.
+  const mint = new PublicKey(a.mint);
+  const base = [a.vault, mint, a.destination, a.authority].map((pubkey) => ({ pubkey, isSigner: false, isWritable: false }));
+  const probe = new TransactionInstruction({ programId: ix.programId, keys: [...base], data: Buffer.alloc(0) });
+  await addExtraAccountMetasForExecute(giftConn(), probe, new PublicKey(hook), a.vault, mint, a.destination, a.authority, a.amount);
+  // No validation account on chain means the hook asks for nothing extra.
+  ix.keys.push(...probe.keys.slice(base.length));
   return ix;
 }

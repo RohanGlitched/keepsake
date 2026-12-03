@@ -19,3 +19,27 @@ export async function failedTooOften(key: string) {
   }
   return (mem.get(key) ?? []).filter((t) => Date.now() - t < WINDOW).length >= LIMIT;
 }
+
+// General shared rate limit: at most `max` hits per `windowMs` per key, counted in Firestore so every
+// serverless instance sees the same number. Fixed windows. If Firestore is off or errors, it falls back to
+// an in-memory count for this instance (fails open on the shared part, never blocks real users on an outage).
+const hitsMem = new Map<string, number[]>();
+export async function rateOk(key: string, max: number, windowMs: number): Promise<boolean> {
+  const now = Date.now();
+  const memOk = () => {
+    const arr = (hitsMem.get(key) ?? []).filter((t) => now - t < windowMs);
+    if (arr.length >= max) return false;
+    arr.push(now);
+    hitsMem.set(key, arr);
+    return true;
+  };
+  if (!firestoreOn()) return memOk();
+  try {
+    const id = `rate-${key.replace(/[^A-Za-z0-9]/g, "_")}-${windowMs}-${Math.floor(now / windowMs)}`;
+    await fsBump(COL.meta, id, ["n"]);
+    const n = fsInt((await fsGet(COL.meta, id)) ?? undefined, "n");
+    return n <= max;
+  } catch {
+    return memOk();
+  }
+}

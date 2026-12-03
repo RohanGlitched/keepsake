@@ -5,10 +5,10 @@
 // Writes docs/e2e-proof.json with every signature and an Explorer link.
 import fs from "node:fs";
 import path from "node:path";
-import { Keypair } from "@solana/web3.js";
+import { Keypair, PublicKey } from "@solana/web3.js";
 import { newSeed, claimKeypair } from "../lib/crypto/claim-key";
 import { sealNote } from "../lib/crypto/seal";
-import { BASE, api, claim, create, ex, sign, sleep, tokenBalance } from "./_lib";
+import { BASE, api, claim, conn, create, ex, sign, sleep, tokenBalance } from "./_lib";
 
 type Step = { name: string; ok: boolean; seconds: number; signatures: { label: string; signature: string; explorer: string }[]; checks: string[]; error?: string };
 const steps: Step[] = [];
@@ -77,7 +77,7 @@ async function main() {
   });
 
   // 3. Time capsule, unlocks in 2 minutes.
-  await step("Time capsule: sealed, refused early, accepted, opens itself after 2 minutes", async ({ sig, check }) => {
+  await step("Time capsule: sealed, refused early, accepted, then opened by the keeper cron (not by this script)", async ({ sig, check }) => {
     const sender = Keypair.generate(), recipient = Keypair.generate(), seed = newSeed();
     const unlock = Math.floor(Date.now() / 1000) + 125;
     const g = await create({ basket: "dollars", usd: 5, sender, seed, unlockTs: unlock });
@@ -87,11 +87,21 @@ async function main() {
     sig("accept now (bound to the recipient, can't be redirected)", await claim(g.gift, g.key, recipient.publicKey, "accept"));
     const rel = await api("POST", `/api/gift/${g.gift}`, { action: "release" }, true);
     check("release before the date is refused", rel._status === 409);
-    const wait = unlock * 1000 - Date.now() + 8000;
-    console.log(`   waiting ${Math.round(wait / 1000)} s for the seal to lift…`);
+    // The e2e does NOT call release. The keeper (cron on the VM, every 5 minutes) must open it by itself.
+    const wait = unlock * 1000 - Date.now();
+    console.log(`   waiting ${Math.round(wait / 1000)} s for the seal, then up to 9 min for the keeper cron to open it…`);
     await sleep(Math.max(0, wait));
-    const open = await api("POST", `/api/gift/${g.gift}`, { action: "release" });
-    sig("open after the date (no claim key needed)", open.signature);
+    let opened = false;
+    for (let i = 0; i < 54 && !opened; i++) {
+      await sleep(10_000);
+      const st = await api("GET", `/api/gift/${g.gift}?_=${Date.now()}`);
+      opened = st.account === null;
+    }
+    check("the keeper opened the gift without anyone calling release", opened);
+    const sigs = await conn.getSignaturesForAddress(new PublicKey(g.gift), { limit: 5 }, "confirmed");
+    const openSig = sigs.find((x) => !x.err)?.signature;
+    check("found the opening transaction on chain", !!openSig);
+    sig("opened by the keeper (cron on the VM, no claim key, no API call from the test)", openSig!);
     const bal = await tokenBalance(recipient.publicKey.toBase58(), "dollars");
     check(`recipient holds the gift (${bal} raw)`, bal === g.amountRaw);
   });

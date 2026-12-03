@@ -24,7 +24,7 @@ export async function POST(req: Request) {
   if (!b || !isB58(b.claim)) return fail("Bad request");
   if (!relayerConfigured()) return fail("Practice gifts are switched off on this server.", 503);
   if (!(await floorOk("create"))) return fail("Practice gifts are paused while the fee wallet is topped up.", 503);
-  if (!paced(`practice:${await ipKey()}`, 8, 60 * 60_000) || !paced("practice:all", 400, 24 * 3600_000)) return fail("That's plenty of practice gifts for now. Try again in an hour.", 429);
+  if (!await paced(`practice:${await ipKey()}`, 10, 60 * 60_000) || !await paced("practice:all", 400, 24 * 3600_000)) return fail("That's plenty of practice gifts for now. Try again in an hour.", 429);
   try { new PublicKey(b.claim); } catch { return fail("Bad claim key"); }
   const basket = basketById(b.basket);
   if (!basket) return fail("Unknown basket");

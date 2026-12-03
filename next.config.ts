@@ -5,7 +5,7 @@ const dev = process.env.NODE_ENV !== "production";
 // Gift and card pages carry the claim key in the URL fragment: no referrer, no third-party scripts.
 // Sign-in with email or Google runs in Privy's own frames; nothing else third-party is allowed.
 const privy = process.env.NEXT_PUBLIC_PRIVY_APP_ID
-  ? { frame: " https://auth.privy.io https://oauth.privy.io https://challenges.cloudflare.com https://verify.walletconnect.com https://verify.walletconnect.org", connect: " https://auth.privy.io https://*.rpc.privy.systems wss://relay.walletconnect.com wss://relay.walletconnect.org", script: " https://challenges.cloudflare.com" }
+  ? { frame: " https://auth.privy.io https://oauth.privy.io https://challenges.cloudflare.com https://verify.walletconnect.com https://verify.walletconnect.org", connect: " https://auth.privy.io https://*.rpc.privy.systems wss://relay.walletconnect.com wss://relay.walletconnect.org https://explorer-api.walletconnect.com", script: " https://challenges.cloudflare.com" }
   : { frame: "", connect: "", script: "" };
 const giftCsp = [
   "default-src 'self'",
@@ -35,9 +35,6 @@ const config: NextConfig = {
       { source: "/g/:path*", headers: strict },
       { source: "/card/:path*", headers: strict },
       { source: "/pot/:path*", headers: [{ key: "Referrer-Policy", value: "no-referrer" }] },
-      // Solana Actions: a backstop so a platform error or 404 still carries CORS (the routes set the full header set themselves)
-      { source: "/actions.json", headers: [{ key: "Access-Control-Allow-Origin", value: "*" }] },
-      { source: "/api/actions/:path*", headers: [{ key: "Access-Control-Allow-Origin", value: "*" }, { key: "Access-Control-Allow-Methods", value: "GET,POST,PUT,OPTIONS" }, { key: "Access-Control-Allow-Headers", value: "Content-Type, Authorization, Content-Encoding, Accept-Encoding, X-Action-Version, X-Blockchain-Ids" }, { key: "Access-Control-Expose-Headers", value: "X-Action-Version, X-Blockchain-Ids" }] },
       // Solana Actions: a backstop so a platform error or 404 still carries CORS (the routes set the full header set themselves)
       { source: "/actions.json", headers: [{ key: "Access-Control-Allow-Origin", value: "*" }] },
       { source: "/api/actions/:path*", headers: [{ key: "Access-Control-Allow-Origin", value: "*" }, { key: "Access-Control-Allow-Methods", value: "GET,POST,PUT,OPTIONS" }, { key: "Access-Control-Allow-Headers", value: "Content-Type, Authorization, Content-Encoding, Accept-Encoding, X-Action-Version, X-Blockchain-Ids" }, { key: "Access-Control-Expose-Headers", value: "X-Action-Version, X-Blockchain-Ids" }] },

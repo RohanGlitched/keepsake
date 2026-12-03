@@ -18,7 +18,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ address: strin
   const { address } = await ctx.params;
   const b = await body<{ action: string; tx?: string; sender?: string }>(req);
   if (!isB58(address) || !b) return fail("Bad request");
-  if (!paced(`gift:${await ipKey()}`, 30, 10 * 60_000)) return fail("Too many tries. Wait a minute.", 429);
+  if (!await paced(`gift:${await ipKey()}`, 30, 10 * 60_000)) return fail("Too many tries. Wait a minute.", 429);
   const g = await readGift(address);
   if (!g) return fail("We couldn't reach the network. Try again.", 503);
   const meta = await store.getGift(address);

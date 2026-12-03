@@ -37,14 +37,23 @@ import type { PotNow } from "./actions-card";
 
 /**
  * Checks that `signature` is a confirmed, successful Keepsake deposit by `account` into `gift`; returns the raw amount deposited (exact mode).
- * Waits up to ~20 s for the wallet's transaction to show up.
+ * Waits up to ~8 s for the wallet's transaction to show up, then gives up.
  */
 export async function verifyChip(signature: string, account: string, gift: string): Promise<{ raw: bigint } | null> {
   const conn = giftConn();
+  // Cheap status polls first (about 8 s at most), so a made-up signature fails fast instead of holding a function for 20 s.
+  let landed = false;
+  for (let i = 0; i < 5 && !landed; i++) {
+    const st = (await conn.getSignatureStatuses([signature], { searchTransactionHistory: false }).catch(() => null))?.value?.[0];
+    if (st?.err) return null;
+    if (st && (st.confirmationStatus === "confirmed" || st.confirmationStatus === "finalized")) landed = true;
+    else await new Promise((r) => setTimeout(r, 1600));
+  }
+  if (!landed) return null;
   let tx = null;
-  for (let i = 0; i < 12 && !tx; i++) {
+  for (let i = 0; i < 3 && !tx; i++) {
     tx = await conn.getParsedTransaction(signature, { commitment: "confirmed", maxSupportedTransactionVersion: 0 }).catch(() => null);
-    if (!tx) await new Promise((r) => setTimeout(r, 1700));
+    if (!tx) await new Promise((r) => setTimeout(r, 1000));
   }
   if (!tx || tx.meta?.err) return null;
   const pid = programId().toBase58();

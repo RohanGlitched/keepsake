@@ -16,7 +16,7 @@ export async function POST(req: Request) {
   try { new PublicKey(b.recipient); new PublicKey(b.claim); } catch { return fail("That wallet address isn't valid."); }
   const ip = await ipKey();
   if (await failedTooOften(`claim:${ip}`)) return fail("Too many wrong links from here. Wait a few minutes and try again.", 429);
-  if (!paced(`claim:${ip}`, 40, 10 * 60_000)) return fail("Too many tries. Wait a minute and try again.", 429);
+  if (!await paced(`claim:${ip}`, 40, 10 * 60_000)) return fail("Too many tries. Wait a minute and try again.", 429);
   if (!(await floorOk("open"))) return fail("The fee wallet is empty right now. Your gift is safe; try again later.", 503);
   const g = await readGift(b.gift);
   if (!g) return fail("We couldn't reach the network. Try again in a moment.", 503);

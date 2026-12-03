@@ -4,6 +4,7 @@ import { store, type GiftMeta } from "../store";
 import { readGift, vaultBalance, listChips, openAccepted, sendCrank, floorOk } from "./relayer";
 import { ata, ixCloseChip, ixRefund, ixSweepEmpty, tokenProgramOf } from "./program";
 import { withHookAccounts } from "./hooks";
+import { mintAllowed } from "./allow";
 
 // The keeper does the permissionless chores the program leaves to anyone:
 //  - open an accepted gift once its date has passed (the recipient does not have to come back),
@@ -51,6 +52,9 @@ export async function crankGift(meta: GiftMeta, log: Log) {
       }
       return;
     }
+
+    // Only sponsored mints: the fee wallet pays rent and fees for every crank.
+    if (!mintAllowed(a.mint)) return;
 
     if (a.status === "accepted" && a.unlockTs * 1000 <= Date.now()) {
       await log(meta.address, "open accepted", () => openAccepted({ giftAddress: meta.address, gift: a }));

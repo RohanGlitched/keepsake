@@ -37,7 +37,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ slug: string }
   if (amount == null) return actionError(`Chip in $${CHIP_MIN_USD} to $${CHIP_MAX_USD} during the beta.`);
   const name = cleanName(u.searchParams.get("name")) || "A guest";
   const note = cleanNote(u.searchParams.get("note"));
-  if (!paced(`chip:${await ipKey()}`, 10, 10 * 60_000)) return actionError("Too many chip-ins from here. Try again in a few minutes.", 429);
+  if (!await paced(`chip:${await ipKey()}`, 10, 10 * 60_000)) return actionError("Too many chip-ins from here. Try again in a few minutes.", 429);
   if (!(await floorOk("create"))) return actionError("Chip-ins are paused while the fee wallet is topped up.", 503);
   const g = await readGift(pot.gift);
   if (!g?.account) return actionError("This pot has been opened already.", 409);

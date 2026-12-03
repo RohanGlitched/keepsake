@@ -4,10 +4,13 @@ import { getPriceBook, priceIn } from "@/lib/market";
 import { explorer } from "@/lib/solana/relayer";
 import { rawToUi } from "@/lib/amount";
 import { actionError, actionJson, actionOptions, cleanName, cleanNote, siteOf, potActionUrl } from "@/lib/actions";
+import { cacheGet } from "@/lib/cache";
+import { paced } from "@/lib/solana/relayer";
+import { ipKey } from "@/lib/api";
 import { isPubkey, usd0, verifyChip } from "@/lib/actions-server";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 40;
+export const maxDuration = 25;
 export const OPTIONS = actionOptions;
 
 // Action chaining step (links.next, type "post"): the wallet POSTs {account, signature} after it sent the chip-in.
@@ -15,10 +18,10 @@ export const OPTIONS = actionOptions;
 // with the next card: thank you, the wall, and what to do next.
 export async function POST(req: Request, ctx: { params: Promise<{ slug: string }> }) {
   const { slug } = await ctx.params;
-  const u = new URL(req.url);
   let account: unknown, signature: unknown;
   try { const b = await req.json(); account = b?.account; signature = b?.signature; } catch { /* below */ }
   if (!isPubkey(account) || typeof signature !== "string" || !/^[1-9A-HJ-NP-Za-km-z]{64,90}$/.test(signature)) return actionError("The request needs the signer's account and the transaction signature.");
+  if (!await paced(`thanks:${await ipKey()}`, 30, 10 * 60_000) || !await paced(`thanks:${slug}`, 300, 10 * 60_000)) return actionError("Too many requests. Try again in a few minutes.", 429);
   const pot = await store.getPot(slug);
   if (!pot) return actionError("No pot here.", 404);
   const site = siteOf(req);
@@ -28,14 +31,17 @@ export async function POST(req: Request, ctx: { params: Promise<{ slug: string }
 
   const verified = await verifyChip(signature, account, pot.gift);
   let line: string;
-  let name = cleanName(u.searchParams.get("name")) || "A guest";
+  // Name and note come from what this account itself submitted in the chip-in step (stored server side),
+  // never from the query string, so nobody can write words onto another guest's wall entry.
+  const saved = await cacheGet<{ name?: string; note?: string }>("chip", `${slug}:${account}`, 6 * 3600_000);
+  const name = cleanName(saved?.data?.name) || "A guest";
   if (verified) {
     const have = (await store.getPot(slug))?.chips.some((c) => c.sig === signature);
     const book = await getPriceBook();
     const pu = priceIn(book, p.mirrors, "usd");
     const usd = pu ? Math.round(rawToUi(verified.raw, p.decimals, p.multiplier) * pu * 100) / 100 : 0;
     if (!have) {
-      await store.addChip(slug, { contributor: account, name, note: cleanNote(u.searchParams.get("note")), amountRaw: verified.raw.toString(), usd, ts: Math.floor(Date.now() / 1000), sig: signature });
+      await store.addChip(slug, { contributor: account, name, note: cleanNote(saved?.data?.note), amountRaw: verified.raw.toString(), usd, ts: Math.floor(Date.now() / 1000), sig: signature });
     }
     line = `Thank you, ${name}. Your ${usd0(usd)} is in the pot on Solana devnet (${proof}).`;
   } else {

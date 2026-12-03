@@ -89,7 +89,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   if (!acc) return actionError("This gift has already been opened or cancelled.", 409);
   if (acc.kind !== "single") return actionError("Pots take chip-ins through the pot link.", 409);
   if (acc.sender !== account) return actionError("Only the wallet that sent this gift can do that. Connect the sender's wallet.", 403);
-  if (!paced(`gift-blink:${await ipKey()}`, 20, 10 * 60_000)) return actionError("Too many tries. Wait a minute.", 429);
+  if (!await paced(`gift-blink:${await ipKey()}`, 20, 10 * 60_000)) return actionError("Too many tries. Wait a minute.", 429);
   const what = u.searchParams.get("do");
   try {
     if (what === "cancel") {

@@ -16,7 +16,7 @@ export async function POST(req: Request) {
   if (!b?.slug || typeof b.slug !== "string") return fail("Bad request");
   const pot = await store.getPot(b.slug);
   if (!pot) return fail("No pot here", 404);
-  if (!paced(`practicechip:${await ipKey()}`, 10, 60 * 60_000) || !paced("practicechip:all", 600, 24 * 3600_000)) return fail("That's plenty of practice chip-ins for now. Try again in an hour.", 429);
+  if (!await paced(`practicechip:${await ipKey()}`, 10, 60 * 60_000) || !await paced("practicechip:all", 600, 24 * 3600_000)) return fail("That's plenty of practice chip-ins for now. Try again in an hour.", 429);
   if (!(await floorOk("create"))) return fail("Chip-ins are paused while the fee wallet is topped up.", 503);
   const usd = Number(b.usd);
   if (!Number.isFinite(usd) || usd < 1 || usd > 50) return fail("Practice chip-ins are $1 to $50.");
