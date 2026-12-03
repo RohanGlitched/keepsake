@@ -12,7 +12,7 @@ export function gapSentence(fiat: string, pctFiat: number | null, pctUsd: number
 }
 
 /** The lead insight: the value in the viewer's currency, the change in it and in dollars, and why they differ. */
-export default function GrowthInsight(p: { fiat: string; value: number | null; given: number | null; pctFiat: number | null; pctUsd: number | null; since: string }) {
+export default function GrowthInsight(p: { fiat: string; value: number | null; given: number | null; pctFiat: number | null; pctUsd: number | null; since: string; yearSentence?: string | null }) {
   const cur = fiatName(p.fiat);
   const sentence = gapSentence(p.fiat, p.pctFiat, p.pctUsd);
   const showUsd = p.fiat !== "usd" && p.pctUsd != null;
@@ -26,6 +26,7 @@ export default function GrowthInsight(p: { fiat: string; value: number | null; g
         <div><span className="k">{showUsd ? "Change in dollars" : "In dollars"}</span><span className={`v${cls(p.pctUsd)}`}>{showUsd || p.fiat === "usd" ? formatPct(p.pctFiat != null && p.fiat === "usd" ? p.pctFiat : p.pctUsd) : "—"}</span></div>
       </div>
       {sentence && <p className="fl-why-sentence">{sentence}</p>}
+      {p.yearSentence && <p className="small fl-faint">Over the last year: {p.yearSentence}</p>}
     </div>
   );
 }

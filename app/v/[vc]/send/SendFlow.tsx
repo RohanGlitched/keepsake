@@ -11,6 +11,7 @@ import { STEP_LABELS, STEP_ORDER, wrapGift, type Step, type Wrapped } from "@/co
 import SharePanel from "@/components/flows/SharePanel";
 import Details from "@/components/flows/Details";
 import IssuerNote from "@/components/flows/IssuerNote";
+import CapabilityBanner from "@/components/flows/CapabilityBanner";
 import "@/components/flows/flows.css";
 
 type B = { id: string; plain: string; short: string; family: AssetFamily; price: number | null; practice: boolean };
@@ -153,6 +154,7 @@ export default function SendFlow({ baskets, fiat, country, rate, initialBasket }
   return (
     <div className="fl-send">
       <div className="min0 stack" style={{ gap: 20 }}>
+        <CapabilityBanner />
         <div className="stack" style={{ gap: 8 }}>
           <ol className="fl-steps" aria-label="Steps">
             {STEPS.map((s, i) => <li key={s} data-done={i < step} aria-current={i === step ? "step" : undefined}>{s}</li>)}

@@ -9,6 +9,7 @@ import { dialToUrl, potActionUrl, solanaPayUrl } from "@/lib/actions";
 import Details from "@/components/flows/Details";
 import IssuerNote from "@/components/flows/IssuerNote";
 import { PRACTICE_LINE } from "@/components/flows/copy";
+import CapabilityBanner from "@/components/flows/CapabilityBanner";
 import "@/components/flows/flows.css";
 
 type Slip = { name: string; note: string; usd: number; ts: number; proof: string; value: number | null };
@@ -130,6 +131,7 @@ export default function PotClient(p: { slug: string; gift: string; organiser: st
 
   return (
     <div className="stack" style={{ gap: 20 }}>
+      <CapabilityBanner />
       {acceptingChips ? (
         <div className="fl-card">
           <h2 style={{ fontSize: 24 }}>Chip in</h2>

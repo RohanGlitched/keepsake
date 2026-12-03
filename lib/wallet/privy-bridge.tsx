@@ -1,6 +1,6 @@
 "use client";
 // Loaded lazily by recipient.tsx. Mounts Privy and reports its state upward; renders nothing.
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { PrivyProvider, usePrivy } from "@privy-io/react-auth";
 import { useWallets, useExportWallet } from "@privy-io/react-auth/solana";
 
@@ -12,14 +12,20 @@ function Report({ onState }: { onState: (s: State) => void }) {
   const { exportWallet } = useExportWallet();
   const address = wallets[0]?.address ?? null;
   const email = user?.email?.address ?? null;
+  // Privy hands back new function objects on every render, so keep them in a ref and report only when
+  // a real value changes. Reporting on every render re-renders the provider and loops forever.
+  const fns = useRef({ login, logout, exportWallet });
+  fns.current = { login, logout, exportWallet };
+  const cb = useRef(onState);
+  cb.current = onState;
   useEffect(() => {
-    onState({
+    cb.current({
       ready, authenticated, address, email,
-      login: (m) => login({ loginMethods: [m] }),
-      logout: async () => { await logout(); },
-      exportKey: address ? async () => { await exportWallet({ address }); } : null,
+      login: (m) => fns.current.login({ loginMethods: [m] }),
+      logout: async () => { await fns.current.logout(); },
+      exportKey: address ? async () => { await fns.current.exportWallet({ address }); } : null,
     });
-  }, [ready, authenticated, address, email, login, logout, exportWallet, onState]);
+  }, [ready, authenticated, address, email]);
   return null;
 }
 

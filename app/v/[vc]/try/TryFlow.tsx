@@ -8,6 +8,7 @@ import { post } from "@/lib/client";
 import { fiatName, formatFiat } from "@/lib/fiat";
 import SharePanel from "@/components/flows/SharePanel";
 import Details from "@/components/flows/Details";
+import CapabilityBanner from "@/components/flows/CapabilityBanner";
 import "@/components/flows/flows.css";
 
 type B = { id: string; plain: string; short: string };
@@ -60,6 +61,7 @@ export default function TryFlow({ baskets, fiat, country, rate }: { baskets: B[]
         <h1>Try it without a wallet</h1>
         <p className="lede">Make a practice gift, get its link and open it in a second tab. About 30 seconds, nothing to install, nothing charged.</p>
       </div>
+      <CapabilityBanner />
       <ol className="fl-try-steps" aria-label="What happens">
         <li data-s={step > 1 ? "done" : "now"}><span><strong>Make a practice gift.</strong> One tap. Keepsake wraps it for you.</span></li>
         <li data-s={step > 2 ? "done" : step === 2 ? "now" : ""}><span><strong>Get its link.</strong> This is what you would send to a friend or print on a card.</span></li>

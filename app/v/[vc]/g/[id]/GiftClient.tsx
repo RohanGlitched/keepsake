@@ -20,6 +20,7 @@ import CurrencyChips from "@/components/flows/CurrencyChips";
 import Details from "@/components/flows/Details";
 import IssuerNote from "@/components/flows/IssuerNote";
 import ResendHelp from "@/components/flows/ResendHelp";
+import CapabilityBanner from "@/components/flows/CapabilityBanner";
 import "@/components/flows/flows.css";
 
 type Note = { to?: string; from?: string; message?: string; occasion?: string };
@@ -242,6 +243,7 @@ function GiftInner({ view, viewerCountry, realToken, verdict, links, homes }: Pr
             <h1 style={{ fontSize: "clamp(28px, 7vw, 40px)" }}>{state === "cancelled" ? `${from ?? "The sender"} took this gift back` : heading}</h1>
             {state !== "cancelled" && <p className="sub">{sub}</p>}
           </div>
+          <CapabilityBanner />
           <CurrencyChips value={fiat} />
 
           {!(state === "cancelled" || state === "gone") && (
@@ -434,7 +436,7 @@ function Opened({ v, proof, wallet, links, note, err, retry, busy, rw, issuer, s
   const pending = !v.sample && !proof && !err;
   return (
     <div className="stack" style={{ gap: 18 }}>
-      <GrowthInsight fiat={fiat} value={v.valueNow} given={v.valueAtGift} pctFiat={v.pctSinceFiat} pctUsd={v.pctSinceUsd} since={since} />
+      <GrowthInsight fiat={fiat} value={v.valueNow} given={v.valueAtGift} pctFiat={v.pctSinceFiat} pctUsd={v.pctSinceUsd} since={since} yearSentence={v.gap?.sentence ?? null} />
       <p className="attr">Prices and history: <a href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">Data provided by Coingecko</a>. Touch the line on the pass to read any day.</p>
 
       {pending && <p className="muted" role="status">Moving it into your wallet…</p>}
