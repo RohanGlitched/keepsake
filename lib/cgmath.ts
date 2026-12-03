@@ -3,7 +3,17 @@ import type { AssetFamily } from "./catalogue";
 import type { Ticker } from "./market";
 
 export type RefSource = { kind: "aggregate" | "other-issuer" | "spot" | "peg"; label: string; usd: number };
-export type Reference = { refUsd: number | null; sources: RefSource[]; thin: boolean; method: string };
+export type Reference = {
+  refUsd: number | null;
+  /** The sources the median is taken over. */
+  sources: RefSource[];
+  /** Shown beside the reference as a cross-check only; never part of the median (the registry row includes the Solana candidates). */
+  crossCheck: RefSource | null;
+  /** True when the reference rests on one source only (bitcoin, euros, dollars). */
+  singleSource: boolean;
+  thin: boolean;
+  method: string;
+};
 
 export type RefInputs = {
   family: AssetFamily;
@@ -31,9 +41,9 @@ function med(xs: number[]) {
 
 /**
  * Reference price from sources that are not the Solana candidates, so no candidate sets its own yardstick.
- * Stocks and ETFs: the registry's asset price plus the same asset issued elsewhere (median of all).
- * Gold: spot gold implied by bitcoin in USD and in XAU, plus other gold tokens. Bitcoin: bitcoin itself.
- * Dollars: the 1:1 peg. Euros: EUR/USD implied by bitcoin in USD and EUR.
+ * Stocks and ETFs: the same asset issued by other companies on other chains (median). The registry's all-issuers
+ * price is a displayed cross-check only. Gold: spot gold implied by bitcoin in USD and XAU, plus other gold tokens.
+ * Bitcoin, dollars and euros each have one source (bitcoin, the 1:1 peg, EUR/USD implied by bitcoin).
  */
 export function buildReference(i: RefInputs): Reference {
   const sources: RefSource[] = [];
@@ -46,16 +56,17 @@ export function buildReference(i: RefInputs): Reference {
       sources.push({ kind: "peg", label: "1 US dollar", usd: 1 });
       method = "The 1:1 dollar peg.";
     }
-    return { refUsd: sources[0].usd, sources, thin: false, method };
+    return { refUsd: sources[0].usd, sources, crossCheck: null, singleSource: true, thin: false, method: method + " One source only: there is no second independent price for it." };
   }
   if (i.family === "bitcoin") {
     if (ok(i.btcUsd)) sources.push({ kind: "spot", label: "Bitcoin on Coingecko", usd: i.btcUsd });
-    return { refUsd: med(sources.map((s) => s.usd)), sources, thin: sources.length < 1, method: "Bitcoin's own Coingecko price. The wrapped tokens are measured against it." };
+    return { refUsd: med(sources.map((s) => s.usd)), sources, crossCheck: null, singleSource: true, thin: sources.length < 1, method: "Bitcoin's own Coingecko price, one source only. The wrapped tokens are measured against it." };
   }
   if (i.family === "gold") {
     if (ok(i.btcUsd) && ok(i.btcXau)) sources.push({ kind: "spot", label: "Spot gold implied by bitcoin in USD and in XAU", usd: i.btcUsd / i.btcXau });
   }
-  if (ok(i.aggregateUsd)) sources.push({ kind: "aggregate", label: "Coingecko RWA asset price, all issuers", usd: i.aggregateUsd });
+  // The registry's all-issuers price includes the Solana candidates, so it is shown as a cross-check, not used.
+  const crossCheck: RefSource | null = ok(i.aggregateUsd) ? { kind: "aggregate", label: "Coingecko RWA asset price, all issuers (includes the Solana tokens; not in the median)", usd: i.aggregateUsd } : null;
   for (const o of i.others) if (ok(o.usd)) sources.push({ kind: "other-issuer", label: o.label, usd: o.usd });
   const m0 = med(sources.map((x) => x.usd));
   const kept = m0 == null ? sources : sources.filter((x) => Math.abs(x.usd / m0 - 1) * 100 <= OUTLIER_PCT);
@@ -65,23 +76,26 @@ export function buildReference(i: RefInputs): Reference {
   const min = i.family === "stock" ? 3 : 2;
   method =
     i.family === "gold"
-      ? "Median of spot gold (bitcoin's price in USD divided by its price in XAU), Coingecko's tokenized-gold asset price, and other issuers' gold tokens on other chains."
-      : "Median of Coingecko's asset-level RWA price and the same asset issued by other companies on other chains. No Solana candidate is in it.";
+      ? "Median of spot gold (bitcoin's price in USD divided by its price in XAU) and other issuers' gold tokens on other chains. Coingecko's all-issuers asset price is shown as a cross-check but is not in the median, because it includes the Solana tokens."
+      : "Median of the same asset issued by other companies on other chains, as Coingecko prices each. Coingecko's all-issuers asset price is shown as a cross-check but is not in the median, because it includes the Solana tokens.";
   if (dropped) method += ` ${dropped} source${dropped > 1 ? "s" : ""} more than ${OUTLIER_PCT}% from the median (other units or stale quotes) ${dropped > 1 ? "were" : "was"} dropped.`;
-  return { refUsd: med(sources.map((s) => s.usd)), sources, thin: sources.length < min, method };
+  return { refUsd: med(sources.map((s) => s.usd)), sources, crossCheck, singleSource: sources.length === 1, thin: sources.length < min, method };
 }
 
 /**
- * Solana depth within about 2% of the price: for every ticker that trades this mint, the smaller of the
- * cost to move the price up or down 2%, summed. Anomalous and stale tickers are skipped.
+ * Solana depth within about 2% of the price: for every ticker that is the token's OWN pool (its mint is the
+ * base side, or Coingecko's coin_id for the base is the candidate), the smaller of the cost to move the price
+ * up or down 2%, summed. Pairs where the token is only the quote side (other tokens' pools) are not counted.
+ * Anomalous and stale tickers are skipped.
  */
-export function depthOf(tickers: Ticker[], mint: string): { depthUsd: number; venues: number } {
+export function depthOf(tickers: Ticker[], mint: string, cgId?: string): { depthUsd: number; venues: number } {
   const m = mint.toUpperCase();
   let depthUsd = 0;
   let venues = 0;
   for (const t of tickers) {
     if (t.is_anomaly || t.is_stale) continue;
-    if (t.base?.toUpperCase() !== m && t.target?.toUpperCase() !== m) continue;
+    const own = t.base?.toUpperCase() === m || (!!cgId && t.coin_id === cgId && t.target?.toUpperCase() !== m);
+    if (!own) continue;
     const up = t.cost_to_move_up_usd;
     const down = t.cost_to_move_down_usd;
     if (typeof up !== "number" || typeof down !== "number") continue;

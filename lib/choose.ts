@@ -23,6 +23,10 @@ export type Receipt = {
   /** v2: how the reference was built, and whether it rests on fewer sources than we want. */
   refMethod?: string;
   refThin?: boolean;
+  /** v2: shown beside the reference but not in the median (the registry's all-issuers price includes the Solana tokens). */
+  refCrossCheck?: { kind: string; label: string; usd: number } | null;
+  /** v2: the reference rests on one source only (bitcoin, euros, dollars). */
+  refSingleSource?: boolean;
   /** v2: the depth floor the pick applied, USD. */
   depthFloorUsd?: number;
   rule: string;
@@ -33,8 +37,8 @@ export type Receipt = {
 };
 
 const ENDPOINTS = [
-  "Coingecko /rwas/{id}?tokens=true (candidates and the registry gate)",
-  "Coingecko /rwas/markets (asset-level reference price)",
+  "Coingecko /rwas/{id}?tokens=true (the registry gate; other issuers for the reference; unreviewed Solana tokens shown, never picked)",
+  "Coingecko /rwas/markets (the registry's all-issuers price, shown as a cross-check)",
   "Coingecko /simple/price (other issuers on other chains; bitcoin in USD, EUR and XAU)",
   "Coingecko /coins/{id} (mint and decimals of each listing)",
   "Coingecko /coins/{id}/tickers?depth=true (Solana depth within 2%)",
@@ -145,6 +149,8 @@ export async function chooseDetailed(basketId: string, amountUsd: number, countr
     refSources: ref.sources,
     refMethod: ref.method,
     refThin: ref.thin,
+    refCrossCheck: ref.crossCheck,
+    refSingleSource: ref.singleSource,
     depthFloorUsd: d.depthFloorUsd,
     rule: d.rule,
     chosen: d.chosen?.symbol ?? null,

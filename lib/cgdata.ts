@@ -42,8 +42,8 @@ async function rwaAggregates() {
 export type BasketReference = Reference & { otherIssuers: string[] };
 
 /**
- * The reference price for a basket, built only from sources that are not the Solana candidates:
- *  - the RWA registry's asset-level price (all issuers and chains together),
+ * The reference price for a basket, built only from sources that are not the Solana candidates
+ * (the registry's all-issuers price includes them, so it is a displayed cross-check only):
  *  - the same asset issued by other companies on other chains (Coingecko prices them separately),
  *  - for gold, spot gold implied by bitcoin's price in USD and in XAU; for euros, EUR/USD implied by bitcoin.
  */
@@ -72,7 +72,7 @@ export async function referenceFor(b: Basket): Promise<BasketReference> {
 export async function solanaDepth(cgId: string, mint: string) {
   const r = await cgSafe<{ tickers: Ticker[] }>(`/coins/${cgId}/tickers?depth=true&order=volume_desc`, TTL.tickers);
   if (!r.data) return { depthUsd: null as number | null, venues: 0, fetchedAt: r.fetchedAt };
-  return { ...depthOf(r.data.tickers, mint), fetchedAt: r.fetchedAt };
+  return { ...depthOf(r.data.tickers, mint, cgId), fetchedAt: r.fetchedAt };
 }
 
 export type Holders = { count: number | null; top10Pct: number | null; fetchedAt: number };

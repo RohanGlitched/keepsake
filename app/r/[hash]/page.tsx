@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: "Receipt", description: "The record o
 export const revalidate = 600;
 
 const usd = (v: number | null) => (v == null ? "—" : v >= 1000 ? `$${v.toLocaleString("en", { maximumFractionDigits: 2 })}` : `$${v.toFixed(v < 1 ? 4 : 2)}`);
-const big = (v: number | null) => (v == null ? "—" : v >= 1e6 ? `$${(v / 1e6).toFixed(2)}M` : v >= 1e3 ? `$${Math.round(v / 1e3)}k` : `$${Math.round(v)}`);
+const big = (v: number | null) => (v == null ? "—" : v >= 1e6 ? `$${(v / 1e6).toFixed(2)}M` : v >= 1e4 ? `$${Math.round(v / 1e3)}k` : `$${Math.round(v).toLocaleString("en-US")}`);
 const yn = (v: boolean | null | undefined) => (v == null ? "Not checked" : v ? "Yes" : "No");
 const KIND: Record<string, string> = { issuer: "Issuer token", exchange: "Exchange", aggregate: "Registry asset price", "other-issuer": "Other issuer, other chain", spot: "Spot", peg: "Peg" };
 
@@ -43,13 +43,16 @@ export default async function ReceiptPage({ params }: { params: Promise<{ hash: 
           <h2>The rule</h2>
           <p>{r.rule}</p>
           <h2 style={{ marginTop: 24 }}>The reference price</h2>
-          <p className="muted">{r.refMethod ?? `The median of ${r.refSources.length} prices.`} Result: {usd(r.refUsd)} from {r.refSources.length} source{r.refSources.length === 1 ? "" : "s"}.{r.refThin ? " That is fewer sources than we want, so treat the cost figure as approximate." : ""}</p>
+          <p className="muted">{r.refMethod ?? `The median of ${r.refSources.length} prices.`} Result: {usd(r.refUsd)} from {r.refSources.length} source{r.refSources.length === 1 ? "" : "s"}.{r.refSingleSource ? " This reference has one source only, so the cost figure is only as good as that one price." : r.refThin ? " That is fewer sources than we want, so treat the cost figure as approximate." : ""}</p>
           <table className="data-table">
             <thead><tr><th>Source</th><th>Kind</th><th>Price</th></tr></thead>
             <tbody>
               {r.refSources.map((s) => (
                 <tr key={s.label}><td data-label="">{s.label}</td><td data-label="Kind">{KIND[s.kind] ?? s.kind}</td><td data-label="Price" className="tabular">{usd(s.usd)}</td></tr>
               ))}
+              {r.refCrossCheck && (
+                <tr key="xc" className="muted"><td data-label="">{r.refCrossCheck.label}</td><td data-label="Kind">Cross-check only</td><td data-label="Price" className="tabular">{usd(r.refCrossCheck.usd)}</td></tr>
+              )}
             </tbody>
           </table>
           <Attr at={at} />

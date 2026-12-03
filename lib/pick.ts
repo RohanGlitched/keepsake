@@ -51,10 +51,10 @@ export const TIE_PCT = 0.05;
 export const depthFloor = (amountUsd: number) => Math.max(MIN_DEPTH_USD, DEPTH_MULT * amountUsd);
 
 export const RULE =
-  "Candidates come from Coingecko's RWA registry for the asset. Keep tokens that the registry lists, whose Coingecko listing matches the mint and decimals, " +
+  "Candidates are the tokens we have reviewed for the asset (Keepsake's catalogue). Keep those that Coingecko's RWA registry also lists, whose Coingecko listing matches the mint and decimals, " +
   "that GeckoTerminal doesn't flag, whose issuer terms we have reviewed, that aren't paused and that the recipient may hold. Drop any with less Solana depth " +
   "within 2% of the price than 50 times the gift (at least $2,500), a price impact over 1%, or a cost more than 1% over the reference price. " +
-  "The reference is built only from sources that are not candidates. Pick the lowest cost; within 0.05%, the deeper Solana market wins, then more holders.";
+  "The reference is built only from sources that are not candidates (the registry's all-issuers price is shown as a cross-check, not used). Pick the lowest cost; within 0.05%, the deeper Solana market wins, then more holders.";
 
 export function decide(facts: Facts[], refUsd: number | null, opts: { noSwap?: boolean; amountUsd?: number } = {}): Decision {
   const floor = depthFloor(opts.amountUsd ?? 25);
@@ -71,7 +71,7 @@ export function decide(facts: Facts[], refUsd: number | null, opts: { noSwap?: b
     else if (!f.termsPublished) excluded = "Issuer terms for gift recipients aren't published";
     else if (f.fillUsd == null) excluded = "No live route for this amount";
     else if (!opts.noSwap && (f.depthUsd == null || f.depthUsd < floor))
-      excluded = f.depthUsd == null ? "No depth data, so it is left out" : f.depthVenues ? `Thin pool, not recommended: ${money(f.depthUsd)} of depth within 2% on Solana` : "Thin pool, not recommended: Coingecko lists no Solana market for it";
+      excluded = f.depthUsd == null ? "No depth data, so it is left out" : f.depthVenues ? `Thin pool: ${money(f.depthUsd)} of depth within 2% on Solana, under the ${money(floor)} needed` : "Thin pool: Coingecko lists no Solana market for it, so we can't measure it";
     else if (!opts.noSwap && f.impactPct != null && f.impactPct > MAX_IMPACT_PCT) excluded = `Moves the price ${f.impactPct.toFixed(1)}% at this amount`;
     else if (cost != null && cost > MAX_COST_PCT) excluded = `Costs more than ${MAX_COST_PCT}% over the reference price`;
     return { ...f, costVsRefPct: cost, excluded };
@@ -89,19 +89,20 @@ export function decide(facts: Facts[], refUsd: number | null, opts: { noSwap?: b
 }
 
 export const money = (v: number) =>
-  v >= 1e6 ? `$${(v / 1e6).toFixed(1)}M` : v >= 1e3 ? `$${Math.round(v / 1e3)}k` : `$${Math.round(v)}`;
+  v >= 1e6 ? `$${(v / 1e6).toFixed(1)}M` : v >= 1e4 ? `$${Math.round(v / 1e3)}k` : `$${Math.round(v).toLocaleString("en-US")}`;
 
 /** One plain sentence for the receipt, built only from the numbers in the decision. */
 export function oneLine(d: Decision, amountUsd: number, short: string): string {
   const c = d.chosen;
   if (!c) return `No token for ${short} passes our checks right now, so this basket is paused.`;
   const amt = `$${amountUsd % 1 === 0 ? amountUsd : amountUsd.toFixed(2)}`;
-  if (c.costVsRefPct == null) return `We chose ${c.symbol}. ${amt} stays ${c.symbol} one for one, with no swap.`;
+  if (c.costVsRefPct == null) return `${amt} stays ${c.symbol} one for one, with no swap.`;
   const p = c.costVsRefPct;
-  const costWord = Math.abs(p) < 0.01 ? "right at the reference price" : `${Math.abs(p).toFixed(2)}% ${p < 0 ? "below" : "above"} the reference price`;
-  let s = `We chose ${c.symbol}: ${amt} of it costs ${costWord}`;
+  const costWord = Math.abs(p) < 0.01 ? "right at the reference price" : `${Math.abs(p).toFixed(2)}% ${p < 0 ? "under" : "over"} the reference price`;
+  const many = d.rows.filter((r) => !r.excluded).length > 1;
+  let s = `${many ? "Best of the tokens that passed" : "Only token that passed"}: ${c.symbol}. ${amt} of it trades ${costWord}`;
   if (c.depthUsd) s += `, and ${money(c.depthUsd)} can trade within 2% of the price on Solana`;
-  const thin = d.rows.find((r) => r.mint !== c.mint && r.excluded?.startsWith("Thin pool"));
-  if (thin) s += `. ${thin.symbol} is a thin pool, not recommended`;
+  const thin = d.rows.find((r) => r.mint !== c.mint && r.excluded?.startsWith("Thin pool: "));
+  if (thin) s += `. ${thin.symbol} was left out: ${thin.excluded!.replace("Thin pool: ", "").replace(/^./, (x) => x.toLowerCase())}`;
   return s + ".";
 }

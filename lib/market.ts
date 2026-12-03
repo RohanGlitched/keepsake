@@ -64,7 +64,7 @@ export async function getCoin(cgId: string) {
 }
 
 export type Ticker = {
-  base: string; target: string; market: { name: string; identifier: string };
+  base: string; target: string; coin_id?: string; target_coin_id?: string; market: { name: string; identifier: string };
   converted_last: { usd: number }; converted_volume: { usd: number };
   bid_ask_spread_percentage: number | null; cost_to_move_up_usd?: number; cost_to_move_down_usd?: number;
   is_anomaly?: boolean; is_stale?: boolean; trust_score?: string | null;
@@ -86,14 +86,6 @@ export async function getTokenInfo(mint: string) {
 }
 
 export type Pool = { address: string; name: string; reserve_in_usd: string; dex?: string; volume_usd?: { h24: string } };
-export async function getPools(mint: string) {
-  const r = await cgSafe<{ data: { attributes: Pool; relationships?: { dex?: { data?: { id: string } } } }[] }>(
-    `/onchain/networks/solana/tokens/${mint}/pools?page=1`,
-    TTL.pools,
-  );
-  const pools = (r.data?.data ?? []).map((d) => ({ ...d.attributes, dex: d.relationships?.dex?.data?.id }));
-  return { ...r, data: r.data ? pools : null };
-}
 
 export async function searchPools(query: string) {
   const r = await cgSafe<{ data: { attributes: Pool & { base_token_price_usd?: string }; relationships: { base_token: { data: { id: string } } } }[] }>(

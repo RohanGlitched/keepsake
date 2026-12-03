@@ -25,8 +25,9 @@ describe("data-driven pick", () => {
     // the xStock's Solana pools thin out: its depth falls under the floor, Ondo's is still fine
     const after = decide([{ ...xstock, depthUsd: 900, poolsUsd: 900 }, ondo], 149.8, { amountUsd: 25 });
     expect(after.chosen?.symbol).toBe("NVDAon");
-    expect(after.rows.find((r) => r.symbol === "NVDAx")?.excluded).toMatch(/Thin pool, not recommended/);
-    expect(oneLine(after, 25, "NVIDIA")).toMatch(/We chose NVDAon/);
+    expect(after.rows.find((r) => r.symbol === "NVDAx")?.excluded).toMatch(/Thin pool: \$900 of depth within 2% on Solana, under the \$2,500 needed/);
+    expect(oneLine(after, 25, "NVIDIA")).toMatch(/Only token that passed: NVDAon/);
+    expect(oneLine(after, 25, "NVIDIA")).toMatch(/NVDAx was left out: \$900/);
   });
 
   it("changes the pick with the amount, because the depth floor scales with the gift", () => {
@@ -83,6 +84,7 @@ describe("data-driven pick", () => {
     expect(d.chosen?.symbol).toBe("USDC");
     expect(d.chosen?.costVsRefPct).toBeNull();
     expect(oneLine(d, 25, "dollars")).toMatch(/one for one, with no swap/);
+    expect(oneLine(d, 25, "dollars")).not.toMatch(/chose/i);
   });
 });
 
@@ -97,10 +99,27 @@ describe("reference price", () => {
     expect(r.refUsd).toBeLessThan(3760);
     expect(r.method).toMatch(/dropped/);
     expect(r.thin).toBe(false);
+    expect(r.sources.some((s) => s.kind === "aggregate")).toBe(false);
+    expect(r.crossCheck?.usd).toBe(3739.4);
+  });
+  it("keeps the registry's all-issuers price out of the median, so it cannot equal the median by construction", () => {
+    const r = buildReference({ family: "stock", aggregateUsd: 738.31, others: [{ label: "a", usd: 730 }, { label: "b", usd: 736 }, { label: "c", usd: 741 }], btcUsd: null, btcXau: null, btcEur: null });
+    expect(r.refUsd).toBe(736);
+    expect(r.crossCheck?.usd).toBe(738.31);
+    expect(r.sources.length).toBe(3);
   });
   it("flags a stock reference resting on too few sources", () => {
     const r = buildReference({ family: "stock", aggregateUsd: 150, others: [], btcUsd: null, btcXau: null, btcEur: null });
     expect(r.thin).toBe(true);
+  });
+  it("says plainly that bitcoin, euros and dollars rest on one source each", () => {
+    const btc = buildReference({ family: "bitcoin", aggregateUsd: null, others: [], btcUsd: 51_567, btcXau: null, btcEur: null });
+    const usd = buildReference({ family: "cash", aggregateUsd: null, others: [], btcUsd: null, btcXau: null, btcEur: null });
+    const eur = buildReference({ family: "cash", euro: true, aggregateUsd: null, others: [], btcUsd: 51_567, btcXau: null, btcEur: 47_660 });
+    for (const r of [btc, usd, eur]) {
+      expect(r.singleSource).toBe(true);
+      expect(r.method).toMatch(/one source only/i);
+    }
   });
   it("uses the 1:1 peg for dollars and EUR/USD implied by bitcoin for euros", () => {
     const usd = buildReference({ family: "cash", aggregateUsd: null, others: [], btcUsd: 51_567, btcXau: null, btcEur: 47_660 });
@@ -112,12 +131,14 @@ describe("reference price", () => {
 
 describe("Solana depth from tickers", () => {
   const T = (o: Partial<Ticker>): Ticker => ({ base: "X", target: "Y", market: { name: "m", identifier: "m" }, converted_last: { usd: 1 }, converted_volume: { usd: 1 }, bid_ask_spread_percentage: 0.1, ...o });
-  it("sums the smaller side over Solana venues only, skipping anomalies, stale and other chains", () => {
+  it("counts only the token's own pools: not pairs where it is only the quote side, nor anomalies, stale or other chains", () => {
     const mint = "Xsc9qvGR1efVDFGLrVsmkzv3qi45LTBjeUKSPmx9qEh";
     const d = depthOf(
       [
         T({ base: mint.toUpperCase(), cost_to_move_up_usd: 50_000, cost_to_move_down_usd: 40_000 }),
-        T({ base: "SOL", target: mint.toUpperCase(), cost_to_move_up_usd: 7_000, cost_to_move_down_usd: 9_000 }),
+        T({ base: mint.toUpperCase(), target: "SOL", cost_to_move_up_usd: 7_000, cost_to_move_down_usd: 9_000 }),
+        // another token's pool, quoted in this one: not this token's depth
+        T({ base: "SOL", target: mint.toUpperCase(), cost_to_move_up_usd: 21_000, cost_to_move_down_usd: 22_000 }),
         T({ base: mint.toUpperCase(), cost_to_move_up_usd: 99_999, cost_to_move_down_usd: 99_999, is_anomaly: true }),
         T({ base: "NVDAX", target: "USD", cost_to_move_up_usd: 299_000, cost_to_move_down_usd: 250_000 }),
         T({ base: "0XC845", target: "0XA0B8", cost_to_move_up_usd: 20_000, cost_to_move_down_usd: 20_000 }),
