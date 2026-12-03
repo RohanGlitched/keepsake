@@ -36,6 +36,8 @@ export default function PrivyBridge({ appId, onState }: { appId: string; onState
       config={{
         loginMethods: ["email", "google"],
         embeddedWallets: { solana: { createOnLogin: "users-without-wallets" } },
+        // Email and Google only: no external wallets, no WalletConnect (it logged console warnings on every load).
+        externalWallets: { walletConnect: { enabled: false } },
         appearance: { walletChainType: "solana-only", showWalletLoginFirst: false },
       }}
     >

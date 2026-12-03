@@ -4,6 +4,7 @@ import { CLUSTER } from "@/lib/rpc";
 import { cgMetaShared, MONTHLY_BUDGET } from "@/lib/cg";
 import { cgKeyPresent } from "@/lib/choose";
 import { ok } from "@/lib/api";
+import { lastKeeperRun } from "@/lib/solana/keeper";
 import { fixturesOn } from "@/lib/cgfixtures";
 
 export const dynamic = "force-dynamic";
@@ -15,12 +16,15 @@ export async function GET() {
   const bal = relayerOn ? await relayerBalance() : null;
   const m = await cgMetaShared();
   const cgOn = cgKeyPresent();
+  const keeper = await lastKeeperRun().catch(() => null);
   return ok({
     cluster: CLUSTER,
     program: programId().toBase58(),
     relayer: relayerOn ? relayer().publicKey.toBase58() : null,
     balanceSol: bal,
     floors: FLOORS,
+    // The keeper (cron on the VM, every 5 minutes): when it last ran, how many unfinished gifts exist, how many it checked and acted on.
+    keeper: keeper ? { lastRunAt: new Date(keeper.ts).toISOString(), ageMinutes: Math.round((Date.now() - keeper.ts) / 60000), live: keeper.live, checked: keeper.checked, acted: keeper.acted, errors: keeper.errors } : null,
     classes: Object.fromEntries(Object.entries(FLOORS).map(([k, v]) => [k, bal == null ? "unknown" : bal >= v ? "ok" : "paused"])),
     capabilities: {
       coingecko: fixturesOn() ? "recorded-fixtures" : cgOn ? "ok" : "key-missing",

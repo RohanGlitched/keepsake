@@ -35,4 +35,4 @@ if (!process.argv.includes("--no-airdrop")) {
     }
   }
 }
-console.log("balances: relayer", await bal(relayer), "SOL, faucet", await bal(faucet), "SOL. New gifts pause when the relayer is under 0.03 SOL.");
+console.log("balances: relayer", await bal(relayer), "SOL, faucet", await bal(faucet), "SOL. New gifts pause when the relayer is under 0.1 SOL.");

@@ -14,7 +14,15 @@ async function read<T>(col: string, id: string): Promise<T | null> {
 export const firestoreStore: Store = {
   getGift: (a) => read<GiftMeta>(COL.gifts, a),
   async putGift(g) {
-    await fsSet(COL.gifts, g.address, { d: JSON.stringify(g), sender: g.sender, ts: g.createdTs });
+    await fsSet(COL.gifts, g.address, { d: JSON.stringify(g), sender: g.sender, ts: g.createdTs, live: "1" });
+  },
+  async listLiveGifts(limit = 500) {
+    const rows = await fsQuery(COL.gifts, { where: ["live", "1"], limit });
+    return rows.map((d) => JSON.parse(fsText(d, "d") || "null") as GiftMeta | null).filter((g): g is GiftMeta => Boolean(g));
+  },
+  async markGiftDone(address) {
+    const g = await read<GiftMeta>(COL.gifts, address);
+    if (g) await fsSet(COL.gifts, address, { d: JSON.stringify(g), sender: g.sender, ts: g.createdTs, live: "0" });
   },
   async listGifts(filter = {}) {
     const rows = await fsQuery(COL.gifts, filter.sender ? { where: ["sender", filter.sender], limit: 200 } : { orderBy: "ts", limit: filter.limit ?? 50 });

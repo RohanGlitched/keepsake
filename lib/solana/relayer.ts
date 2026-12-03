@@ -24,7 +24,11 @@ export const relayer = () => (relayerKp ??= Keypair.fromSecretKey(bs58.decode(pr
 export const faucet = () => (faucetKp ??= Keypair.fromSecretKey(bs58.decode(process.env.PRACTICE_FAUCET_SECRET_KEY || "")));
 export const relayerConfigured = () => Boolean(process.env.RELAYER_SECRET_KEY);
 
-export const FLOORS = { open: 0.01, create: 0.03, exit: 0.05 } as const;
+// `create` is the reserve floor for anything that fronts rent: new gifts stop well before the wallet is empty, and the
+// keeper's opens and refunds (which give rent back) keep working below it.
+export const FLOORS = { open: 0.01, create: 0.1, exit: 0.05 } as const;
+/** Most sponsored creations (gifts and first chip-ins, all callers together) per day. Rotating IPs does not get around this. */
+export const DAILY_RENT_BUDGET = 400;
 const LAMPORTS = 1e9;
 
 let balCache: { at: number; sol: number } | null = null;

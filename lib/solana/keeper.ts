@@ -1,6 +1,7 @@
 import "server-only";
 import { PublicKey } from "@solana/web3.js";
 import { store, type GiftMeta } from "../store";
+import { cacheGet, cacheSet } from "../cache";
 import { readGift, vaultBalance, listChips, openAccepted, sendCrank, floorOk } from "./relayer";
 import { ata, ixCloseChip, ixRefund, ixSweepEmpty, tokenProgramOf } from "./program";
 import { withHookAccounts } from "./hooks";
@@ -15,22 +16,39 @@ import { mintAllowed } from "./allow";
 export type KeeperAction = { gift: string; action: string; signature?: string; error?: string };
 const MAX_TX = 18;
 
-export async function runKeeper(maxTx = MAX_TX): Promise<{ checked: number; actions: KeeperAction[] }> {
+const PER_RUN = 60; // gifts checked per run; the cursor walks the whole live set across runs
+
+export type KeeperRun = { ts: number; live: number; checked: number; acted: number; errors: number; cursor: string };
+
+/** The latest run, for /api/health and /status. */
+export async function lastKeeperRun(): Promise<KeeperRun | null> {
+  return (await cacheGet<KeeperRun>("keeper", "last"))?.data ?? null;
+}
+
+export async function runKeeper(maxTx = MAX_TX): Promise<{ checked: number; live: number; actions: KeeperAction[] }> {
   const actions: KeeperAction[] = [];
-  const gifts = await store.listGifts({ limit: 200 });
+  // Every gift not yet finished on chain, any age (not "the newest 200"), walked from where the last run stopped.
+  const live = (await store.listLiveGifts(1000)).sort((x, y) => (x.address < y.address ? -1 : 1));
+  const cursor = (await cacheGet<{ at: string }>("keeper", "cursor"))?.data.at ?? "";
+  const start = Math.max(0, live.findIndex((g) => g.address > cursor));
+  const batch = live.length ? Array.from({ length: Math.min(PER_RUN, live.length) }, (_, i) => live[(start + i) % live.length]) : [];
   let sent = 0;
   const log = async (gift: string, action: string, f: () => Promise<string>) => {
     if (sent >= maxTx) return;
     sent++;
     try { actions.push({ gift, action, signature: await f() }); } catch (e) { actions.push({ gift, action, error: e instanceof Error ? e.message.slice(0, 160) : "failed" }); }
   };
-  if (!(await floorOk("open"))) return { checked: 0, actions: [{ gift: "", action: "skipped", error: "relayer below its floor" }] };
+  if (!(await floorOk("open"))) return { checked: 0, live: live.length, actions: [{ gift: "", action: "skipped", error: "relayer below its floor" }] };
 
-  for (const meta of gifts) {
+  let checked = 0;
+  for (const meta of batch) {
     if (sent >= maxTx) break;
     await crankGift(meta, log);
+    checked++;
+    await cacheSet("keeper", "cursor", { at: meta.address });
   }
-  return { checked: gifts.length, actions };
+  await cacheSet("keeper", "last", { ts: Date.now(), live: live.length, checked, acted: actions.filter((x) => x.signature).length, errors: actions.filter((x) => x.error).length, cursor: batch[checked - 1]?.address ?? cursor } satisfies KeeperRun);
+  return { checked, live: live.length, actions };
 }
 
 type Log = (gift: string, action: string, f: () => Promise<string>) => Promise<void>;

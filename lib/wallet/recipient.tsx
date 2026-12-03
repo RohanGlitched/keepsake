@@ -8,7 +8,7 @@
 //   3. An address they paste (their own wallet, or an exchange deposit address).
 //
 // Mount <RecipientWalletProvider> once around the gift page, then call useRecipientWallet() anywhere below it.
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import { PublicKey } from "@solana/web3.js";
 import { deviceWallet, recoveryFile, type GiftWallet } from "./index";
@@ -46,6 +46,15 @@ const PrivyBridge = dynamic(() => import("./privy-bridge"), { ssr: false });
 export function RecipientWalletProvider({ children }: { children: ReactNode }) {
   const [privy, setPrivy] = useState<PrivyState>(IDLE_PRIVY);
   const [manual, setManual] = useState<GiftWallet | null>(null);
+  // Privy (about 8 MB of script) is mounted only when the recipient taps a sign-in choice, or already has a Privy session on this device.
+  const [wantPrivy, setWantPrivy] = useState(false);
+  const [pending, setPending] = useState<"email" | "google" | null>(null);
+  useEffect(() => {
+    try { if (PRIVY_APP_ID && Object.keys(localStorage).some((k) => k.startsWith("privy:"))) setWantPrivy(true); } catch { /* storage blocked: stays off until a tap */ }
+  }, []);
+  useEffect(() => {
+    if (pending && privy.ready) { privy.login(pending); setPending(null); }
+  }, [pending, privy]);
 
   const privyWallet = useMemo<GiftWallet | null>(() => {
     if (!privy.authenticated || !privy.address) return null;
@@ -73,10 +82,10 @@ export function RecipientWalletProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<RecipientWallet>(() => ({
     privyEnabled: Boolean(PRIVY_APP_ID),
-    ready: !PRIVY_APP_ID || privy.ready,
+    ready: !PRIVY_APP_ID || !wantPrivy || privy.ready,
     wallet: manual ?? privyWallet,
-    signInWithEmail: () => { setManual(null); privy.login("email"); },
-    signInWithGoogle: () => { setManual(null); privy.login("google"); },
+    signInWithEmail: () => { setManual(null); setWantPrivy(true); setPending("email"); },
+    signInWithGoogle: () => { setManual(null); setWantPrivy(true); setPending("google"); },
     useDeviceWallet,
     useAddress,
     downloadRecovery: () => {
@@ -94,7 +103,7 @@ export function RecipientWalletProvider({ children }: { children: ReactNode }) {
 
   return (
     <Ctx.Provider value={value}>
-      {PRIVY_APP_ID ? <PrivyBridge appId={PRIVY_APP_ID} onState={setPrivy} /> : null}
+      {PRIVY_APP_ID && wantPrivy ? <PrivyBridge appId={PRIVY_APP_ID} onState={setPrivy} /> : null}
       {children}
     </Ctx.Provider>
   );

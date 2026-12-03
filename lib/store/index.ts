@@ -59,6 +59,10 @@ export interface Store {
   getGift(address: string): Promise<GiftMeta | null>;
   putGift(g: GiftMeta): Promise<void>;
   listGifts(filter?: { sender?: string; limit?: number }): Promise<GiftMeta[]>;
+  /** Gifts the keeper still has to watch (not yet finished on chain), any age. */
+  listLiveGifts(limit?: number): Promise<GiftMeta[]>;
+  /** The keeper calls this once a gift is gone from chain and has nothing left to clean up. */
+  markGiftDone(address: string): Promise<void>;
   getPot(slug: string): Promise<PotMeta | null>;
   putPot(p: PotMeta): Promise<void>;
   addChip(slug: string, c: Chip): Promise<PotMeta | null>;

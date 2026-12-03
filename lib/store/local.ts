@@ -43,6 +43,8 @@ export const localStore: Store = {
       .sort((a, b) => b.createdTs - a.createdTs)
       .slice(0, filter.limit ?? 50);
   },
+  async listLiveGifts(limit = 500) { return all<GiftMeta>("gifts").slice(0, limit); },
+  async markGiftDone() { /* the local store keeps no status; the keeper just re-checks */ },
   async getPot(s) { return read<PotMeta>("pots", s); },
   async putPot(p) { write("pots", p.slug, p); },
   async addChip(slug, c: Chip) {

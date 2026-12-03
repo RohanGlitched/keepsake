@@ -2,7 +2,8 @@
 // Open a Keepsake gift straight from the on-chain program. No Keepsake website, API or relayer is involved:
 // this script only talks to a Solana RPC node. It needs the link key (the part after # in the gift link,
 // plus the passphrase if the card has one) and an ordinary wallet keypair file that pays the network fee
-// and the small rent for the recipient's token account (about 0.003 SOL).
+// and the small rent for the recipient's token account (about 0.003 SOL; on devnet get it free at https://faucet.solana.com).
+// `--dry` only simulates and needs no SOL at all.
 //
 //   node scripts/open-gift.mjs --key <link key> [--pass "<passphrase>"] --keypair ~/.config/solana/id.json \
 //        [--to <recipient wallet, default: the keypair's own address>] [--rpc <url>] [--program <id>] [--dry]
@@ -14,7 +15,7 @@ import bs58 from "bs58";
 import { hkdf } from "@noble/hashes/hkdf.js";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { scryptAsync } from "@noble/hashes/scrypt.js";
-const { Connection, Keypair, PublicKey, Transaction, TransactionInstruction, SystemProgram, sendAndConfirmTransaction } = web3;
+const { Connection, Keypair, PublicKey, Transaction, TransactionInstruction, TransactionMessage, VersionedTransaction, SystemProgram, sendAndConfirmTransaction } = web3;
 
 const arg = (n) => { const i = process.argv.indexOf(`--${n}`); return i > 0 ? process.argv[i + 1] : undefined; };
 const die = (m) => { console.error(`error: ${m}`); process.exit(1); };
@@ -69,9 +70,12 @@ const open = new TransactionInstruction({
 const tx = new Transaction().add(createDest, open);
 tx.feePayer = payer.publicKey;
 if (process.argv.includes("--dry")) {
-  const sim = await conn.simulateTransaction(tx, status === "open" ? [payer, claim] : [payer]);
-  console.log(sim.value.err ? `simulation failed: ${JSON.stringify(sim.value.err)}` : "simulation ok");
-  process.exit(sim.value.err ? 1 : 0);
+  // Works with no SOL at all: no signatures are checked and the blockhash is replaced by the node.
+  const msg = new TransactionMessage({ payerKey: payer.publicKey, recentBlockhash: "11111111111111111111111111111111", instructions: [createDest, open] }).compileToV0Message();
+  const sim = await conn.simulateTransaction(new VersionedTransaction(msg), { sigVerify: false, replaceRecentBlockhash: true, commitment: "confirmed" });
+  if (sim.value.err) { console.log(`simulation failed: ${JSON.stringify(sim.value.err)}`); (sim.value.logs || []).slice(-6).forEach((l) => console.log(`  ${l}`)); process.exit(1); }
+  console.log(`simulation ok (${sim.value.unitsConsumed ?? "?"} compute units). A real open needs about 0.003 devnet SOL in the wallet: get some at https://faucet.solana.com`);
+  process.exit(0);
 }
 const sig = await sendAndConfirmTransaction(conn, tx, status === "open" ? [payer, claim] : [payer], { commitment: "confirmed" });
 console.log(`opened. signature ${sig}`);
