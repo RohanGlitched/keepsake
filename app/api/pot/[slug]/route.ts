@@ -2,6 +2,7 @@ import { PublicKey } from "@solana/web3.js";
 import { store } from "@/lib/store";
 import { PRACTICE } from "@/lib/catalogue";
 import { getPriceBook, priceIn } from "@/lib/market";
+import { potWithChain } from "@/lib/closed";
 import { crankByAddress } from "@/lib/solana/keeper";
 import { buildCancel, buildChip, listChips, readGift, relayClientSigned, vaultBalance, explorer, practiceRaw, paced, floorOk } from "@/lib/solana/relayer";
 import { rawToUi } from "@/lib/amount";
@@ -15,8 +16,9 @@ export const dynamic = "force-dynamic";
 export async function GET(req: Request, ctx: { params: Promise<{ slug: string }> }) {
   const { slug } = await ctx.params;
   const fiat = (new URL(req.url).searchParams.get("fiat") || "usd").toLowerCase();
-  const pot = await store.getPot(slug);
-  if (!pot) return fail("No pot here", 404);
+  const stored = await store.getPot(slug);
+  if (!stored) return fail("No pot here", 404);
+  const pot = await potWithChain(stored);
   const p = PRACTICE[pot.basket];
   const [g, vault, chips, book] = await Promise.all([readGift(pot.gift), vaultBalance(pot.gift, p.mint, p.program), listChips(pot.gift), getPriceBook()]);
   const ui = vault ? rawToUi(vault, p.decimals, p.multiplier) : 0;
@@ -33,7 +35,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ slug: string }>
       totalUsd: pxUsd != null ? ui * pxUsd : null,
       contributors: g?.account?.contributors ?? pot.chips.length,
       onChainChips: chips?.length ?? null,
-      wall: pot.chips.slice().reverse().map((c) => ({ name: c.name, note: c.note, usd: c.usd, ts: c.ts, proof: explorer("tx", c.sig), value: px != null ? rawToUi(c.amountRaw, p.decimals, p.multiplier) * px : null })),
+      wall: pot.chips.slice().reverse().map((c) => ({ name: c.name, note: c.note, usd: c.usd, ts: c.ts, proof: c.sig.startsWith("chain:") ? explorer("address", c.contributor) : explorer("tx", c.sig), value: px != null ? rawToUi(c.amountRaw, p.decimals, p.multiplier) * px : null })),
       fetchedAt: book.fetchedAt,
     },
     { headers: { "cache-control": "public, s-maxage=10, stale-while-revalidate=30" } },
