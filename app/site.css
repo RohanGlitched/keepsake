@@ -329,3 +329,4 @@
 .k-tm-head .lede { margin: 0; max-width: 46ch; font-size: 17px; }
 @media (min-width: 901px) { .k-tm-controls { position: sticky; top: 84px; } }
 .k-ph + .k-sec { padding-top: 28px; }
+.k-tile-h { font-size: 20px; margin: 0; }
