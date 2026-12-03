@@ -2,6 +2,7 @@ import { potPricing } from "./potprice";
 import "server-only";
 import { PublicKey } from "@solana/web3.js";
 import bs58 from "bs58";
+import { createHmac, timingSafeEqual } from "node:crypto";
 import type { PotMeta } from "./store";
 import { PRACTICE } from "./catalogue";
 import { getPriceBook, priceIn } from "./market";
@@ -73,3 +74,20 @@ export const isPubkey = (s: unknown): s is string => {
   if (typeof s !== "string") return false;
   try { new PublicKey(s); return true; } catch { return false; }
 };
+
+// The name and note on a thanks link are signed, so a stranger can't put words on someone else's wall entry:
+// the link we hand back from the chip-in step carries them with a MAC over slug|account|name|note|exp.
+const macKey = () => `${process.env.ACTIONS_MAC_KEY || ""}|${process.env.ADMIN_TOKEN || ""}|${process.env.RELAYER_SECRET_KEY || ""}`;
+const macOf = (slug: string, account: string, name: string, note: string, exp: number) =>
+  createHmac("sha256", macKey()).update(JSON.stringify(["keepsake/thanks/v1", slug, account, name, note, exp])).digest("base64url");
+export function signThanks(slug: string, account: string, name: string, note: string, ttlSec = 3600) {
+  const exp = Math.floor(Date.now() / 1000) + ttlSec;
+  return { name, note, exp: String(exp), t: macOf(slug, account, name, note, exp) };
+}
+/** True only for a name and note we signed for this slug and account, before they expire. */
+export function thanksValid(slug: string, account: string, name: string, note: string, exp: string | null, t: string | null) {
+  const e = Number(exp);
+  if (!t || !Number.isFinite(e) || e < Date.now() / 1000) return false;
+  const a = Buffer.from(macOf(slug, account, name, note, e)), b = Buffer.from(t);
+  return a.length === b.length && timingSafeEqual(a, b);
+}

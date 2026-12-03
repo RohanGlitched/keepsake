@@ -1,4 +1,4 @@
-import { recallBuild } from "@/lib/builds";
+import { recallBuild, messageHash } from "@/lib/builds";
 import { readGift, relayClientSigned, explorer } from "@/lib/solana/relayer";
 import { store, type GiftMeta, type PotMeta } from "@/lib/store";
 import { PRACTICE } from "@/lib/catalogue";

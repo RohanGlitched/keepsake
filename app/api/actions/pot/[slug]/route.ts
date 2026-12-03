@@ -4,8 +4,8 @@ import { PRACTICE } from "@/lib/catalogue";
 import { getPriceBook, priceIn } from "@/lib/market";
 import { buildChip, floorOk, paced, practiceRaw, readGift } from "@/lib/solana/relayer";
 import { rawToUi } from "@/lib/amount";
-import { cacheSet } from "@/lib/cache";
 import { ipKey } from "@/lib/api";
+import { signThanks } from "@/lib/actions-server";
 import { actionError, actionJson, actionOptions, cleanAmount, cleanName, cleanNote, siteOf, CHIP_MAX_USD, CHIP_MIN_USD } from "@/lib/actions";
 import { isPubkey, potCard, potNow, viewerFiat } from "@/lib/actions-server";
 
@@ -51,9 +51,8 @@ export async function POST(req: Request, ctx: { params: Promise<{ slug: string }
   try {
     const { raw } = await practiceRaw(pot.basket, amount, pu);
     const built = await buildChip({ gift: pot.gift, contributor: account, basket: pot.basket, amountRaw: raw });
-    await cacheSet("chip", `${slug}:${account}`, { usd: amount, raw: raw.toString(), name, note, country: "" });
     const site = siteOf(req);
-    const next = new URLSearchParams({ name, note });
+    const next = new URLSearchParams(signThanks(slug, account, name, note));
     return actionJson({
       type: "transaction",
       transaction: built.tx,

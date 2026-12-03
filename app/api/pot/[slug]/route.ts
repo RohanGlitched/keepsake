@@ -10,6 +10,8 @@ import { rawToUi } from "@/lib/amount";
 import { body, fail, ipKey, isB58, ok } from "@/lib/api";
 import { cacheGet, cacheSet } from "@/lib/cache";
 import { chipPda } from "@/lib/solana/program";
+import { messageHash } from "@/lib/builds";
+import { verifyChip } from "@/lib/actions-server";
 
 export const dynamic = "force-dynamic";
 
@@ -92,11 +94,21 @@ export async function POST(req: Request, ctx: { params: Promise<{ slug: string }
     return ok({ tx: built.tx, chip: built.chip });
   }
   if (b.action === "submit") {
-    const pending = await cacheGet<{ usd: number; raw: string; name: string; note: string; country: string }>("chip", `${slug}:${b.contributor}`, 15 * 60_000);
+    const pending = await cacheGet<{ usd: number; raw: string; name: string; note: string; country: string; msgHash?: string }>("chip", `${slug}:${b.contributor}`, 15 * 60_000);
     if (!pending || !b.tx) return fail("This chip-in took too long. Start again; nothing was sent.");
+    // Only the transaction we built for this chip-in is relayed.
+    let same = false;
+    try { same = Boolean(pending.data.msgHash) && messageHash(b.tx) === pending.data.msgHash; } catch { /* malformed */ }
+    if (!same) return fail("That isn't the transaction we prepared for this chip-in, so nothing was sent.", 400);
     try {
       const sig = await relayClientSigned(b.tx);
-      await store.addChip(slug, { contributor: b.contributor, name: pending.data.name, note: pending.data.note, amountRaw: pending.data.raw, usd: pending.data.usd, ts: Math.floor(Date.now() / 1000), sig, country: pending.data.country });
+      // The wall is written from what the chain says this transaction deposited, never from what the request claimed.
+      const verified = await verifyChip(sig, b.contributor, pot.gift);
+      if (!verified) return fail("The chip-in didn't show up on chain as a deposit into this pot, so the wall wasn't written.", 409);
+      const pr = await potPricing(pot);
+      const pu = priceIn(await getPriceBook(), pr.mirrors, "usd");
+      const usd = pu ? Math.round(rawToUi(verified.raw, pr.p.decimals, pr.multiplier) * pu * 100) / 100 : 0;
+      await store.addChip(slug, { contributor: b.contributor, name: pending.data.name, note: pending.data.note, amountRaw: verified.raw.toString(), usd, ts: Math.floor(Date.now() / 1000), sig, country: pending.data.country });
       return ok({ signature: sig, proof: explorer("tx", sig), chip: chipPda(new PublicKey(pot.gift), new PublicKey(b.contributor))[0].toBase58() });
     } catch (e) {
       return fail(e instanceof Error ? e.message : "The network refused this.", 400);

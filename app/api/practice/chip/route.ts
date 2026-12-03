@@ -4,6 +4,7 @@ import { store } from "@/lib/store";
 import { PRACTICE } from "@/lib/catalogue";
 import { getPriceBook, priceIn } from "@/lib/market";
 import { buildChip, floorOk, paced, practiceRaw, readGift, relayClientSigned, explorer } from "@/lib/solana/relayer";
+import { verifyChip } from "@/lib/actions-server";
 import { rawToUi } from "@/lib/amount";
 import { body, fail, ipKey, ok } from "@/lib/api";
 
@@ -37,7 +38,11 @@ export async function POST(req: Request) {
     const tx = Transaction.from(Buffer.from(built.tx, "base64"));
     tx.partialSign(guest);
     const sig = await relayClientSigned(tx.serialize({ requireAllSignatures: true }).toString("base64"));
-    await store.addChip(pot.slug, { contributor: guest.publicKey.toBase58(), name: (b.name || "A guest").slice(0, 40), note: (b.note || "").slice(0, 140), amountRaw: raw.toString(), usd, ts: Math.floor(Date.now() / 1000), sig, country: (b.country || "").slice(0, 2), practice: true });
+    // Wall entry from the chain, not from the request: the deposit's own amount, priced with the pot's token.
+    const verified = await verifyChip(sig, guest.publicKey.toBase58(), pot.gift);
+    if (!verified) return fail("The chip-in didn't show up on chain as a deposit into this pot, so the wall wasn't written.", 409);
+    const usdOnChain = Math.round(rawToUi(verified.raw, pr.p.decimals, pr.multiplier) * pu * 100) / 100;
+    await store.addChip(pot.slug, { contributor: guest.publicKey.toBase58(), name: (b.name || "A guest").slice(0, 40), note: (b.note || "").slice(0, 140), amountRaw: verified.raw.toString(), usd: usdOnChain, ts: Math.floor(Date.now() / 1000), sig, country: (b.country || "").slice(0, 2), practice: true });
     return ok({ signature: sig, proof: explorer("tx", sig), chip: built.chip });
   } catch (e) {
     return fail(e instanceof Error ? e.message : "The network refused this.", 400);

@@ -7,7 +7,7 @@ import { countryName } from "@/lib/fiat";
 import { getPriceBook, priceIn } from "@/lib/market";
 import { buildCreate, floorOk, paced, practiceRaw, relayerConfigured } from "@/lib/solana/relayer";
 import { body, fail, ipKey, isB58, ok } from "@/lib/api";
-import { rememberBuild } from "@/lib/builds";
+import { rememberBuild, messageHash } from "@/lib/builds";
 import { KIND_POT, KIND_SINGLE, FLAG_PASSPHRASE } from "@/lib/solana/program";
 
 export const dynamic = "force-dynamic";
@@ -62,7 +62,7 @@ export async function POST(req: Request) {
     });
     await rememberBuild(built.gift, {
       basket: eff.id, requested: basket.id, usd, country, amountRaw: raw.toString(), receiptHash: pick.hash, sender: b.sender, kind, unlockTs, mirrors: pricedAs,
-      symbol: pick.receipt.chosen ?? p.symbol, priceUsd: priceUsd ?? 0,
+      symbol: pick.receipt.chosen ?? p.symbol, priceUsd: priceUsd ?? 0, msgHash: messageHash(built.tx),
     });
     return ok({ gift: built.gift, tx: built.tx, amountRaw: raw.toString(), practice: p.symbol, chosen: pick.receipt.chosen, receiptHash: pick.hash, pricedAs, swappedTo: el.swapTo ?? null });
   } catch (e) {

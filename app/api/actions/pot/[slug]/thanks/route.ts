@@ -5,10 +5,9 @@ import { getPriceBook, priceIn } from "@/lib/market";
 import { explorer } from "@/lib/solana/relayer";
 import { rawToUi } from "@/lib/amount";
 import { actionError, actionJson, actionOptions, cleanName, cleanNote, siteOf, potActionUrl } from "@/lib/actions";
-import { cacheGet } from "@/lib/cache";
 import { paced } from "@/lib/solana/relayer";
 import { ipKey } from "@/lib/api";
-import { isPubkey, usd0, verifyChip } from "@/lib/actions-server";
+import { isPubkey, usd0, verifyChip, thanksValid } from "@/lib/actions-server";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 25;
@@ -32,17 +31,20 @@ export async function POST(req: Request, ctx: { params: Promise<{ slug: string }
 
   const verified = await verifyChip(signature, account, pot.gift);
   let line: string;
-  // Name and note come from what this account itself submitted in the chip-in step (stored server side),
-  // never from the query string, so nobody can write words onto another guest's wall entry.
-  const saved = await cacheGet<{ name?: string; note?: string }>("chip", `${slug}:${account}`, 6 * 3600_000);
-  const name = cleanName(saved?.data?.name) || "A guest";
+  // Name and note come only from the signed link we handed back in the chip-in step (a MAC over slug, account, name, note
+  // and expiry). A stranger who rewrites the link or the query gets "A guest", never their own words on someone's entry.
+  const u = new URL(req.url);
+  const qn = cleanName(u.searchParams.get("name")), qt = cleanNote(u.searchParams.get("note"));
+  const signed = thanksValid(slug, account, qn, qt, u.searchParams.get("exp"), u.searchParams.get("t"));
+  const name = signed ? qn || "A guest" : "A guest";
+  const noteText = signed ? qt : "";
   if (verified) {
     const have = (await store.getPot(slug))?.chips.some((c) => c.sig === signature);
     const book = await getPriceBook();
     const pu = priceIn(book, pr.mirrors, "usd");
     const usd = pu ? Math.round(rawToUi(verified.raw, p.decimals, pr.multiplier) * pu * 100) / 100 : 0;
     if (!have) {
-      await store.addChip(slug, { contributor: account, name, note: cleanNote(saved?.data?.note), amountRaw: verified.raw.toString(), usd, ts: Math.floor(Date.now() / 1000), sig: signature });
+      await store.addChip(slug, { contributor: account, name, note: noteText, amountRaw: verified.raw.toString(), usd, ts: Math.floor(Date.now() / 1000), sig: signature });
     }
     line = `Thank you, ${name}. Your ${usd0(usd)} is in the pot on Solana devnet (${proof}).`;
   } else {
