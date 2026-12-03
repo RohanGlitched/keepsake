@@ -1,3 +1,4 @@
+import { cacheGet } from "@/lib/cache";
 import { readGift, openAccepted, buildCancel, buildClosePot, relayClientSigned, explorer, paced } from "@/lib/solana/relayer";
 import { store } from "@/lib/store";
 import { body, fail, ipKey, isB58, ok } from "@/lib/api";
@@ -11,7 +12,8 @@ export async function GET(_: Request, ctx: { params: Promise<{ address: string }
   if (!isB58(address)) return fail("Bad address");
   const g = await readGift(address);
   if (!g) return fail("Network unavailable", 503);
-  return ok({ account: g.account }, { headers: { "cache-control": "public, s-maxage=5, stale-while-revalidate=30" } });
+  const keeper = g.account ? null : (await cacheGet<{ sig: string; at: number }>("keeper-open", address))?.data ?? null;
+  return ok({ account: g.account, openedByKeeper: keeper }, { headers: { "cache-control": "public, s-maxage=5, stale-while-revalidate=30" } });
 }
 
 export async function POST(req: Request, ctx: { params: Promise<{ address: string }> }) {

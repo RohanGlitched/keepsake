@@ -56,17 +56,52 @@ async function escapeHatch() {
   });
 }
 
+// Time capsule, unlocks in 2 minutes; the keeper cron on the VM must open it.
+async function capsule() {
+  await step("Time capsule: sealed, refused early, accepted, then opened by the keeper cron (not by this script)", async ({ sig, check }) => {
+    const sender = Keypair.generate(), recipient = Keypair.generate(), seed = newSeed();
+    const unlock = Math.floor(Date.now() / 1000) + 125;
+    const g = await create({ basket: "dollars", usd: 5, sender, seed, unlockTs: unlock });
+    sig("create sealed gift", g.createSig);
+    const early = await api("POST", "/api/claim/prepare", { gift: g.gift, recipient: recipient.publicKey.toBase58(), action: "open", claim: g.key.publicKey.toBase58() }, true);
+    check("opening before the date is refused (409, sealed)", early._status === 409);
+    sig("accept now (bound to the recipient, can't be redirected)", await claim(g.gift, g.key, recipient.publicKey, "accept"));
+    const rel = await api("POST", `/api/gift/${g.gift}`, { action: "release" }, true);
+    check("release before the date is refused", rel._status === 409);
+    // The e2e does NOT call release. The keeper (cron on the VM, every 5 minutes) must open it by itself.
+    const wait = unlock * 1000 - Date.now();
+    console.log(`   waiting ${Math.round(wait / 1000)} s for the seal, then up to 9 min for the keeper cron to open it…`);
+    await sleep(Math.max(0, wait));
+    let opened = false, byKeeper: { sig: string; at: number } | null = null;
+    for (let i = 0; i < 54 && !opened; i++) {
+      await sleep(10_000);
+      const st = await api("GET", `/api/gift/${g.gift}?_=${Date.now()}`);
+      opened = st.account === null;
+      byKeeper = st.openedByKeeper ?? null;
+    }
+    check("the keeper opened the gift without anyone calling release", opened);
+    const sigs = await conn.getSignaturesForAddress(new PublicKey(g.gift), { limit: 5 }, "confirmed");
+    const openSig = sigs.find((x) => !x.err)?.signature;
+    check("found the opening transaction on chain", !!openSig);
+    // Only the keeper writes this record (the release route does not), so it tells the two apart.
+    check("the keeper's own log names this transaction as the one that opened it", byKeeper?.sig === openSig);
+    sig("opened by the keeper (cron on the VM, no claim key, no API call from the test; the keeper recorded this signature itself)", openSig!);
+    const bal = await tokenBalance(recipient.publicKey.toBase58(), "dollars");
+    check(`recipient holds the gift (${bal} raw)`, bal === g.amountRaw);
+  });
+}
+
 async function main() {
   console.log(`Keepsake devnet end-to-end against ${BASE}`);
   const health = await api("GET", "/api/health");
   console.log(`relayer ${health.relayer} balance ${health.balanceSol} SOL, program ${health.program}`);
-  if (process.env.E2E_ONLY === "escape") {
+  if (process.env.E2E_ONLY === "escape" || process.env.E2E_ONLY === "capsule") {
     // Add or refresh just this step inside the existing proof file.
     const file = path.join(__dirname, "../docs/e2e-proof.json");
-    await escapeHatch();
+    if (process.env.E2E_ONLY === "capsule") await capsule(); else await escapeHatch();
     const prev = JSON.parse(fs.readFileSync(file, "utf8"));
     const st = steps[0];
-    prev.steps = [...prev.steps.filter((x: Step) => !x.name.startsWith("Escape hatch")), st];
+    prev.steps = [...prev.steps.filter((x: Step) => !x.name.startsWith(st.name.slice(0, 12))), st];
     prev.allPassed = prev.steps.every((x: Step) => x.ok);
     fs.writeFileSync(file, JSON.stringify(prev, null, 2) + "\n");
     console.log(`${st.ok ? "ESCAPE PASSED" : "ESCAPE FAILED"}; proof updated`);
@@ -118,35 +153,7 @@ async function main() {
     void total;
   });
 
-  // 3. Time capsule, unlocks in 2 minutes.
-  await step("Time capsule: sealed, refused early, accepted, then opened by the keeper cron (not by this script)", async ({ sig, check }) => {
-    const sender = Keypair.generate(), recipient = Keypair.generate(), seed = newSeed();
-    const unlock = Math.floor(Date.now() / 1000) + 125;
-    const g = await create({ basket: "dollars", usd: 5, sender, seed, unlockTs: unlock });
-    sig("create sealed gift", g.createSig);
-    const early = await api("POST", "/api/claim/prepare", { gift: g.gift, recipient: recipient.publicKey.toBase58(), action: "open", claim: g.key.publicKey.toBase58() }, true);
-    check("opening before the date is refused (409, sealed)", early._status === 409);
-    sig("accept now (bound to the recipient, can't be redirected)", await claim(g.gift, g.key, recipient.publicKey, "accept"));
-    const rel = await api("POST", `/api/gift/${g.gift}`, { action: "release" }, true);
-    check("release before the date is refused", rel._status === 409);
-    // The e2e does NOT call release. The keeper (cron on the VM, every 5 minutes) must open it by itself.
-    const wait = unlock * 1000 - Date.now();
-    console.log(`   waiting ${Math.round(wait / 1000)} s for the seal, then up to 9 min for the keeper cron to open it…`);
-    await sleep(Math.max(0, wait));
-    let opened = false;
-    for (let i = 0; i < 54 && !opened; i++) {
-      await sleep(10_000);
-      const st = await api("GET", `/api/gift/${g.gift}?_=${Date.now()}`);
-      opened = st.account === null;
-    }
-    check("the keeper opened the gift without anyone calling release", opened);
-    const sigs = await conn.getSignaturesForAddress(new PublicKey(g.gift), { limit: 5 }, "confirmed");
-    const openSig = sigs.find((x) => !x.err)?.signature;
-    check("found the opening transaction on chain", !!openSig);
-    sig("opened by the keeper (cron on the VM, no claim key, no API call from the test)", openSig!);
-    const bal = await tokenBalance(recipient.publicKey.toBase58(), "dollars");
-    check(`recipient holds the gift (${bal} raw)`, bal === g.amountRaw);
-  });
+  await capsule();
 
   // 4. Cancel and refund: single gift cancel, then pot cancel with refunds to every guest.
   await step("Cancel and refund: single gift back to the sender", async ({ sig, check }) => {

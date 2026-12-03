@@ -7,7 +7,7 @@ the repository or contact the maintainer listed on the GitHub profile.
 
 ### Decoy vault could close a Gift while the real vault kept its tokens (critical, devnet only)
 
-Found in internal review on Dec 4, fixed in `6ace1c3`, deployed to devnet the same day
+Found by an adversarial review of the repository on Dec 4, fixed in `6ace1c3`, deployed to devnet the same day
 (program sha256 `2903cd274f4823cfd0359926b1bcbb23c2803112787b7b9760a9686aefbefdc5`).
 
 - Cause: `check_vault` checked that the vault was a token account of the right mint owned by the Gift PDA, but not

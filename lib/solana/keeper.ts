@@ -75,7 +75,12 @@ export async function crankGift(meta: GiftMeta, log: Log) {
     if (!mintAllowed(a.mint)) return;
 
     if (a.status === "accepted" && a.unlockTs * 1000 <= Date.now()) {
-      await log(meta.address, "open accepted", () => openAccepted({ giftAddress: meta.address, gift: a }));
+      await log(meta.address, "open accepted", async () => {
+        const sig = await openAccepted({ giftAddress: meta.address, gift: a });
+        // Written by the keeper only (the release route does not), so a proof can tell who opened a gift.
+        await cacheSet("keeper-open", meta.address, { sig, at: Date.now() }).catch(() => {});
+        return sig;
+      });
       return;
     }
 
