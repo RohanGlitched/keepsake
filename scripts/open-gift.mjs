@@ -71,13 +71,11 @@ const tx = new Transaction().add(createDest, open);
 tx.feePayer = payer.publicKey;
 if (process.argv.includes("--dry")) {
   // Works with no SOL at all. The node still wants a fee payer that holds lamports, so the simulation borrows a funded public
-  // account (the program's upgrade authority) as payer and pays nobody anything: no signatures are checked and nothing is sent.
+  // account (Keepsake's fee wallet, listed in /api/health) as payer. Nothing is signed or sent; nobody is paid anything.
+  // The fee wallet is a stable address that stays funded, unlike the program's upgrade authority (now a multisig vault).
+  const FEE_WALLET = new PublicKey("3yHXNoDyJ26p4nyPJFsNo3CqR6PWxLwqcNpP7A1zCEKY");
   let simPayer = payer.publicKey;
-  if ((await conn.getBalance(payer.publicKey)) < 5_000_000) {
-    const pd = PublicKey.findProgramAddressSync([PROGRAM.toBuffer()], new PublicKey("BPFLoaderUpgradeab1e11111111111111111111111"))[0];
-    const info = await conn.getAccountInfo(pd);
-    if (info && info.data[12] === 1) { const auth = new PublicKey(info.data.subarray(13, 45)); if ((await conn.getBalance(auth)) > 50_000_000) simPayer = auth; }
-  }
+  if ((await conn.getBalance(payer.publicKey)) < 5_000_000) simPayer = FEE_WALLET;
   const dryCreate = new TransactionInstruction({ ...createDest, keys: createDest.keys.map((k, i) => (i === 0 ? { ...k, pubkey: simPayer } : k)) });
   const msg = new TransactionMessage({ payerKey: simPayer, recentBlockhash: "11111111111111111111111111111111", instructions: [dryCreate, open] }).compileToV0Message();
   const sim = await conn.simulateTransaction(new VersionedTransaction(msg), { sigVerify: false, replaceRecentBlockhash: true, commitment: "confirmed" });

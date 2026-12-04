@@ -2,7 +2,7 @@ import { potPricing } from "@/lib/potprice";
 import { store } from "@/lib/store";
 import { PRACTICE, basketById } from "@/lib/catalogue";
 import { getPriceBook, priceIn } from "@/lib/market";
-import { explorer } from "@/lib/solana/relayer";
+import { explorer, spendRent } from "@/lib/solana/relayer";
 import { rawToUi } from "@/lib/amount";
 import { actionError, actionJson, actionOptions, cleanName, cleanNote, siteOf, potActionUrl } from "@/lib/actions";
 import { paced } from "@/lib/solana/relayer";
@@ -46,6 +46,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ slug: string }
     // The wall is written only for a link we signed for this exact transaction. A stranger who calls this with someone else's
     // public signature gets a thank-you card and writes nothing, so they can't pin "A guest" on a real guest's entry first.
     // (The chip still shows on the wall: the pot page recovers deposits from the chain.)
+    if (!have) await spendRent(); // a Blink chip-in landed (the wallet sent it, so this is where we learn of it)
     if (!have && signed) {
       await store.addChip(slug, { contributor: account, name, note: noteText, amountRaw: verified.raw.toString(), usd, ts: Math.floor(Date.now() / 1000), sig: signature });
     }

@@ -39,7 +39,7 @@ import { messageHash } from "@/lib/builds";
 import { store, type GiftMeta } from "@/lib/store";
 import { localStore } from "@/lib/store/local";
 import { ixCancel, ixClosePot, giftPda, ixDeposit } from "@/lib/solana/program";
-import { DAILY_RENT_BUDGET, rentBudgetOk } from "@/lib/solana/relayer";
+import { DAILY_RENT_BUDGET, rentBudgetLeft, spendRent } from "@/lib/solana/relayer";
 import { POST as submit } from "@/app/api/send/submit/route";
 import { POST as build } from "@/app/api/send/build/route";
 import { POST as giftPost } from "@/app/api/gift/[address]/route";
@@ -181,10 +181,11 @@ describe("sponsored rent is capped", () => {
   const body = { basket: "sp500", usd: 10, country: "IN", sender, claim };
 
   it("the shared daily budget runs out", async () => {
-    let allowed = 0;
-    for (let i = 0; i < DAILY_RENT_BUDGET + 25; i++) if (await rentBudgetOk()) allowed++;
-    expect(allowed).toBeLessThanOrEqual(DAILY_RENT_BUDGET);
-    expect(await rentBudgetOk()).toBe(false);
+    // Asking (a build) spends nothing; only landed creations do.
+    for (let i = 0; i < 50; i++) await rentBudgetLeft();
+    expect(await rentBudgetLeft()).toBe(true);
+    for (let i = 0; i < DAILY_RENT_BUDGET; i++) await spendRent();
+    expect(await rentBudgetLeft()).toBe(false);
   });
   it("send/build refuses a seal longer than a year", async () => {
     const r = await build(post("http://x/api/send/build", { ...body, unlockTs: Math.floor(Date.now() / 1000) + 2 * 366 * 86400 }));

@@ -42,6 +42,11 @@ describe("server-side claim check (stateless claim)", () => {
     const sneaky = SystemProgram.transfer({ fromPubkey: relayer, toPubkey: recipient, lamports: 1000 });
     expect(checkClaimMessageStrict(input(msg([...goodOpen(), sneaky]))).ok).toBe(false);
   });
+  it("refuses an open that appends the relayer as an extra writable signer (hook slot)", () => {
+    const ixs = goodOpen();
+    ixs[2].keys.push({ pubkey: relayer, isSigner: true, isWritable: true });
+    expect(checkClaimMessageStrict(input(msg(ixs))).ok).toBe(false);
+  });
   it("refuses a compute-price instruction that would burn the relayer's fees", () => {
     const price = new TransactionInstruction({ programId: COMPUTE_BUDGET_ID, keys: [], data: Buffer.from([3, 0, 0, 0, 0, 0, 0, 0, 1]) });
     expect(checkClaimMessageStrict(input(msg([price, ...goodOpen().slice(1)]))).ok).toBe(false);

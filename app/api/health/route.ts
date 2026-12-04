@@ -5,7 +5,7 @@ import { cgMetaShared, MONTHLY_BUDGET } from "@/lib/cg";
 import { cgKeyPresent } from "@/lib/choose";
 import { ok } from "@/lib/api";
 import { lastKeeperRun, lastKeeperFailure, KEEPER_STALE_MIN } from "@/lib/solana/keeper";
-import { DAILY_RENT_BUDGET, RENT_PER_GIFT_SOL, MAX_UNOPENED_PER_SENDER, MAX_SEAL_DAYS, rentUsedToday } from "@/lib/solana/relayer";
+import { DAILY_RENT_BUDGET, rentPerGiftSol, MAX_UNOPENED_PER_SENDER, MAX_SEAL_DAYS, rentUsedToday } from "@/lib/solana/relayer";
 import { store } from "@/lib/store";
 import { fixturesOn } from "@/lib/cgfixtures";
 
@@ -24,7 +24,7 @@ export async function GET() {
   const failure = await lastKeeperFailure().catch(() => null);
   const ageMin = keeper ? Math.round((Date.now() - keeper.ts) / 60000) : null;
   const keeperState = !keeper ? "never-ran" : ageMin! > KEEPER_STALE_MIN ? "stale" : "ok";
-  const [liveGifts, rentUsed] = await Promise.all([store.countLive().catch(() => null), rentUsedToday().catch(() => null)]);
+  const [liveGifts, rentUsed, perGift] = await Promise.all([store.countLive().catch(() => null), rentUsedToday().catch(() => null), rentPerGiftSol()]);
   return ok({
     cluster: CLUSTER,
     program: programId().toBase58(),
@@ -37,10 +37,10 @@ export async function GET() {
     // Rent the fee wallet has fronted and not yet got back: one Gift account plus its vault per gift that is still on chain.
     rentLocked: {
       liveGifts,
-      estimatedSol: liveGifts == null ? null : Math.round(liveGifts * RENT_PER_GIFT_SOL * 1000) / 1000,
-      perGiftSol: RENT_PER_GIFT_SOL,
-      sponsoredToday: rentUsed,
-      dailyBudget: DAILY_RENT_BUDGET,
+      estimatedSol: liveGifts == null ? null : Math.round(liveGifts * perGift * 10000) / 10000,
+      perGiftSol: Math.round(perGift * 100000) / 100000,
+      // The counter and its cap are not published (that would hand a target to anyone who wants to use it up).
+      dailyBudget: rentUsed != null && rentUsed >= DAILY_RENT_BUDGET ? "used up for today" : "within budget",
       maxUnopenedPerSender: MAX_UNOPENED_PER_SENDER,
       maxSealDays: MAX_SEAL_DAYS,
     },

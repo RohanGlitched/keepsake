@@ -5,7 +5,7 @@ import { PRACTICE } from "@/lib/catalogue";
 import { getPriceBook, priceIn } from "@/lib/market";
 import { potWithChain } from "@/lib/closed";
 import { crankByAddress } from "@/lib/solana/keeper";
-import { buildCancel, buildChip, listChips, readGift, relayClientSigned, vaultBalance, explorer, practiceRaw, paced, floorOk, rentBudgetOk } from "@/lib/solana/relayer";
+import { buildCancel, buildChip, listChips, readGift, relayClientSigned, vaultBalance, explorer, practiceRaw, paced, floorOk, rentBudgetLeft, spendRent, buildsPerIpOk, sponsoredAccountOk, isHouse } from "@/lib/solana/relayer";
 import { rawToUi } from "@/lib/amount";
 import { body, fail, ipKey, isB58, ok } from "@/lib/api";
 import { cacheGet, cacheSet } from "@/lib/cache";
@@ -77,6 +77,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ slug: string }
   }
   if (!b || !isB58(b.contributor)) return fail("Bad request");
   try { new PublicKey(b.contributor); } catch { return fail("Bad wallet"); }
+  if (isHouse(b.contributor)) return fail("That address belongs to Keepsake's own fee wallet. Use your own wallet.", 403);
   const pr = await potPricing(pot); const p = pr.p;
   if (b.action === "build") {
     if (!await paced(`chip:${await ipKey()}`, 10, 10 * 60_000)) return fail("Too many chip-ins from here. Try again in a few minutes.", 429);
@@ -93,21 +94,26 @@ export async function POST(req: Request, ctx: { params: Promise<{ slug: string }
     const pu = priceIn(book, pr.mirrors, "usd");
     if (!pu) return fail("Live prices are unavailable, so we can't size the chip-in. Try again in a minute.", 503);
     if (rawToUi(total, p.decimals, pr.multiplier) * pu + usd > 1000) return fail("This pot is at its $1,000 beta cap.");
-    if (!await rentBudgetOk()) return fail("Today's sponsored chip-ins are used up for everyone. Try again tomorrow.", 429);
+    if (!await buildsPerIpOk(await ipKey())) return fail("Too many chip-ins asked for from here today. Try again tomorrow.", 429);
+    if (!await rentBudgetLeft()) return fail("Today's sponsored chip-ins are used up for everyone. Try again tomorrow.", 429);
+    if (!await sponsoredAccountOk(b.contributor)) return fail("Too many sponsored accounts were opened for this wallet today. Try again tomorrow.", 429);
     const { raw } = await practiceRaw(pot.basket, usd, pu);
     const built = await buildChip({ gift: pot.gift, contributor: b.contributor, basket: pot.basket, amountRaw: raw });
-    await cacheSet("chip", `${slug}:${b.contributor}`, { usd, raw: raw.toString(), name: (b.name || "A guest").slice(0, 40), note: (b.note || "").slice(0, 140), country: (b.country || "").slice(0, 2), msgHash: messageHash(built.tx) });
+    // Keyed by the built transaction's message hash, so nobody naming this guest can overwrite their pending chip-in.
+    await cacheSet("chip", `${slug}:${messageHash(built.tx)}`, { contributor: b.contributor, usd, raw: raw.toString(), name: (b.name || "A guest").slice(0, 40), note: (b.note || "").slice(0, 140), country: (b.country || "").slice(0, 2), msgHash: messageHash(built.tx) });
     return ok({ tx: built.tx, chip: built.chip });
   }
   if (b.action === "submit") {
-    const pending = await cacheGet<{ usd: number; raw: string; name: string; note: string; country: string; msgHash?: string }>("chip", `${slug}:${b.contributor}`, 15 * 60_000);
-    if (!pending || !b.tx) return fail("This chip-in took too long. Start again; nothing was sent.");
-    // Only the transaction we built for this chip-in is relayed.
-    let same = false;
-    try { same = Boolean(pending.data.msgHash) && messageHash(b.tx) === pending.data.msgHash; } catch { /* malformed */ }
-    if (!same) return fail("That isn't the transaction we prepared for this chip-in, so nothing was sent.", 400);
+    if (!b.tx) return fail("This chip-in took too long. Start again; nothing was sent.");
+    // Only the transaction we built for this chip-in is relayed: the pending record is found by the tx's own message hash.
+    let hash = "";
+    try { hash = messageHash(b.tx); } catch { /* malformed */ }
+    const pending = hash ? await cacheGet<{ contributor: string; usd: number; raw: string; name: string; note: string; country: string; msgHash?: string }>("chip", `${slug}:${hash}`, 15 * 60_000) : null;
+    if (!pending) return fail("That isn't a chip-in we prepared (or it took too long), so nothing was sent. Start again.", 400);
+    if (pending.data.contributor !== b.contributor) return fail("That chip-in was prepared for a different wallet, so nothing was sent.", 400);
     try {
       const sig = await relayClientSigned(b.tx);
+      await spendRent();
       // The wall is written from what the chain says this transaction deposited, never from what the request claimed.
       const verified = await verifyChip(sig, b.contributor, pot.gift);
       if (!verified) return fail("The chip-in didn't show up on chain as a deposit into this pot, so the wall wasn't written.", 409);

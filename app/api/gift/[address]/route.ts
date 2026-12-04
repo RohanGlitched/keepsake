@@ -1,3 +1,4 @@
+import { revalidatePath } from "next/cache";
 import { cacheGet } from "@/lib/cache";
 import { readGift, openAccepted, buildCancel, buildClosePot, relayClientSigned, explorer, paced } from "@/lib/solana/relayer";
 import { store } from "@/lib/store";
@@ -33,6 +34,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ address: strin
     try {
       const sig = await openAccepted({ giftAddress: address, gift: g.account });
       if (meta) await store.putGift({ ...meta, openSig: sig, openedBy: g.account.recipient ?? undefined });
+      try { revalidatePath("/v/[vc]/g/[id]", "page"); } catch { /* best effort */ }
       return ok({ signature: sig, proof: explorer("tx", sig) });
     } catch (e) {
       return fail(e instanceof Error ? e.message : "Couldn't open it", 400);
@@ -54,6 +56,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ address: strin
     try {
       const sig = await relayClientSigned(b.tx);
       if (meta && b.action === "relay-cancel") await store.putGift({ ...meta, cancelSig: sig });
+      try { revalidatePath("/v/[vc]/g/[id]", "page"); } catch { /* best effort */ }
       return ok({ signature: sig, proof: explorer("tx", sig) });
     } catch (e) {
       return fail(e instanceof Error ? e.message : "The network refused this.", 400);

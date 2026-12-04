@@ -2,7 +2,7 @@ import { potPricing } from "@/lib/potprice";
 import { store } from "@/lib/store";
 import { PRACTICE } from "@/lib/catalogue";
 import { getPriceBook, priceIn } from "@/lib/market";
-import { buildChip, floorOk, paced, rentBudgetOk, practiceRaw, readGift } from "@/lib/solana/relayer";
+import { buildChip, floorOk, paced, rentBudgetLeft, buildsPerIpOk, sponsoredAccountOk, isHouse, practiceRaw, readGift } from "@/lib/solana/relayer";
 import { rawToUi } from "@/lib/amount";
 import { ipKey } from "@/lib/api";
 import { signThanks } from "@/lib/actions-server";
@@ -34,6 +34,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ slug: string }
   if (!isPubkey(account)) return actionError("The request needs a valid Solana account.");
   const pot = await store.getPot(slug);
   if (!pot) return actionError("No pot here.", 404);
+  if (isHouse(account)) return actionError("That address belongs to Keepsake's own fee wallet. Use your own wallet.", 403);
   const amount = cleanAmount(u.searchParams.get("amount"));
   if (amount == null) return actionError(`Chip in $${CHIP_MIN_USD} to $${CHIP_MAX_USD} during the beta.`);
   const name = cleanName(u.searchParams.get("name")) || "A guest";
@@ -49,7 +50,9 @@ export async function POST(req: Request, ctx: { params: Promise<{ slug: string }
   const pu = priceIn(book, pr.mirrors, "usd");
   if (!pu) return actionError("Live prices are unavailable, so we can't size the chip-in. Try again in a minute.", 503);
   if (rawToUi(Number(g.account.totalIn), p.decimals, pr.multiplier) * pu + amount > 1000) return actionError("This pot is at its $1,000 beta cap.", 409);
-  if (!await rentBudgetOk()) return actionError("Today's sponsored chip-ins are used up for everyone. Try again tomorrow.", 429);
+  if (!await buildsPerIpOk(await ipKey())) return actionError("Too many chip-ins asked for from here today. Try again tomorrow.", 429);
+  if (!await rentBudgetLeft()) return actionError("Today's sponsored chip-ins are used up for everyone. Try again tomorrow.", 429);
+  if (!await sponsoredAccountOk(account)) return actionError("Too many sponsored accounts were opened for this wallet today. Try again tomorrow.", 429);
   try {
     const { raw } = await practiceRaw(pot.basket, amount, pu);
     const built = await buildChip({ gift: pot.gift, contributor: account, basket: pot.basket, amountRaw: raw });

@@ -33,6 +33,9 @@ export function checkClaimMessage(a: {
     }
     const data = Buffer.from(bs58.decode(ix.data));
     const acc = ix.accounts.map((i) => keys[i]);
+    // The account list is pinned: exactly what the instruction takes, nothing appended (no extra writable signer in a hook slot).
+    // Sponsored mints carry no transfer hook, so the list is exactly 8 for open and 2 for accept.
+    if (acc.length !== (a.action === "open" ? 8 : 2)) return { ok: false, reason: "The message has accounts the gift instruction doesn't take." };
     if (a.action === "open") {
       if (data[0] !== 3) return { ok: false, reason: "The message isn't an open instruction." };
       if (!acc[1].equals(gift)) return { ok: false, reason: "The message targets a different gift." };

@@ -40,7 +40,11 @@ const config: NextConfig = {
       // Solana Actions: a backstop so a platform error or 404 still carries CORS (the routes set the full header set themselves)
       { source: "/actions.json", headers: [{ key: "Access-Control-Allow-Origin", value: "*" }] },
       { source: "/api/actions/:path*", headers: [{ key: "Access-Control-Allow-Origin", value: "*" }, { key: "Access-Control-Allow-Methods", value: "GET,POST,PUT,OPTIONS" }, { key: "Access-Control-Allow-Headers", value: "Content-Type, Authorization, Content-Encoding, Accept-Encoding, X-Action-Version, X-Blockchain-Ids" }, { key: "Access-Control-Expose-Headers", value: "X-Action-Version, X-Blockchain-Ids" }] },
-      { source: "/:path((?!g/|card/|pot/).*)", headers: [{ key: "X-Content-Type-Options", value: "nosniff" }, { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" }] },
+      // Every other page: the same policy (Privy's sign-in frames stay allowed; nothing else third-party) with frame-ancestors 'none'.
+      // /api answers JSON and carries no page, so it keeps only the basic headers.
+      { source: "/:path((?!g/|card/|pot/|api/).*)", headers: [{ key: "Content-Security-Policy", value: giftCsp }, { key: "X-Content-Type-Options", value: "nosniff" }, { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" }] },
+      { source: "/api/:path*", headers: [{ key: "X-Content-Type-Options", value: "nosniff" }] },
+      { source: "/pot/:path*", headers: [{ key: "Content-Security-Policy", value: giftCsp }] },
     ];
   },
 };

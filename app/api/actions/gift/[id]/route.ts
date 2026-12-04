@@ -2,7 +2,7 @@ import { store } from "@/lib/store";
 import { PRACTICE, basketById } from "@/lib/catalogue";
 import { getPriceBook, priceIn } from "@/lib/market";
 import { giftStatus } from "@/lib/gifts";
-import { buildCancel, buildTopUp, floorOk, paced, practiceRaw, readGift, vaultBalance } from "@/lib/solana/relayer";
+import { buildCancel, buildTopUp, isHouse, floorOk, paced, practiceRaw, readGift, vaultBalance } from "@/lib/solana/relayer";
 import { rawToUi } from "@/lib/amount";
 import { formatFiat } from "@/lib/fiat";
 import { ipKey, isB58 } from "@/lib/api";
@@ -98,6 +98,9 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
       return actionJson({ type: "transaction", transaction, message: "Cancelling the gift. The tokens go back to your wallet and the rent returns to our fee wallet." });
     }
     if (what === "topup") {
+      // Practice gifts are made by the house wallet. A top-up is never built for the house identity: it would be a transaction the
+      // server has already signed as that wallet, for any caller who names it.
+      if (isHouse(account) || isHouse(acc.sender)) return actionError("This is a practice gift made by Keepsake's house wallet; it can't be topped up from a Blink.", 403);
       const amount = cleanAmount(u.searchParams.get("amount"), 10);
       if (amount == null) return actionError("Top up $1 to $100 during the beta.");
       if (acc.status !== "open" && acc.status !== "accepted") return actionError("This gift is closed.", 409);

@@ -39,6 +39,8 @@ export type GiftMeta = {
   pricedAs?: { symbol: string; name?: string; mint: string; cgId: string };
   /** Made by "Try it without a wallet": the house wallet is the sender, so it can't be cancelled. */
   practice?: boolean;
+  /** Found on chain with no record (a lost write); the keeper adopted it so it gets watched. */
+  reconciled?: boolean;
 };
 
 export type Chip = { contributor: string; name: string; note: string; amountRaw: string; usd: number; ts: number; sig: string; country?: string; practice?: boolean };

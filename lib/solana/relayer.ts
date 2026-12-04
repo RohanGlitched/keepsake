@@ -10,7 +10,7 @@ import { createMintToCheckedInstruction } from "@solana/spl-token";
 import { giftConn, readMints, CLUSTER } from "../rpc";
 import {
   ata, chipPda, createAtaIdempotent, decodeContribution, decodeGift, giftPda, ixAccept, ixCancel, ixClosePot, ixCreate, ixDeposit, ixOpen,
-  programId, setComputeLimit, tokenProgramOf, CHIP_SIZE, explainError, type GiftAccount,
+  programId, setComputeLimit, tokenProgramOf, CHIP_SIZE, GIFT_SIZE, explainError, type GiftAccount,
 } from "./program";
 import { PRACTICE } from "../catalogue";
 import { store } from "../store";
@@ -29,13 +29,15 @@ export const relayerConfigured = () => Boolean(process.env.RELAYER_SECRET_KEY);
 // keeper's opens and refunds (which give rent back) keep working below it.
 export const FLOORS = { open: 0.01, create: 0.1, exit: 0.05 } as const;
 /** Most sponsored creations (gifts and first chip-ins, all callers together) per day. Rotating IPs does not get around this. */
-export const DAILY_RENT_BUDGET = 600;
+export const DAILY_RENT_BUDGET = 1000;
 /** Most unopened (still on-chain) gifts one sender wallet may have sponsored at a time. */
 export const MAX_UNOPENED_PER_SENDER = 8;
 /** Longest seal the sponsored send flow accepts (the rent stays locked until the gift opens). */
 export const MAX_SEAL_DAYS = 366;
-/** Rent a gift locks: the 232-byte Gift account plus its vault token account, in SOL (rent-exempt minimums). */
-export const RENT_PER_GIFT_SOL = 0.0046;
+/** Most unsigned builds one IP may ask for per day (builds that never land cost nothing, but they are still work). */
+export const MAX_BUILDS_PER_IP_DAY = 60;
+/** Most times the fee wallet opens a token account for one owner per day (the owner could close it and keep the rent). */
+export const MAX_SPONSORED_ACCOUNTS_PER_OWNER_DAY = 3;
 const LAMPORTS = 1e9;
 
 let balCache: { at: number; sol: number } | null = null;
@@ -54,11 +56,38 @@ export async function floorOk(cls: keyof typeof FLOORS) {
   return b == null ? true : b >= FLOORS[cls];
 }
 
-/** Takes one unit of today's shared budget of sponsored creations. Every path that fronts rent calls this; false means "come back tomorrow". */
-export function rentBudgetOk(): Promise<boolean> {
-  return rateOk("rent:all", DAILY_RENT_BUDGET, 24 * 3600_000);
+/** True while today's shared budget of sponsored creations has room. Checking does not spend it: a build that is never signed costs nothing. */
+export async function rentBudgetLeft(): Promise<boolean> {
+  const used = await rateCount("rent:all", 24 * 3600_000).catch(() => null);
+  return used == null || used < DAILY_RENT_BUDGET;
+}
+/** Spends one unit when a sponsored creation has actually landed on chain. */
+export async function spendRent(): Promise<void> {
+  await rateOk("rent:all", Number.MAX_SAFE_INTEGER, 24 * 3600_000).catch(() => {});
 }
 export const rentUsedToday = () => rateCount("rent:all", 24 * 3600_000);
+/** Per-IP cap on builds per day, so unsigned calls cannot run up work for everyone. */
+export const buildsPerIpOk = (ip: string) => rateOk(`builds:${ip}`, MAX_BUILDS_PER_IP_DAY, 24 * 3600_000);
+/** The fee wallet opens a token account for an owner at most a few times a day: an owner who closes it keeps the rent, so it is capped. */
+export const sponsoredAccountOk = (owner: string) => rateOk(`ata:${owner}`, MAX_SPONSORED_ACCOUNTS_PER_OWNER_DAY, 24 * 3600_000);
+/** The house wallets (relayer and practice faucet) never appear as a caller's own account in a built transaction. */
+export const isHouse = (pk: string) => {
+  try { return pk === relayer().publicKey.toBase58() || pk === faucet().publicKey.toBase58(); } catch { return false; }
+};
+
+let rentCache: { at: number; sol: number } | null = null;
+/** Rent one gift locks (the Gift account plus its vault token account), from the node's rent-exempt minimums. */
+export async function rentPerGiftSol(): Promise<number> {
+  if (rentCache && Date.now() - rentCache.at < 3600_000) return rentCache.sol;
+  try {
+    const c = giftConn();
+    const [g, v] = await Promise.all([c.getMinimumBalanceForRentExemption(GIFT_SIZE), c.getMinimumBalanceForRentExemption(165)]);
+    rentCache = { at: Date.now(), sol: (g + v) / LAMPORTS };
+    return rentCache.sol;
+  } catch {
+    return rentCache?.sol ?? 0.0017;
+  }
+}
 
 /** How many of this sender's gifts are still on chain (unopened, uncancelled). null if the chain can't be read. */
 export async function unopenedBySender(sender: string): Promise<number | null> {
@@ -162,6 +191,7 @@ export async function buildCreate(a: {
 export const MAX_CHIPS_PER_POT = 200;
 
 export async function buildChip(a: { gift: string; contributor: string; basket: string; amountRaw: bigint }) {
+  if (relayer().publicKey.toBase58() === a.contributor || faucet().publicKey.toBase58() === a.contributor) throw new Error("A chip-in is never built for Keepsake's own wallets.");
   const cur = await readGift(a.gift);
   if (cur?.account && cur.account.contributors >= MAX_CHIPS_PER_POT) throw new Error(`This pot already has ${MAX_CHIPS_PER_POT} chip-ins, which is the most one pot takes.`);
   // A random compute-unit limit makes every chip-in transaction unique, even within one blockhash. The signed thanks link
@@ -209,6 +239,8 @@ export async function buildClosePot(a: { gift: GiftAccount; giftAddress: string 
 // ---------- claim: prepare → browser signs with the claim key → submit ----------
 
 export async function prepareClaim(a: { giftAddress: string; gift: GiftAccount; recipient: string; action: "open" | "accept" }) {
+  // Opening makes the recipient's token account at the fee wallet's cost; the owner could close it and keep the rent, so it is capped per wallet per day.
+  if (a.action === "open" && !(await sponsoredAccountOk(a.recipient))) throw new Error("Too many accounts were opened for this wallet today.");
   const g = a.gift;
   const claim = new PublicKey(g.claimKey);
   const recipient = new PublicKey(a.recipient);
@@ -307,6 +339,7 @@ export async function relayClientSigned(b64: string) {
 
 /** A sender's top-up of their own single gift (practice mint stands in for the swap). The relayer pays fees; only the gift's sender can deposit (the program checks). */
 export async function buildTopUp(a: { gift: string; sender: string; basket: string; amountRaw: bigint }) {
+  if (isHouse(a.sender)) throw new Error("A top-up is never built for Keepsake's own wallets.");
   const p = PRACTICE[a.basket];
   const mint = new PublicKey(p.mint);
   const tp = tokenProgramOf(p.program);

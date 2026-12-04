@@ -2,9 +2,10 @@ import "server-only";
 import { PublicKey } from "@solana/web3.js";
 import { store, type GiftMeta } from "../store";
 import { cacheGet, cacheSet } from "../cache";
-import { readGift, vaultBalance, listChips, openAccepted, sendCrank, floorOk } from "./relayer";
-import { giftConn } from "../rpc";
-import { ata, decodeGift, programId, type GiftAccount, ixCloseChip, ixRefund, ixSweepEmpty, tokenProgramOf } from "./program";
+import { relayer, readGift, vaultBalance, listChips, openAccepted, sendCrank, floorOk } from "./relayer";
+import { giftConn, CLUSTER } from "../rpc";
+import { PRACTICE } from "../catalogue";
+import { ata, createAtaIdempotent, decodeGift, GIFT_SIZE, programId, type GiftAccount, ixCloseChip, ixRefund, ixSweepEmpty, tokenProgramOf } from "./program";
 import { withHookAccounts } from "./hooks";
 import { mintAllowed } from "./allow";
 import { COL, firestoreOn, fsGet, fsInt, fsSet, fsText } from "../store/fs";
@@ -100,8 +101,37 @@ export async function runKeeper(maxTx = MAX_TX): Promise<{ checked: number; live
   };
   await Promise.all(Array.from({ length: 3 }, worker));
   await cacheSet("keeper", "cursor", { at: batch[Math.max(0, Math.min(next, batch.length) - 1)]?.address ?? lastDone });
-  await beat({ ts: Date.now(), live: liveCount, checked, acted: actions.filter((x) => x.signature).length, errors: actions.filter((x) => x.error).length, cursor: lastDone, ms: Date.now() - t0 });
+  let note: string | undefined;
+  try { const r = await reconcileOrphans(); if (r && r.adopted) note = `adopted ${r.adopted} gifts that had no record`; } catch { /* hourly, best effort */ }
+  await beat({ ts: Date.now(), live: liveCount, note, checked, acted: actions.filter((x) => x.signature).length, errors: actions.filter((x) => x.error).length, cursor: lastDone, ms: Date.now() - t0 });
   return { checked, live: liveCount, actions };
+}
+
+/**
+ * Chain is the truth, the store is an index. Once an hour, list every Gift account the program owns and adopt any the store has no
+ * record of (a write that was lost between the relay and the index), so the keeper watches it and the counts are honest.
+ */
+export async function reconcileOrphans(force = false): Promise<{ onChain: number; adopted: number } | null> {
+  const last = (await cacheGet<{ at: number }>("keeper", "reconcile", 1))?.data.at ?? 0;
+  if (!force && Date.now() - last < 3600_000) return null;
+  const accs = await giftConn().getProgramAccounts(programId(), { commitment: "confirmed", filters: [{ dataSize: GIFT_SIZE }] });
+  let adopted = 0;
+  for (const a of accs) {
+    const address = a.pubkey.toBase58();
+    if (await store.getGift(address)) continue;
+    const g = decodeGift(a.account.data);
+    const basket = Object.entries(PRACTICE).find(([, p]) => p.mint === g.mint);
+    if (!basket) continue; // not one of our mints: leave it alone
+    const [id, p] = basket;
+    await store.putGift({
+      address, cluster: CLUSTER, kind: g.kind, basket: id, symbol: p.symbol, mint: g.mint, program: g.tokenProgram, decimals: p.decimals, mirrors: p.mirrors,
+      amountRaw: g.totalIn, usdAtGift: 0, createdTs: g.createdTs, unlockTs: g.unlockTs, sender: g.sender, recipientCountry: "IN", occasion: "just-because", design: 0,
+      protected: g.passphrase, note: null, receiptHash: g.receiptHash, createSig: "", reconciled: true,
+    });
+    adopted++;
+  }
+  await cacheSet("keeper", "reconcile", { at: Date.now() });
+  return { onChain: accs.length, adopted };
 }
 
 type Log = (gift: string, action: string, f: () => Promise<string>) => Promise<void>;
@@ -147,7 +177,8 @@ export async function crankGift(meta: GiftMeta, log: Log, preloaded?: { account:
       const chips = (await listChips(meta.address)) ?? [];
       const todo = chips.filter((c) => !c.refunded);
       for (const c of todo) {
-        await log(meta.address, `refund ${c.contributor.slice(0, 4)}`, async () => sendCrank([await withHookAccounts(ixRefund({ gift: giftKey, contributor: new PublicKey(c.contributor), mint, tokenProgram: tp, rentPayer: new PublicKey(a.rentPayer) }), { mint: a.mint, vault: ata(giftKey, mint, tp), destination: ata(new PublicKey(c.contributor), mint, tp), authority: giftKey, amount: BigInt(c.amountIn) })]));
+        // A guest's token account is usually empty after their chip-in and wallets offer to close it; recreate it (idempotent) so the refund can't get stuck.
+        await log(meta.address, `refund ${c.contributor.slice(0, 4)}`, async () => sendCrank([createAtaIdempotent(relayer().publicKey, new PublicKey(c.contributor), mint, tp), await withHookAccounts(ixRefund({ gift: giftKey, contributor: new PublicKey(c.contributor), mint, tokenProgram: tp, rentPayer: new PublicKey(a.rentPayer) }), { mint: a.mint, vault: ata(giftKey, mint, tp), destination: ata(new PublicKey(c.contributor), mint, tp), authority: giftKey, amount: BigInt(c.amountIn) })]));
       }
       return;
     }
