@@ -185,7 +185,7 @@ export default function SendFlow({ baskets, fiat, country, rate, initialBasket, 
         {quote && (
           <details className="fl-fees">
             <summary>What the fees are</summary>
-            <p className="small fl-faint">Keepsake fee: 1% of the gift, at least 25¢ ({formatFiat(quote.fees.feeUsd * (rate ?? 1), fiat)}). Network delivery: a fixed 25¢ ({formatFiat(quote.fees.postageUsd * (rate ?? 1), fiat)}), which pays for moving the gift on Solana.</p>
+            <p className="small fl-faint">Keepsake fee: 1% of the gift, at least 25Â¢ ({formatFiat(quote.fees.feeUsd * (rate ?? 1), fiat)}). Network delivery: a fixed 25Â¢ ({formatFiat(quote.fees.postageUsd * (rate ?? 1), fiat)}), which pays for moving the gift on Solana.</p>
           </details>
         )}
         <p className="small fl-faint">{PRACTICE_LINE} The fees show what the real version will cost.</p>

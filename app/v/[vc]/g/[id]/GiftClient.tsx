@@ -305,10 +305,10 @@ function GiftInner({ view, viewerCountry, realToken, verdict, links, homes }: Pr
       <h2 ref={signRef} tabIndex={-1} style={{ fontSize: 20 }}>Keep it</h2>
       <p className="muted">That is what your gift is worth. It is not yours yet: sign in so you can come back from any phone, or keep it on this phone only.</p>
       <button className="btn btn-primary btn-block" onClick={rw.signInWithGoogle} disabled={!!si} aria-busy={si === "google"} {...warmIntent}>
-        {si === "google" ? <><span className="fl-spin" aria-hidden="true" />Opening Google…</> : "Continue with Google"}
+        {si === "google" ? <><span className="fl-spin" aria-hidden="true" />Opening Googleâ€¦</> : "Continue with Google"}
       </button>
       <button className="btn btn-quiet btn-block" onClick={rw.signInWithEmail} disabled={!!si} aria-busy={si === "email"} {...warmIntent}>
-        {si === "email" ? <><span className="fl-spin" aria-hidden="true" />Opening sign-in…</> : "Continue with email"}
+        {si === "email" ? <><span className="fl-spin" aria-hidden="true" />Opening sign-inâ€¦</> : "Continue with email"}
       </button>
       <span className="small muted" role="status">{si ? "One moment, this can take a few seconds the first time." : "Google or email: you find it again from any phone."}</span>
       <button className="btn btn-quiet btn-block" onClick={() => keepWith(rw.useDeviceWallet())} disabled={!!si}>Keep it on this phone</button>
