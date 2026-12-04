@@ -32,6 +32,18 @@ async function beat(r: KeeperRun) {
   else await cacheSet("keeper", "last", r);
 }
 
+/** A failed run (reported by the cron wrapper or caught in the route). Kept apart from the heartbeat so a failure never makes a stale keeper look fresh. */
+export async function recordKeeperFailure(note: string) {
+  const n = note.slice(0, 300);
+  if (firestoreOn()) await fsSet(COL.meta, "keeper-failure", { ts: Date.now(), note: n });
+  else await cacheSet("keeper", "failure", { ts: Date.now(), note: n });
+}
+export async function lastKeeperFailure(): Promise<{ ts: number; note: string } | null> {
+  if (!firestoreOn()) return (await cacheGet<{ ts: number; note: string }>("keeper", "failure"))?.data ?? null;
+  const d = await fsGet(COL.meta, "keeper-failure");
+  return d ? { ts: fsInt(d, "ts"), note: fsText(d, "note") ?? "" } : null;
+}
+
 /** The latest run, for /api/health and /status. */
 export async function lastKeeperRun(): Promise<KeeperRun | null> {
   if (!firestoreOn()) return (await cacheGet<KeeperRun>("keeper", "last"))?.data ?? null;

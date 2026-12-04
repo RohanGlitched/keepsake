@@ -4,7 +4,7 @@ import { CLUSTER } from "@/lib/rpc";
 import { cgMetaShared, MONTHLY_BUDGET } from "@/lib/cg";
 import { cgKeyPresent } from "@/lib/choose";
 import { ok } from "@/lib/api";
-import { lastKeeperRun, KEEPER_STALE_MIN } from "@/lib/solana/keeper";
+import { lastKeeperRun, lastKeeperFailure, KEEPER_STALE_MIN } from "@/lib/solana/keeper";
 import { DAILY_RENT_BUDGET, RENT_PER_GIFT_SOL, MAX_UNOPENED_PER_SENDER, MAX_SEAL_DAYS, rentUsedToday } from "@/lib/solana/relayer";
 import { store } from "@/lib/store";
 import { fixturesOn } from "@/lib/cgfixtures";
@@ -21,6 +21,7 @@ export async function GET() {
   const keeper = await lastKeeperRun().catch(() => null);
   const usedPct = Math.round((m.calls / MONTHLY_BUDGET) * 1000) / 10;
   const budgetAlert = usedPct >= 50 ? `Coingecko budget alert: ${usedPct}% of this month's ${MONTHLY_BUDGET.toLocaleString("en")} calls are used.` : null;
+  const failure = await lastKeeperFailure().catch(() => null);
   const ageMin = keeper ? Math.round((Date.now() - keeper.ts) / 60000) : null;
   const keeperState = !keeper ? "never-ran" : ageMin! > KEEPER_STALE_MIN ? "stale" : "ok";
   const [liveGifts, rentUsed] = await Promise.all([store.countLive().catch(() => null), rentUsedToday().catch(() => null)]);
@@ -32,7 +33,7 @@ export async function GET() {
     floors: FLOORS,
     // The keeper (cron on the VM, every 5 minutes): when it last ran, how many unfinished gifts exist, how many it checked and acted on.
     // The run record is read from Firestore (never an instance's memory), and `state` is "stale" when it is older than the cron's rhythm allows.
-    keeper: keeper ? { state: keeperState, lastRunAt: new Date(keeper.ts).toISOString(), ageMinutes: ageMin, staleAfterMinutes: KEEPER_STALE_MIN, live: keeper.live, checked: keeper.checked, acted: keeper.acted, errors: keeper.errors, durationMs: keeper.ms ?? null, note: keeper.note ?? null } : { state: keeperState },
+    keeper: keeper ? { state: keeperState, lastRunAt: new Date(keeper.ts).toISOString(), ageMinutes: ageMin, staleAfterMinutes: KEEPER_STALE_MIN, live: keeper.live, checked: keeper.checked, acted: keeper.acted, errors: keeper.errors, durationMs: keeper.ms ?? null, note: keeper.note ?? null, lastFailure: failure && failure.ts > keeper.ts ? { at: new Date(failure.ts).toISOString(), note: failure.note } : null } : { state: keeperState },
     // Rent the fee wallet has fronted and not yet got back: one Gift account plus its vault per gift that is still on chain.
     rentLocked: {
       liveGifts,
