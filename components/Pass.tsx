@@ -202,6 +202,8 @@ export default function Pass(p: PassProps) {
   };
   const hp = hover != null ? g.P(hover) : null;
   const money = (v: number) => formatFiat(v, fiat);
+  // The count-up uses the final number format from its first frame, so the digits do not change style on the last one.
+  const countMoney = (v: number) => (finalAmt >= 1000 ? formatFiat(Math.round(v), fiat, { whole: true }) : money(v));
   const opened = phase !== "sealed";
   const shownAmt = amt != null ? amt : finalAmt;
   const hoverVal = hover != null ? given * (values[hover] / first) : 0;
@@ -260,7 +262,7 @@ export default function Pass(p: PassProps) {
         <div>
           <div className="pass-for">{p.forLine ?? ""}</div>
           <div className="pass-amt">
-            {phase === "sealed" ? <>{sym}{fiat.length === 3 && sym.length > 1 ? " " : ""}<span className="dots">••••</span></> : p.amountText && amt == null ? p.amountText : money(shownAmt)}
+            {phase === "sealed" ? <>{sym}{fiat.length === 3 && sym.length > 1 ? " " : ""}<span className="dots">••••</span></> : p.amountText && amt == null ? p.amountText : amt != null ? countMoney(shownAmt) : money(shownAmt)}
           </div>
         </div>
         <div className="pass-side" ref={sideRef}>

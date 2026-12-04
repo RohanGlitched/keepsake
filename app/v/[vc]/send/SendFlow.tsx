@@ -32,7 +32,7 @@ const FIN_BG: Record<string, string> = {
   sp: "linear-gradient(135deg,#16256b,#2a47c9 60%,#6e90ff)", gold: "linear-gradient(135deg,#9c7121,#e7c56f 55%,#f8e7a9)", nv: "linear-gradient(135deg,#0f7a55,#2fc592 60%,#8debc0)",
 };
 
-export default function SendFlow({ baskets, fiat, country, rate, initialBasket }: { baskets: B[]; fiat: string; country: string; rate: number | null; initialBasket: string; fetchedAt: number }) {
+export default function SendFlow({ baskets, fiat, country, rate, initialBasket, year }: { baskets: B[]; fiat: string; country: string; rate: number | null; initialBasket: string; fetchedAt: number; year?: Record<string, number[]> }) {
   const [step, setStep] = useState(0);
   const [occasion, setOccasion] = useState("");
   const [showWhy, setShowWhy] = useState(false);
@@ -57,7 +57,19 @@ export default function SendFlow({ baskets, fiat, country, rate, initialBasket }
   const h1Ref = useRef<HTMLHeadingElement>(null);
   const moved = useRef(false);
   // Move focus to the new step's heading, so keyboard and screen-reader users land where the content is.
-  useEffect(() => { if (moved.current) h1Ref.current?.focus(); }, [step, done]);
+  // preventScroll stops the browser keeping the old (taller) step's scroll offset; then the heading is brought into view below the sticky header.
+  useEffect(() => {
+    if (!moved.current) return;
+    const h = h1Ref.current;
+    if (!h) return;
+    h.focus({ preventScroll: true });
+    const r = requestAnimationFrame(() => {
+      const reduce = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const top = h.getBoundingClientRect().top + window.scrollY - 88;
+      window.scrollTo({ top: Math.max(0, top), behavior: reduce ? "auto" : "smooth" });
+    });
+    return () => cancelAnimationFrame(r);
+  }, [step, done]);
 
   useEffect(() => setPhantom(hasPhantom()), []);
 
@@ -66,7 +78,11 @@ export default function SendFlow({ baskets, fiat, country, rate, initialBasket }
   const b = baskets.find((x) => x.id === basket)!;
   const rfiat = fiatForCountry(rc);
   const occ = occasionById(occasion || "just-because");
-  const line = usePriceLine(PRACTICE[basket]?.mirrors, fiat, 30);
+  const line30 = usePriceLine(PRACTICE[basket]?.mirrors, fiat, 30);
+  // The same one-year line every pass draws; the 30-day line is only the fallback while the year is not available.
+  const yearLine = year?.[basket] && year[basket].length > 4 ? year[basket] : null;
+  const line = yearLine ?? line30;
+  // Chip and range amounts are rounded already: they read as whole units. Computed amounts follow formatFiat (whole above 1,000, two decimals below).
   const money = (n: number) => formatFiat(n, fiat, { whole: true });
   const minLocal = Math.ceil(5 * (rate ?? 1));
   const maxLocal = Math.floor(100 * (rate ?? 1));
@@ -129,7 +145,7 @@ export default function SendFlow({ baskets, fiat, country, rate, initialBasket }
 
   if (done) return <Done d={done} name={name} wallet={wallet} />;
 
-  const miniAmt = amountOk ? formatFiat(quote?.recipientFiat?.amount != null && rfiat === fiat ? quote.recipientFiat.amount : Number(amount), fiat) : "—";
+  const miniAmt = amountOk ? formatFiat(Number(amount), fiat) : "—";
   const mini = (
     <div className="fl-mini" aria-hidden="true" style={{ ["--mc" as string]: (FIN_BG[asset] ?? FIN_COLOR[asset]) }}>
       <i style={{ background: (FIN_BG[asset] ?? FIN_COLOR[asset]) }}><MiniLine vals={line} color="#fff" /></i>
@@ -148,26 +164,31 @@ export default function SendFlow({ baskets, fiat, country, rate, initialBasket }
         <div className="pass-bot">
           <div>
             <div className="pass-for">{name ? `For ${name}` : "For someone special"}</div>
-            <div className="pass-amt" style={{ ["--s" as string]: "0.9" }}>{amountOk ? formatFiat(quote?.recipientFiat?.amount != null && rfiat === fiat ? quote.recipientFiat.amount : Number(amount), fiat) : "—"}</div>
+            <div className="pass-amt" style={{ ["--s" as string]: "0.9" }}>{amountOk ? formatFiat(Number(amount), fiat) : "—"}</div>
           </div>
           <div className="pass-side">{seal && unlockTs > 0 ? <>Opens<small>{new Date(unlockTs * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })}</small></> : <>{occasion ? occ.label : "Practice"}</>}</div>
         </div>
       </div>
+      <p className="small muted fl-line-cap">{line ? `${b.family === "gold" ? "Gold" : b.short.charAt(0).toUpperCase() + b.short.slice(1)} over the ${yearLine ? "last 12 months" : "last 30 days"}, in ${fiatWord(fiatName(fiat)).many}. The price of one ${b.family === "gold" ? "ounce" : b.family === "stock" ? "share" : b.family === "bitcoin" ? "coin" : "unit"}, not of your gift.` : "Loading the price line."}</p>
       <div className="fl-card">
         <h2 style={{ fontSize: 18 }}>What you pay</h2>
         <p className="muted">{amountOk ? `${formatFiat(Number(amount), fiat)} of ${quote?.eligibility.swapTo ? "gold" : b.short}` : "Pick an amount"}{name ? `, for ${name}` : ""}</p>
         {quote ? (
           <dl className="fl-kv">
-            <dt>Keepsake fee (1%, at least 25 cents)</dt><dd>{formatFiat(quote.fees.feeUsd * (rate ?? 1), fiat)}</dd>
-            <dt>Network delivery (fixed, 25 cents)</dt><dd>{formatFiat(quote.fees.postageUsd * (rate ?? 1), fiat)}</dd>
+            <dt>Fees</dt><dd>{formatFiat((quote.fees.feeUsd + quote.fees.postageUsd) * (rate ?? 1), fiat)}</dd>
             <dt><strong>You pay</strong></dt><dd><strong>{formatFiat(quote.fees.totalUsd * (rate ?? 1), fiat)}</strong></dd>
             <dt>{name || "They"} will see</dt><dd>{quote.recipientFiat?.amount != null ? `about ${formatFiat(quote.recipientFiat.amount, rfiat)}` : "a live price once it is wrapped"}</dd>
           </dl>
         ) : (
           <p className="small fl-faint">{amountOk ? "Getting a live price…" : "Choose an amount to see the cost."}</p>
         )}
-        <p className="small fl-faint">{PRACTICE_LINE} The fee and delivery charge show what the real version will cost.</p>
-        <p className="small fl-faint">Fee: {PLAIN.fee.replace("Keepsake's fee: ", "")} Delivery: {PLAIN.postage}</p>
+        {quote && (
+          <details className="fl-fees">
+            <summary>What the fees are</summary>
+            <p className="small fl-faint">Keepsake fee: 1% of the gift, at least 25� ({formatFiat(quote.fees.feeUsd * (rate ?? 1), fiat)}). Network delivery: a fixed 25� ({formatFiat(quote.fees.postageUsd * (rate ?? 1), fiat)}), which pays for moving the gift on Solana.</p>
+          </details>
+        )}
+        <p className="small fl-faint">{PRACTICE_LINE} The fees show what the real version will cost.</p>
       </div>
       {quote?.line && (
         <div className="fl-card">
@@ -190,7 +211,7 @@ export default function SendFlow({ baskets, fiat, country, rate, initialBasket }
         {mini}
         <div className="stack" style={{ gap: 8 }}>
           <ol className="fl-steps" aria-label="Steps">
-            {STEPS.map((s, i) => <li key={s} data-done={i < step} aria-current={i === step ? "step" : undefined}>{s}</li>)}
+            {STEPS.map((s, i) => <li key={s} data-done={i < step} aria-current={i === step ? "step" : undefined}><span className="fl-vh">{s}</span></li>)}
           </ol>
           <span className="fl-stepname" role="status" aria-live="polite">Step {step + 1} of {STEPS.length}: {STEPS[step]}</span>
         </div>
@@ -216,7 +237,7 @@ export default function SendFlow({ baskets, fiat, country, rate, initialBasket }
                     <li key={x.id}>
                       <button aria-pressed={basket === x.id} aria-disabled={!x.practice} onClick={() => x.practice && setBasket(x.id)} style={{ ["--fin" as string]: FIN_COLOR[a] }}>
                         <span className="t">{x.plain}</span>
-                        <span className="s">{x.practice ? `Live price ${formatFiat(x.price, fiat)} per ${x.family === "gold" ? "ounce" : x.family === "stock" ? "share" : x.family === "bitcoin" ? "coin" : "dollar"}` : "Not in the practice version yet"}</span>
+                        <span className="s">{x.practice ? `Live price ${formatFiat(x.price, fiat)} per ${x.family === "gold" ? "ounce" : x.family === "stock" ? "share" : x.family === "bitcoin" ? "coin" : x.id === "euros" ? "euro" : "dollar"}` : "Not in the practice version yet"}</span>
                       </button>
                     </li>
                   );

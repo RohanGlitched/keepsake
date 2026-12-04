@@ -1,7 +1,7 @@
 "use client";
 // The receiver's ending: "if this were real, selling today returns about X after costs" from a read-only
 // Jupiter sell quote (via /api/quote), plain steps, and a practice cash-out receipt. Nothing is sold.
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { countryName, fiatForCountry, fiatName, formatFiat } from "@/lib/fiat";
 import Details from "./Details";
 import { fiatWord } from "./copy";
@@ -34,6 +34,9 @@ const BANK: Record<string, string> = { IN: "UPI or a bank transfer", NG: "a bank
 
 export default function CashOut({ q, state, load, usdNow, valueNow, fiat, country, tokenLabel }: { q: GiftQuote | null; state: "idle" | "loading" | "done" | "fail"; load: () => void; usdNow: number | null; valueNow: number | null; fiat: string; country: string; tokenLabel: string }) {
   const [shown, setShown] = useState(false);
+  const rHead = useRef<HTMLHeadingElement>(null);
+  // The button unmounts when pressed: move focus to the result so a keyboard user is not sent back to the top.
+  useEffect(() => { if (shown) rHead.current?.focus({ preventScroll: true }); }, [shown]);
   const co = q?.cashOut;
   const at = co?.fetchedAt ? new Date(co.fetchedAt) : null;
   const cn = countryName(country);
@@ -49,15 +52,15 @@ export default function CashOut({ q, state, load, usdNow, valueNow, fiat, countr
       </div>
       <Details title={`Show me how, in ${cn}`}>
         <ol className="fl-steps-n">
-          <li><span><strong>Sell the gift for dollars.</strong> One tap here. You see the cost first and confirm.</span></li>
+          <li><span><strong>Sell the gift for dollars.</strong> In the real version this is one button that shows the cost first. Today, the practice button above shows what the sale would pay.</span></li>
           <li><span><strong>Open an exchange app that serves {cn}</strong> and accepts USDC on the Solana network. Choose Deposit, then USDC, then Solana, and copy the address it shows. Send your dollars to that address.</span></li>
           <li><span><strong>Sell the USDC for {local}</strong> inside the exchange, and withdraw to your bank with {bank}.</span></li>
         </ol>
         <p className="small muted">Exchanges differ by country and change their rules, so check that yours accepts USDC on Solana before you send anything. Keepsake does not run an exchange and earns nothing from this step.</p>
       </Details>
       {shown && (
-        <div className="fl-receipt" role="status" aria-live="polite">
-          <span className="stamp">Practice cash-out. Nothing was sold.</span>
+        <div className="fl-receipt" role="status" aria-live="polite" style={{ minHeight: 168 }}>
+          <h4 ref={rHead} tabIndex={-1} className="stamp" style={{ margin: 0, fontSize: "inherit", outline: "none" }}>Practice cash-out. Nothing was sold.</h4>
           {state === "loading" && <span className="muted">Asking the market what it would pay…</span>}
           {state === "fail" && <span className="muted">The market quote is not available right now. Try again in a minute.</span>}
           {state === "done" && co && (

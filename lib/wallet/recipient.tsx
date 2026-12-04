@@ -27,6 +27,10 @@ export type RecipientWallet = {
   wallet: GiftWallet | null;
   signInWithEmail(): void;
   signInWithGoogle(): void;
+  /** Which sign-in the person just tapped, until its sheet or the Google page is up. Drives the busy state. */
+  signingIn: "email" | "google" | null;
+  /** Start loading the sign-in code ahead of a tap. `intent` also mounts it (pointer over, focus, touch). */
+  warm(intent?: boolean): void;
   /** No sign-in: make (or reuse) the wallet kept on this device. */
   useDeviceWallet(): GiftWallet;
   /** A pasted Solana address (own wallet or exchange deposit address). Throws a plain-English error if it is not valid. */
@@ -49,12 +53,30 @@ export function RecipientWalletProvider({ children }: { children: ReactNode }) {
   // Privy (about 8 MB of script) is mounted only when the recipient taps a sign-in choice, or already has a Privy session on this device.
   const [wantPrivy, setWantPrivy] = useState(false);
   const [pending, setPending] = useState<"email" | "google" | null>(null);
+  const [signingIn, setSigningIn] = useState<"email" | "google" | null>(null);
   useEffect(() => {
     try { if (PRIVY_APP_ID && Object.keys(localStorage).some((k) => k.startsWith("privy:"))) setWantPrivy(true); } catch { /* storage blocked: stays off until a tap */ }
   }, []);
   useEffect(() => {
-    if (pending && privy.ready) { privy.login(pending); setPending(null); }
+    if (pending && privy.ready) {
+      privy.login(pending); setPending(null);
+      // The sheet (or Google's page) takes a moment to appear: keep the busy state a little longer, then release it.
+      setTimeout(() => setSigningIn(null), 2500);
+    }
   }, [pending, privy]);
+  // A sign-in that never gets going (blocked network) must not leave the button stuck.
+  useEffect(() => {
+    if (!signingIn) return;
+    const t = setTimeout(() => { setSigningIn(null); setPending(null); }, 30_000);
+    return () => clearTimeout(t);
+  }, [signingIn]);
+  const warm = useCallback((intent?: boolean) => {
+    if (!PRIVY_APP_ID) return;
+    void import("./privy-bridge").catch(() => {});
+    if (intent) setWantPrivy(true);
+  }, []);
+  // Returning from Google with a session: the busy state is over.
+  useEffect(() => { if (privy.authenticated) setSigningIn(null); }, [privy.authenticated]);
 
   const privyWallet = useMemo<GiftWallet | null>(() => {
     if (!privy.authenticated || !privy.address) return null;
@@ -84,8 +106,10 @@ export function RecipientWalletProvider({ children }: { children: ReactNode }) {
     privyEnabled: Boolean(PRIVY_APP_ID),
     ready: !PRIVY_APP_ID || !wantPrivy || privy.ready,
     wallet: manual ?? privyWallet,
-    signInWithEmail: () => { setManual(null); setWantPrivy(true); setPending("email"); },
-    signInWithGoogle: () => { setManual(null); setWantPrivy(true); setPending("google"); },
+    signingIn,
+    warm,
+    signInWithEmail: () => { if (signingIn) return; setManual(null); setWantPrivy(true); setSigningIn("email"); setPending("email"); },
+    signInWithGoogle: () => { if (signingIn) return; setManual(null); setWantPrivy(true); setSigningIn("google"); setPending("google"); },
     useDeviceWallet,
     useAddress,
     downloadRecovery: () => {
@@ -99,7 +123,7 @@ export function RecipientWalletProvider({ children }: { children: ReactNode }) {
     },
     exportPrivyKey: () => (privy.exportKey ? privy.exportKey() : null),
     signOut: async () => { setManual(null); await privy.logout(); },
-  }), [privy, manual, privyWallet, useDeviceWallet, useAddress]);
+  }), [privy, manual, privyWallet, useDeviceWallet, useAddress, signingIn, warm]);
 
   return (
     <Ctx.Provider value={value}>
