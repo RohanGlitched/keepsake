@@ -26,13 +26,14 @@ export default function HeroStage({ passes, fiat, forLine }: { passes: StagePass
               <Pass {...p} fiat={fiat} strip scrub={false} label="" state="sealed" />
             </div>
           ))}
-          <div className="k-front">
-            <Pass {...front} fiat={fiat} autoplay delay={350} replayKey={key} forLine={forLine} />
+          <div className="k-front" role="button" tabIndex={0} aria-label="Replay the opening of this sample gift" style={{ cursor: "pointer" }} onClick={() => setKey((k) => k + 1)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setKey((k) => k + 1); } }}>
+            {/* Rendered opened on the server, so the real number is in the first frame; a tap plays the opening. */}
+            <Pass {...front} fiat={fiat} state="opened" replayKey={key} forLine={forLine} />
           </div>
         </div>
       </div>
       <div className="k-attrib">
-        <span>Sample gift, a year on</span>
+        <span>Sample gift, a year on. Tap the card to open it again.</span>
         <a href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">Data provided by Coingecko</a>
         <button type="button" className="k-linkbtn" onClick={() => setKey((k) => k + 1)}>Replay</button>
       </div>

@@ -16,7 +16,7 @@ No wallet and no key needed for any of these. Everything runs on Solana devnet w
 
 | # | Open | What to look for |
 |---|---|---|
-| 1 | [/time-machine](https://keepsake-seven-nu.vercel.app/time-machine): pick **Bitcoin**, **a year ago** | The same year in your currency and in dollars, with one sentence on why they differ. Real Coingecko history, no wallet. |
+| 1 | [/time-machine](https://keepsake-seven-nu.vercel.app/time-machine): it opens on the **S&P 500** in your currency, **a year ago** (try Bitcoin after) | The same year in your currency and in dollars, with one sentence on why they differ. Real Coingecko history, no wallet. |
 | 2 | [/g/sample](https://keepsake-seven-nu.vercel.app/g/sample): tap **Open your gift** | The value counting up in your own currency, "Is this safe?" listing what the issuer can do, and the receipt behind the token pick. |
 | 3 | [/send](https://keepsake-seven-nu.vercel.app/send): go through the five steps | A real devnet gift in about 3 seconds: a link, a printable card, Explorer links, and a receipt whose hash is stored on chain. |
 | 4 | [A wedding pot](https://keepsake-seven-nu.vercel.app/pot/priya-and-arjun-aegf) | Guests in five countries adding to one gift, each seeing it in their own currency. The sample guests were made by us. Chip-in and cancel-and-refund run on the escrow program. |

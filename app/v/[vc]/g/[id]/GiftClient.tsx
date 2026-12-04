@@ -81,6 +81,7 @@ function GiftInner({ view, viewerCountry, realToken, verdict, links, homes }: Pr
   const [hydrated, setHydrated] = useState(false);
   const [owner, setOwner] = useState<GiftWallet | null>(null);
   const keepRef = useRef<HTMLDivElement>(null);
+  const [sandbox, setSandbox] = useState<string | null>(null);
   const warm = rw.warm;
   const [now, setNow] = useState(() => Date.now());
   const h1Ref = useRef<HTMLHeadingElement>(null);
@@ -209,7 +210,7 @@ function GiftInner({ view, viewerCountry, realToken, verdict, links, homes }: Pr
   /** The main button. With sign-in on and no wallet yet, show the value first and ask how to keep it afterwards. */
   const openGift = () => {
     setErr(null);
-    if (v.sample) return openWith(null);
+    if (v.sample) { toStage(); setKeepPending(true); setPhase("opening"); return; }
     if (rw.wallet) return openWith(rw.wallet);
     if (state === "accepted" || !rw.privyEnabled) {
       try { openWith(rw.useDeviceWallet()); } catch (e) { setErr((e as Error).message); }
@@ -308,13 +309,25 @@ function GiftInner({ view, viewerCountry, realToken, verdict, links, homes }: Pr
   const unlockable = !(state === "cancelled" || state === "gone");
   const showNote = !!(from || note?.message) && state !== "cancelled";
   const revealed = phase === "opening" || phase === "opened";
-  const keepOpen = revealed && !v.sample && !proof && !wallet && !rw.wallet && rw.privyEnabled && keepPending && state !== "opened";
+  const keepOpen = revealed && keepPending && (v.sample ? !sandbox : !proof && !wallet && !rw.wallet && rw.privyEnabled && state !== "opened");
   const vaultHref = links.vault ?? links.program;
 
   const si = rw.signingIn;
   const warmIntent = { onPointerEnter: () => rw.warm(true), onFocus: () => rw.warm(true), onTouchStart: () => rw.warm(true) };
-  const keepCard = keepOpen ? (
+  const sample = (label: string) => { setSandbox(label); setKeepPending(false); };
+  const sandboxCard = keepOpen && v.sample ? (
     <div className="fl-card" ref={keepRef} aria-live="polite">
+      <span className="badge fl-sample-tag">Sample: no sign-in happens</span>
+      <h2 ref={signRef} tabIndex={-1} style={{ fontSize: 20 }}>Sign in to keep your gift</h2>
+      <p className="muted">This is what a person sees after the reveal. Try any choice: nothing is sent to Google, Privy or anyone else, and no wallet is made.</p>
+      <button className="btn btn-primary btn-block" onClick={() => sample("Google")}>Continue with Google</button>
+      <button className="btn btn-quiet btn-block" onClick={() => sample("email")}>Continue with email</button>
+      <button className="btn btn-quiet btn-block" onClick={() => sample("this phone")}>Keep it on this phone</button>
+      <span className="small muted">On a real gift, Google and email let you find it again from any phone; &quot;this phone&quot; keeps it in this browser and gives you a recovery file.</span>
+    </div>
+  ) : null;
+  const keepCard = sandboxCard ?? (keepOpen ? (
+    <div className="fl-card fl-keep" ref={keepRef} aria-live="polite">
       <h2 ref={signRef} tabIndex={-1} style={{ fontSize: 20 }}>Keep it</h2>
       <p className="muted">That is what your gift is worth. It is not yours yet: sign in so you can come back from any phone, or keep it on this phone only.</p>
       <button className="btn btn-primary btn-block" onClick={rw.signInWithGoogle} disabled={!!si} aria-busy={si === "google"} {...warmIntent}>
@@ -336,7 +349,7 @@ function GiftInner({ view, viewerCountry, realToken, verdict, links, homes }: Pr
         </div>
       </Details>
     </div>
-  ) : null;
+  ) : null);
 
   return (
     <section className="fl-page">
@@ -481,7 +494,7 @@ function GiftInner({ view, viewerCountry, realToken, verdict, links, homes }: Pr
                     <button className="btn btn-primary btn-block" onClick={retry} disabled={!!busy}>{busy ?? "Try again"}</button>
                   </div>
                 )}
-                <Opened v={v} proof={proof} wallet={mine} err={phase === "opened" ? err : null} retry={retry} busy={busy} rw={rw} since={since} from={from ?? null} quote={quote} country={country} realToken={realToken} ready={openedNow} keepSlot={keepCard} values={ptsV} note={note?.message ?? null} />
+                <Opened v={v} proof={proof} wallet={mine} err={phase === "opened" ? err : null} retry={retry} busy={busy} rw={rw} since={since} from={from ?? null} quote={quote} country={country} realToken={realToken} ready={openedNow} keepSlot={keepCard} sandbox={sandbox} values={ptsV} note={note?.message ?? null} />
               </>
             )}
 
@@ -556,7 +569,7 @@ function SafeBlock({ open: after, v, sealedUntil, realToken, verdict, issuer, ch
   );
 }
 
-function Opened({ v, proof, wallet, err, retry, busy, rw, since, from, quote, country, realToken, ready, keepSlot, values, note }: { v: GiftView; proof: string | null; wallet: GiftWallet | null; err: string | null; retry: () => void; busy: string | null; rw: RW; since: string; from: string | null; quote: ReturnType<typeof useGiftQuote>; country: string; realToken: Props["realToken"]; ready: boolean; keepSlot: React.ReactNode; values: number[]; note: string | null }) {
+function Opened({ v, proof, wallet, err, retry, busy, rw, since, from, quote, country, realToken, ready, keepSlot, sandbox, values, note }: { sandbox: string | null; v: GiftView; proof: string | null; wallet: GiftWallet | null; err: string | null; retry: () => void; busy: string | null; rw: RW; since: string; from: string | null; quote: ReturnType<typeof useGiftQuote>; country: string; realToken: Props["realToken"]; ready: boolean; keepSlot: React.ReactNode; values: number[]; note: string | null }) {
   const fiat = v.fiat;
   const w = fiatWord(fiatName(fiat));
   const pending = !v.sample && !proof && !err && !keepSlot;
@@ -578,6 +591,7 @@ function Opened({ v, proof, wallet, err, retry, busy, rw, since, from, quote, co
       <p className="attr">Prices and history: <a href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">Data provided by Coingecko</a>. Touch the line on the pass to read any day.</p>
 
       {keepSlot}
+      {v.sample && sandbox && <p className="fl-note" role="status"><span><strong>Sample: no sign-in happened.</strong> You chose &quot;{sandbox}&quot;. On a real gift this is where it moves into your wallet and you see the transaction.</span></p>}
       <div className="stack fl-result" style={wasKeeping.current && !err ? { gap: 16, minHeight: wallet && wallet.kind === "device" ? 230 : 96 } : { gap: 16 }}>
       {pending && <p className="muted" role="status">Moving it into your wallet…</p>}
       {err && !v.sample && (
@@ -649,7 +663,7 @@ function RecoveryCard({ rw, kind }: { rw: RW; kind: GiftWallet["kind"] }) {
 function StatusNote({ title, text, link, details }: { title: string; text: string; link?: { href: string; label: string }; details?: string }) {
   return (
     <div className="fl-card fl-status">
-      <h3>{title}</h3>
+      <h2 style={{ fontSize: 20 }}>{title}</h2>
       <p className="muted">{text}</p>
       {link && <Link className="btn btn-primary" href={link.href}>{link.label}</Link>}
       {details && <a className="small" href={explorerAddr(details)} target="_blank" rel="noreferrer">See the vault on Solana</a>}

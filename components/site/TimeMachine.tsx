@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import Pass, { type PassAsset } from "@/components/Pass";
 import { FIATS, fiatName, formatFiat, formatPct } from "@/lib/fiat";
+import ChoiceSheet from "@/components/flows/ChoiceSheet";
 import { TM_ASSETS, indexFor, niceAmount, specOf, tmCompute, type TmSeries } from "@/lib/tm";
 
 const DAY = 86_400_000;
@@ -83,9 +84,7 @@ export default function TimeMachine({ initial, asOf, head }: { initial: TmSeries
         <div className="k-tm-row">
           <label className="field">
             <span className="k-tm-label">In which currency</span>
-            <select className="select" value={cur} onChange={(e) => load(asset, e.target.value, r.startMs)} aria-label="Currency">
-              {FIATS.map((f) => <option key={f.code} value={f.code}>{f.name} ({f.code.toUpperCase()})</option>)}
-            </select>
+            <ChoiceSheet title="In which currency" search="Search 73 currencies" value={cur} onChange={(c) => load(asset, c, r.startMs)} items={FIATS.map((f) => ({ code: f.code, label: f.name, sub: f.code.toUpperCase() }))} />
           </label>
           <label className="field">
             <span className="k-tm-label">How much, in {name}</span>

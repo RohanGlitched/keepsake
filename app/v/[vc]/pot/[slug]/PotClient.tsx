@@ -226,7 +226,7 @@ export default function PotClient(p: { head: Head; slug: string; gift: string; o
           </div>
           <IssuerNote issuer={p.issuer} />
           <button className="btn btn-primary btn-lg btn-block" onClick={chipPractice} disabled={!!busy}>{busy ?? `Chip in ${local(usd)}`}</button>
-          <p className="small fl-faint">{PRACTICE_LINE} You are chipping in practice money, and it shows on the wall like a real one.</p>
+          <p className="small fl-faint">{PRACTICE_LINE} You are chipping in practice money, and it shows on the wall like a real one. No fee is charged here; the real version would add a 1% fee (at least $0.25), as on the pricing page.</p>
           {fresh && <p className="fl-note" role="status"><span><strong>Thank you{name.trim() ? `, ${name.trim()}` : ""}. It is on the wall.</strong>{fresh === "pending" ? " Writing it to the Solana test network…" : <> <a href={explorerTx(fresh)} target="_blank" rel="noreferrer">See it on the Solana test network</a></>}</span></p>}
           {err && <div className="fl-error" role="alert"><p>{err}</p></div>}
           <Details title="How a guest pays for real">

@@ -6,6 +6,7 @@ import { claimKeypair, newSeed, seedToFragment } from "@/lib/crypto/claim-key";
 import { sealNote } from "@/lib/crypto/seal";
 import { post } from "@/lib/client";
 import { fiatName, formatFiat } from "@/lib/fiat";
+import Pass, { assetForBasket } from "@/components/Pass";
 import SharePanel from "@/components/flows/SharePanel";
 import Details from "@/components/flows/Details";
 import CapabilityBanner from "@/components/flows/CapabilityBanner";
@@ -14,7 +15,7 @@ import "@/components/flows/flows.css";
 type B = { id: string; plain: string; short: string };
 type Made = { link: string; qr: string; ms: number; proof: string; vault: string; chosen: string | null; swappedTo: string | null };
 
-export default function TryFlow({ baskets, fiat, country, rate }: { baskets: B[]; fiat: string; country: string; rate: number | null }) {
+export default function TryFlow({ baskets, fiat, country, rate, lines }: { baskets: B[]; fiat: string; country: string; rate: number | null; lines?: Record<string, { values: number[]; times: number[] }> }) {
   const [basket, setBasket] = useState(baskets[0]?.id ?? "sp500");
   const [usd, setUsd] = useState(10);
   const [name, setName] = useState("");
@@ -55,7 +56,17 @@ export default function TryFlow({ baskets, fiat, country, rate }: { baskets: B[]
   const amounts = [5, 10, 25];
   const step = !made ? 1 : opened ? 3 : 2;
 
+  const ln = lines?.[basket];
+  const bk = baskets.find((b) => b.id === basket);
+  const local = Math.round(usd * (rate ?? 1));
+  const preview = ln && ln.values.length > 4 ? (
+    <aside className="pg-visual" aria-label="Preview of the gift you are making">
+      <Pass key={basket} asset={assetForBasket(basket)} name={bk ? bk.short.replace(/^the /i, "").replace(/^./, (c) => c.toUpperCase()) : undefined} pill="Preview" values={ln.values} times={ln.times} fiat={fiat} given={local} amountText={formatFiat(local, fiat, { whole: true })} chip="Practice" forLine={`For ${name.trim() || "Maya"}, from you`} scrub={false} />
+      <span className="cap">Your friend opens a card like this: the real price line for the last year, in their own currency. It changes as you choose.</span>
+    </aside>
+  ) : null;
   return (
+    <>
     <div className="fl-narrow" style={{ maxWidth: "none" }}>
       <div className="fl-head">
         <h1>Try it without a wallet</h1>
@@ -109,5 +120,7 @@ export default function TryFlow({ baskets, fiat, country, rate }: { baskets: B[]
         </div>
       )}
     </div>
+    {preview}
+    </>
   );
 }

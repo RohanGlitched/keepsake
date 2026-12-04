@@ -10,6 +10,7 @@ import { OCCASIONS, occasionById, PLAIN, PRACTICE_LINE, fiatWord } from "@/compo
 import { PassLine, MiniLine, usePriceLine } from "@/components/flows/PriceLine";
 import { PRACTICE } from "@/lib/catalogue";
 import { STEP_LABELS, STEP_ORDER, wrapGift, type Step, type Wrapped } from "@/components/flows/wrapGift";
+import ChoiceSheet from "@/components/flows/ChoiceSheet";
 import SharePanel from "@/components/flows/SharePanel";
 import Details from "@/components/flows/Details";
 import IssuerNote from "@/components/flows/IssuerNote";
@@ -155,6 +156,7 @@ export default function SendFlow({ baskets, fiat, country, rate, initialBasket, 
   );
   const rail = (
     <aside className="fl-rail" aria-label="Gift summary">
+      {amountOk ? (
       <div className={`pass ${ASSET_META[asset].fin}`} role="img" aria-label={`Preview of the gift pass for ${who}`}>
         <div className="pass-top">
           <span className="pass-brand"><i><MarkGlyph /></i>{ASSET_META[asset].name}</span>
@@ -169,6 +171,9 @@ export default function SendFlow({ baskets, fiat, country, rate, initialBasket, 
           <div className="pass-side">{seal && unlockTs > 0 ? <>Opens<small>{new Date(unlockTs * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })}</small></> : <>{occasion ? occ.label : "Practice"}</>}</div>
         </div>
       </div>
+      ) : (
+        <div className="fl-card"><p className="muted">Pick an amount and a preview of the gift pass appears here.</p></div>
+      )}
       <p className="small muted fl-line-cap">{line ? `${b.family === "gold" ? "Gold" : b.short.charAt(0).toUpperCase() + b.short.slice(1)} over the ${yearLine ? "last 12 months" : "last 30 days"}, in ${fiatWord(fiatName(fiat)).many}. The price of one ${b.family === "gold" ? "ounce" : b.family === "stock" ? "share" : b.family === "bitcoin" ? "coin" : "unit"}, not of your gift.` : "Loading the price line."}</p>
       <div className="fl-card">
         <h2 style={{ fontSize: 18 }}>What you pay</h2>
@@ -183,7 +188,7 @@ export default function SendFlow({ baskets, fiat, country, rate, initialBasket, 
           <p className="small fl-faint">{amountOk ? "Getting a live price…" : "Choose an amount to see the cost."}</p>
         )}
         {quote && (
-          <details className="fl-fees">
+          <details className="fl-fees details-fold">
             <summary>What the fees are</summary>
             <p className="small fl-faint">Keepsake fee: 1% of the gift, at least 25¢ ({formatFiat(quote.fees.feeUsd * (rate ?? 1), fiat)}). Network delivery: a fixed 25¢ ({formatFiat(quote.fees.postageUsd * (rate ?? 1), fiat)}), which pays for moving the gift on Solana.</p>
           </details>
@@ -192,7 +197,7 @@ export default function SendFlow({ baskets, fiat, country, rate, initialBasket, 
       </div>
       {quote?.line && (
         <div className="fl-card">
-          <p className="small"><strong>How we picked it.</strong> {quote.line}</p>
+          <p className="small"><strong>How we picked it.</strong> {quote.chosen ? `We chose ${quote.chosen} because, of the tokens that follow this asset on Solana, it tracks the real price most closely and trades deepest.` : quote.line}</p>
           <Details>
             {quote.chosen && <p className="small">Token used: {quote.chosen}. Several tokens follow the same asset on Solana; we pick the one with the tightest price and deepest trading.</p>}
             {quote.tokenAmount != null && <p className="small">About {formatTokenAmount(quote.tokenAmount)} {quote.chosen} at today&apos;s live price.</p>}
@@ -256,9 +261,7 @@ export default function SendFlow({ baskets, fiat, country, rate, initialBasket, 
               </div>
               <div className="field">
                 <label htmlFor="rc">{name.trim() ? `Which country does ${name.trim()} live in?` : "Which country do they live in?"}</label>
-                <select id="rc" className="select" value={rc} onChange={(e) => setRc(e.target.value)}>
-                  {countries.map((c) => <option key={c.code} value={c.code}>{c.name} ({fiatName(fiatForCountry(c.code))})</option>)}
-                </select>
+                <ChoiceSheet id="rc" title="Which country?" search="Search countries" value={rc} onChange={setRc} items={countries.map((c) => ({ code: c.code, label: c.name, sub: fiatName(fiatForCountry(c.code)) }))} />
                 <span className="hint">We ask because some countries cannot hold some gifts, and because it sets the currency {who === "them" ? "they" : name.trim()} see first.</span>
                 <span className="hint" role="status">If {they} {name.trim() ? "opens" : "open"} it in {countryName(rc)}, the gift shows in {fiatWord(fiatName(rfiat)).many}. {name.trim() ? name.trim() : "They"} can switch currency on the gift page.</span>
               </div>

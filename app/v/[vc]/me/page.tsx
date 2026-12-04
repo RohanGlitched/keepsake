@@ -17,7 +17,7 @@ export default async function MePage({ params }: { params: Promise<{ vc: string 
       </section>
       <section className="section" style={{ paddingTop: 28 }}>
         <div className="col">
-          <MeClient fiat={fiat} />
+          <div style={{ minHeight: 420 }}><MeClient fiat={fiat} /></div>
         </div>
       </section>
       <section className="section">
