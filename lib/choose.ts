@@ -156,7 +156,7 @@ export async function chooseDetailed(basketId: string, amountUsd: number, countr
     return { status: "data-unavailable", message: "Coingecko didn't answer, so there is no live pick right now. Try again in a minute." };
   }
   const noSwap = b.candidates.every((c) => c.mint === USDC_MINT);
-  const d = decide(facts, ref.refUsd, { noSwap, amountUsd: amt, spreadPct: ref.spreadPct });
+  const d = decide(facts, ref.refUsd, { noSwap, amountUsd: amt, spreadPct: ref.spreadPct, refThin: ref.thin && b.family !== "cash" && b.family !== "bitcoin" });
   const receipt: Receipt = {
     v: 2,
     basket: b.id,
@@ -174,7 +174,7 @@ export async function chooseDetailed(basketId: string, amountUsd: number, countr
     depthFloorUsd: d.depthFloorUsd,
     rule: d.rule,
     chosen: d.chosen?.symbol ?? null,
-    line: oneLine(d, amt, b.short) + (ref.thin && !ref.singleSource ? " Too few independent sources for the reference, so the cost figure is only indicative." : ""),
+    line: oneLine(d, amt, b.short),
     rows: d.rows,
     endpoints: ENDPOINTS,
   };

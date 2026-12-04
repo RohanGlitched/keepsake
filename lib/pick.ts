@@ -51,6 +51,8 @@ export type Decision = {
   capSymbol: string | null;
   /** How far apart the reference sources are, percent (0 for a single source). A cost inside it is not a real discount or premium. */
   spreadPct?: number;
+  /** The reference rests on fewer liquid independent sources than we want: the cost is only a rough guide. */
+  refThin?: boolean;
 };
 
 export const MIN_DEPTH_USD = 2_500;
@@ -70,7 +72,7 @@ export const RULE =
   "within 2% of the price than 20 times the gift (at least $2,500), a price impact over 1%, or a cost more than 1% over the reference price. " +
   "The reference is built only from sources that are not candidates (the registry's all-issuers price is shown as a cross-check, not used). Pick the lowest cost; within 0.05%, the deeper Solana market wins, then more holders.";
 
-export function decide(facts: Facts[], refUsd: number | null, opts: { noSwap?: boolean; amountUsd?: number; spreadPct?: number } = {}): Decision {
+export function decide(facts: Facts[], refUsd: number | null, opts: { noSwap?: boolean; amountUsd?: number; spreadPct?: number; refThin?: boolean } = {}): Decision {
   const floor = depthFloor(opts.amountUsd ?? 25);
   const rows: Row[] = facts.map((f) => {
     const cost = !opts.noSwap && f.fillUsd != null && refUsd ? (f.fillUsd / refUsd - 1) * 100 : null;
@@ -106,7 +108,7 @@ export function decide(facts: Facts[], refUsd: number | null, opts: { noSwap?: b
   // No dead end: if the only thing wrong is thin depth, say how big a gift would work right now.
   const thin = rows.filter((r) => r.excluded?.startsWith("Thin pool: ") && r.depthUsd != null && r.depthUsd >= MIN_DEPTH_USD).sort((a, b) => (b.depthUsd ?? 0) - (a.depthUsd ?? 0))[0];
   const capUsd = !ok.length && thin ? Math.floor((thin.depthUsd ?? 0) / DEPTH_MULT) : null;
-  return { chosen: ok[0] ?? null, rows, refUsd, rule: RULE, depthFloorUsd: floor, tied, spreadPct: opts.spreadPct ?? 0, capUsd: capUsd && capUsd >= 5 ? capUsd : null, capSymbol: capUsd && capUsd >= 5 ? thin!.symbol : null };
+  return { chosen: ok[0] ?? null, rows, refUsd, rule: RULE, depthFloorUsd: floor, tied, spreadPct: opts.spreadPct ?? 0, refThin: opts.refThin ?? false, capUsd: capUsd && capUsd >= 5 ? capUsd : null, capSymbol: capUsd && capUsd >= 5 ? thin!.symbol : null };
 }
 
 export const money = (v: number) =>
@@ -124,7 +126,7 @@ export function oneLine(d: Decision, amountUsd: number, short: string): string {
   const p = c.costVsRefPct;
   // A cost smaller than the spread between the reference sources is noise in the yardstick, not a discount or a premium.
   const spread = d.spreadPct ?? 0;
-  const costWord = Math.abs(p) < 0.01 ? "right at the reference price" : spread > 0 && Math.abs(p) <= spread ? `in line with the reference sources (they differ by ${spread.toFixed(2)}% among themselves)` : `${Math.abs(p).toFixed(2)}% ${p < 0 ? "under" : "over"} the reference price`;
+  const costWord = Math.abs(p) < 0.01 ? "right at the reference price" : d.refThin && spread === 0 ? `about ${Math.abs(p).toFixed(1)}% ${p < 0 ? "under" : "over"} the reference price, which rests on too few independent sources to be exact` : spread > 0 && Math.abs(p) <= spread ? `in line with the reference sources (they differ by ${spread.toFixed(2)}% among themselves)` : `${Math.abs(p).toFixed(2)}% ${p < 0 ? "under" : "over"} the reference price`;
   const many = d.rows.filter((r) => !r.excluded).length > 1;
   let s = `${many ? "Best of the tokens that passed" : "Only token that passed"}: ${c.symbol}. ${amt} of it trades ${costWord}`;
   if (c.depthUsd) s += `, and ${money(c.depthUsd)} can trade within 2% of the price on Solana`;
