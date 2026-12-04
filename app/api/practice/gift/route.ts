@@ -45,7 +45,8 @@ export async function POST(req: Request) {
   const chosenRow = pick.receipt.rows.find((r) => r.symbol === pick.receipt.chosen);
   if (chosenRow) {
     const g = await guard(chosenRow.mint).catch(() => null);
-    if (!g || g.verdict !== "real") return fail(g ? `We stopped this gift: ${g.headline}. Nothing was wrapped.` : "We couldn't check the token against Coingecko right now, so nothing was wrapped. Try again in a minute.", g ? 422 : 503);
+    if (!g || !g.checked) return fail("We couldn't check the token against Coingecko right now (no answer, or too many requests), so nothing was wrapped. Try again in a minute.", 503);
+    if (g.verdict !== "real") return fail(`We stopped this gift: ${g.headline}. Nothing was wrapped.`, 422);
   }
   const pricedAs = pick.receipt.rows.find((r) => r.symbol === pick.receipt.chosen)?.cgId ?? p.mirrors;
   const priceUsd = priceIn(book, pricedAs, "usd");
@@ -66,13 +67,19 @@ export async function POST(req: Request) {
     if (!acc) return fail("The gift wasn't found on chain after sending. Check the proof link.", 500);
     const note = b.note && typeof b.note.iv === "string" && typeof b.note.ct === "string" && b.note.ct.length < 20_000 ? b.note : null;
     const meta: GiftMeta = {
-      address: built.gift, cluster: CLUSTER, kind: "single", basket: eff.id, symbol: pick.receipt.chosen ?? p.symbol, mint: acc.mint, program: acc.tokenProgram,
+      address: built.gift, cluster: CLUSTER, kind: "single", basket: eff.id, symbol: p.symbol, mint: acc.mint, program: acc.tokenProgram,
       decimals: p.decimals, mirrors: pricedAs, amountRaw: acc.totalIn, usdAtGift: usd, createdTs: acc.createdTs || now, unlockTs: acc.unlockTs, sender: acc.sender,
       recipientCountry: country, occasion: (b.occasion || "just-because").slice(0, 24), design: Math.max(0, Math.min(2, Number(b.design) || 0)), protected: Boolean(b.protected),
       note, receiptHash: pick.hash, createSig: sig, practice: true,
+      // The vault holds the practice token (`symbol`, `mint`); this is the real token it stands in for and is priced as.
+      pricedAs: chosenRow ? { symbol: chosenRow.symbol, name: chosenRow.name, mint: chosenRow.mint, cgId: chosenRow.cgId } : undefined,
     };
     await store.putGift(meta);
-    return ok({ gift: built.gift, signature: sig, proof: explorer("tx", sig), vault: explorer("address", built.gift), practice: p.symbol, chosen: pick.receipt.chosen, swappedTo: el.swapTo ?? null });
+    return ok({
+      gift: built.gift, signature: sig, proof: explorer("tx", sig), vault: explorer("address", built.gift),
+      // `practice`: the devnet token in the vault (pSPY). `chosen`: the real token the pick named and the gift is priced as (SPYx).
+      practice: p.symbol, practiceMint: acc.mint, chosen: pick.receipt.chosen, chosenMint: chosenRow?.mint ?? null, chosenName: chosenRow?.name ?? null, swappedTo: el.swapTo ?? null,
+    });
   } catch (e) {
     return fail(e instanceof Error ? e.message : "Couldn't make the practice gift", 500);
   }

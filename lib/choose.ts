@@ -7,7 +7,7 @@ import { referenceFor, solanaDepth, type Reference } from "./cgdata";
 import { quoteUsdcTo } from "./jup";
 import { readMints } from "./rpc";
 import { rawToUi } from "./amount";
-import { decide, oneLine, type Decision, type Facts } from "./pick";
+import { decide, oneLine, RULE, type Decision, type Facts } from "./pick";
 import { cacheGet, cacheSet } from "./cache";
 import { fixturesOn } from "./cgfixtures";
 import { store } from "./store";
@@ -114,6 +114,19 @@ async function gather(b: Basket, amountUsd: number, country: string): Promise<{ 
   }
   const anyCoingecko = facts.some((f) => f.cgUsd != null) || (rwa?.data != null);
   return { facts, ref, anyCoingecko };
+}
+
+/** When the current rule text (lib/pick.ts RULE) replaced the earlier ones. Receipts are immutable, so older ones are labelled, not rewritten. */
+export const RULE_RETIRED_ON = "2026-12-03";
+
+/**
+ * Which rule a stored receipt was made under. `rule: "retired"` (with `retiredOn`) means it was written under an earlier rule
+ * (for example "50 times the gift" and the registry's all-issuers price inside the median), so it must not be read next to the
+ * current method text. The hash on chain still matches it; only the rule it records is no longer the one in force.
+ */
+export function receiptRuleStatus(r: Pick<Receipt, "v" | "rule">): { rule: "current" } | { rule: "retired"; retiredOn: string; note: string } {
+  if (r.v === 2 && r.rule === RULE) return { rule: "current" };
+  return { rule: "retired", retiredOn: RULE_RETIRED_ON, note: `Written under an earlier rule, retired on ${RULE_RETIRED_ON}. The receipt is unchanged and its hash still matches; the rule in force now is on /docs/method.` };
 }
 
 export function receiptHash(r: Receipt) {

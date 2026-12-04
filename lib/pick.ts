@@ -36,7 +36,12 @@ export type Facts = {
   multiplier: number;
 };
 
-export type Row = Facts & { costVsRefPct: number | null; excluded: string | null };
+export type Row = Facts & {
+  costVsRefPct: number | null;
+  /** The candidate's OWN Coingecko price against the reference, percent: the yardstick offset, visible beside the Jupiter fill. */
+  cgVsRefPct?: number | null;
+  excluded: string | null;
+};
 export type Decision = {
   chosen: Row | null; rows: Row[]; refUsd: number | null; rule: string; depthFloorUsd: number;
   /** The top two are closer on cost than the reference sources are to each other, so price did not decide it. */
@@ -44,6 +49,8 @@ export type Decision = {
   /** When nothing passes only because Solana depth is too thin for this size: the gift size (USD) the best token could take now. */
   capUsd: number | null;
   capSymbol: string | null;
+  /** How far apart the reference sources are, percent (0 for a single source). A cost inside it is not a real discount or premium. */
+  spreadPct?: number;
 };
 
 export const MIN_DEPTH_USD = 2_500;
@@ -81,7 +88,7 @@ export function decide(facts: Facts[], refUsd: number | null, opts: { noSwap?: b
       excluded = f.depthUsd == null ? "No depth data, so it is left out" : f.depthVenues ? `Thin pool: ${money(f.depthUsd)} of depth within 2% on Solana, under the ${money(floor)} needed` : "No Solana market data: Coingecko's tickers show no Solana pool for it, so its depth can't be measured";
     else if (!opts.noSwap && f.impactPct != null && f.impactPct > MAX_IMPACT_PCT) excluded = `Moves the price ${f.impactPct.toFixed(1)}% at this amount`;
     else if (cost != null && cost > MAX_COST_PCT) excluded = `Costs more than ${MAX_COST_PCT}% over the reference price`;
-    return { ...f, costVsRefPct: cost, excluded };
+    return { ...f, costVsRefPct: cost, cgVsRefPct: f.cgUsd != null && refUsd ? (f.cgUsd / refUsd - 1) * 100 : null, excluded };
   });
   const ok = rows.filter((r) => !r.excluded);
   // Two tokens whose costs differ by less than the reference sources differ from each other are a tie on price.
@@ -99,7 +106,7 @@ export function decide(facts: Facts[], refUsd: number | null, opts: { noSwap?: b
   // No dead end: if the only thing wrong is thin depth, say how big a gift would work right now.
   const thin = rows.filter((r) => r.excluded?.startsWith("Thin pool: ") && r.depthUsd != null && r.depthUsd >= MIN_DEPTH_USD).sort((a, b) => (b.depthUsd ?? 0) - (a.depthUsd ?? 0))[0];
   const capUsd = !ok.length && thin ? Math.floor((thin.depthUsd ?? 0) / DEPTH_MULT) : null;
-  return { chosen: ok[0] ?? null, rows, refUsd, rule: RULE, depthFloorUsd: floor, tied, capUsd: capUsd && capUsd >= 5 ? capUsd : null, capSymbol: capUsd && capUsd >= 5 ? thin!.symbol : null };
+  return { chosen: ok[0] ?? null, rows, refUsd, rule: RULE, depthFloorUsd: floor, tied, spreadPct: opts.spreadPct ?? 0, capUsd: capUsd && capUsd >= 5 ? capUsd : null, capSymbol: capUsd && capUsd >= 5 ? thin!.symbol : null };
 }
 
 export const money = (v: number) =>
@@ -115,7 +122,9 @@ export function oneLine(d: Decision, amountUsd: number, short: string): string {
   const amt = `$${amountUsd % 1 === 0 ? amountUsd : amountUsd.toFixed(2)}`;
   if (c.costVsRefPct == null) return `${amt} stays ${c.symbol} one for one, with no swap.`;
   const p = c.costVsRefPct;
-  const costWord = Math.abs(p) < 0.01 ? "right at the reference price" : `${Math.abs(p).toFixed(2)}% ${p < 0 ? "under" : "over"} the reference price`;
+  // A cost smaller than the spread between the reference sources is noise in the yardstick, not a discount or a premium.
+  const spread = d.spreadPct ?? 0;
+  const costWord = Math.abs(p) < 0.01 ? "right at the reference price" : spread > 0 && Math.abs(p) <= spread ? `in line with the reference sources (they differ by ${spread.toFixed(2)}% among themselves)` : `${Math.abs(p).toFixed(2)}% ${p < 0 ? "under" : "over"} the reference price`;
   const many = d.rows.filter((r) => !r.excluded).length > 1;
   let s = `${many ? "Best of the tokens that passed" : "Only token that passed"}: ${c.symbol}. ${amt} of it trades ${costWord}`;
   if (c.depthUsd) s += `, and ${money(c.depthUsd)} can trade within 2% of the price on Solana`;

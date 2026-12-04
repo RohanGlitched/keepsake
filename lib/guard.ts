@@ -2,7 +2,7 @@ import "server-only";
 import { Connection, PublicKey } from "@solana/web3.js";
 import { allCandidates, candidateByMint, practiceByMint } from "./catalogue";
 import { getTokenInfo } from "./market";
-import { cgSafe, TTL } from "./cg";
+import { cgSafe, cgUnanswered, TTL, type CgErrorKind } from "./cg";
 import { mainnetConn, parseMint, type MintState } from "./rpc";
 
 // Fake-token guard (SPEC 5.5). Identity comes from Coingecko: the coin that Coingecko lists at this exact
@@ -14,6 +14,12 @@ import { mainnetConn, parseMint, type MintState } from "./rpc";
 export type Verdict = {
   mint: string;
   verdict: "real" | "practice" | "unknown" | "invalid";
+  /**
+   * False when Coingecko did not answer (no key, rate limited, budget used up, an error), so nothing was checked and nothing is claimed
+   * about the token. `reason` says why. The headline then starts "Not checked", never "Not a known token".
+   */
+  checked: boolean;
+  reason?: CgErrorKind;
   headline: string;
   detail: string[];
   /** Which sources actually answered, so a verdict can be audited. */
@@ -58,7 +64,7 @@ export async function guard(mint: string): Promise<Verdict> {
   const pr = practiceByMint(mint);
   if (pr) {
     return {
-      mint, verdict: "practice",
+      mint, verdict: "practice", checked: true,
       headline: `Practice token: ${pr[1].symbol}, a devnet stand-in for ${pr[1].mirrors}`,
       detail: ["Keepsake made this token on Solana devnet for practice gifts. It has no market value. It carries the same issuer powers as the real token it mirrors."],
       sources: { coingecko: false, geckoterminal: false, solanaRpc: false },
@@ -71,6 +77,9 @@ export async function guard(mint: string): Promise<Verdict> {
     readMint(mint),
   ]);
   const coin = listing.data;
+  // "Not found" is an answer (Coingecko has no such listing). A missing key, a 429, a spent budget or an outage is NOT an answer.
+  const noAnswer = cgUnanswered(listing.error) || cgUnanswered(info.error);
+  const why = (cgUnanswered(listing.error) ? listing.error : info.error) as CgErrorKind | undefined;
   const st = chain.state;
   const known = candidateByMint(mint);
   const sources = { coingecko: Boolean(coin) || Boolean(info.data), geckoterminal: Boolean(info.data), solanaRpc: chain.ok };
@@ -108,10 +117,31 @@ export async function guard(mint: string): Promise<Verdict> {
   // 1. Not a token at all: Solana says so (or has no such account) and nobody lists it.
   if (!coin && !info.data) {
     if (chain.ok && !st) {
-      return { mint, verdict: "invalid", headline: "Not a token mint on Solana", detail: ["Solana has no token mint at this address, and Coingecko and GeckoTerminal don't know it."], sources, facts };
+      return { mint, verdict: "invalid", checked: true, headline: "Not a token mint on Solana", detail: ["Solana has no token mint at this address, and Coingecko and GeckoTerminal don't know it."], sources, facts };
+    }
+    // Coingecko did not answer: say so. A real token (USDC, with no key) must never be called "not a known token".
+    if (noAnswer) {
+      const reasonText: Record<CgErrorKind, string> = {
+        "key-missing": "no Coingecko key is set on this server",
+        rate: "Coingecko is rate limiting this server right now",
+        budget: "this month's Coingecko call budget is used up",
+        "not-found": "Coingecko answered no",
+        "bad-request": "Coingecko rejected the lookup",
+        unavailable: "Coingecko did not answer",
+      };
+      return {
+        mint, verdict: "unknown", checked: false, reason: why,
+        headline: `Not checked: ${reasonText[why ?? "unavailable"]} (no key, rate limited or budget), so nothing is claimed about this address`,
+        detail: [
+          "The token was not looked up, so this says nothing for or against it. It is not the same as \"not a known token\".",
+          st ? "It is a token mint on Solana." : "Solana couldn't be reached just now to say what the address is.",
+          "Keepsake would never put an unchecked token in a gift.",
+        ],
+        sources, facts,
+      };
     }
     return {
-      mint, verdict: "unknown",
+      mint, verdict: "unknown", checked: true,
       headline: "Not a known token: Coingecko has no listing for this address",
       detail: [
         st ? "It is a token mint on Solana, but Coingecko and GeckoTerminal have no market data for it." : "Coingecko has no listing for it, and Solana couldn't be reached just now to say what the address is. Treat it as unverified.",
@@ -135,7 +165,7 @@ export async function guard(mint: string): Promise<Verdict> {
     ];
     if (powerLine) lines.push(powerLine);
     return {
-      mint, verdict: "real",
+      mint, verdict: "real", checked: true,
       headline: `Matches Coingecko's listing: ${name ?? "this token"}${symbol && symbol.toLowerCase() !== (name ?? "").toLowerCase() ? ` (${symbol})` : ""}${facts.issuer ? ` by ${facts.issuer}` : ""}, the address Coingecko lists for it`,
       detail: lines,
       sources, facts,
@@ -146,7 +176,9 @@ export async function guard(mint: string): Promise<Verdict> {
   const lookalike = symbol && KNOWN_SYMBOLS.has(symbol.toUpperCase()) && !listedHere;
   const detail = [
     info.data || coin ? `It calls itself "${name}" (${symbol}), but a name costs nothing to copy.` : "There is little market data for it.",
-    cgId
+    cgUnanswered(listing.error)
+      ? "Coingecko's contract listing did not answer just now, so its identity is not checked."
+      : cgId
       ? listedHere
         ? `Coingecko lists ${cgId} at this address, but it isn't a tokenized asset, a stablecoin or a ranked coin, so we don't vouch for it.`
         : `Its Coingecko listing (${cgId}) does not carry this address.`
@@ -156,8 +188,8 @@ export async function guard(mint: string): Promise<Verdict> {
   if (powerLine) detail.push(powerLine);
   detail.push("Keepsake would never put this in a gift.");
   return {
-    mint, verdict: "unknown",
-    headline: lookalike ? `Look-alike: it uses the name ${symbol}, but this isn't the address Coingecko lists for ${symbol}` : "Not a token we can vouch for: Coingecko doesn't list it as a known asset",
+    mint, verdict: "unknown", checked: !cgUnanswered(listing.error), reason: cgUnanswered(listing.error) ? listing.error : undefined,
+    headline: cgUnanswered(listing.error) ? "Not checked: Coingecko's listing for this address did not answer, so nothing is claimed about it" : lookalike ? `Look-alike: it uses the name ${symbol}, but this isn't the address Coingecko lists for ${symbol}` : "Not a token we can vouch for: Coingecko doesn't list it as a known asset",
     detail, sources, facts,
   };
 }

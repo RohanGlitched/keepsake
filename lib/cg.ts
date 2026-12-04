@@ -46,7 +46,15 @@ function release() {
   waiters.shift()?.();
 }
 
-export type CgResult<T> = { data: T; fetchedAt: number; stale: boolean };
+export type CgResult<T> = { data: T; fetchedAt: number; stale: boolean; error?: CgErrorKind };
+
+/** Why a Coingecko read gave nothing: "not-found" is an answer (Coingecko has no such thing); the rest mean we did not get one. */
+export type CgErrorKind = "key-missing" | "rate" | "budget" | "not-found" | "bad-request" | "unavailable";
+export class CgError extends Error {
+  constructor(public kind: CgErrorKind, message: string) { super(message); }
+}
+/** Reads that returned nothing because Coingecko did not answer (as opposed to answering "no such thing"). */
+export const cgUnanswered = (e?: CgErrorKind) => e != null && e !== "not-found";
 
 type Meta = { month: string; calls: number; byEndpoint: Record<string, { calls: number; last: number }> };
 const META_FILE = "cg-meta.json";
@@ -107,7 +115,7 @@ async function checkBudget() {
     const m = await cgMetaShared().catch(() => cgMeta());
     budgetSeen = { at: Date.now(), calls: m.calls };
   }
-  if (budgetSeen.calls >= MONTHLY_BUDGET) throw new Error(`Coingecko monthly budget of ${MONTHLY_BUDGET} calls reached`);
+  if (budgetSeen.calls >= MONTHLY_BUDGET) throw new CgError("budget", `Coingecko monthly budget of ${MONTHLY_BUDGET} calls reached`);
 }
 
 async function fetchOnce(p: string): Promise<unknown> {
@@ -137,7 +145,7 @@ async function fetchOnce(p: string): Promise<unknown> {
       delay *= 2;
       continue;
     }
-    throw new Error(`Coingecko ${res.status} on ${family(p)}`);
+    throw new CgError(res.status === 404 ? "not-found" : res.status === 429 ? "rate" : res.status === 400 ? "bad-request" : "unavailable", `Coingecko ${res.status} on ${family(p)}`);
   }
 }
 
@@ -153,7 +161,7 @@ export async function cg<T>(p: string, ttlSec: number): Promise<CgResult<T>> {
   if (hit && Date.now() - hit.fetchedAt < ttlSec * 1000) return { data: hit.data, fetchedAt: hit.fetchedAt, stale: false };
   if (!KEY) {
     if (hit) return { data: hit.data, fetchedAt: hit.fetchedAt, stale: true };
-    throw new Error("COINGECKO_API_KEY is not set");
+    throw new CgError("key-missing", "COINGECKO_API_KEY is not set");
   }
   const running = pending.get(p) as Promise<CgResult<T>> | undefined;
   if (running) return running;
@@ -178,8 +186,8 @@ export async function cg<T>(p: string, ttlSec: number): Promise<CgResult<T>> {
 export async function cgSafe<T>(p: string, ttlSec: number): Promise<CgResult<T | null>> {
   try {
     return await cg<T>(p, ttlSec);
-  } catch {
-    return { data: null, fetchedAt: 0, stale: true };
+  } catch (e) {
+    return { data: null, fetchedAt: 0, stale: true, error: e instanceof CgError ? e.kind : "unavailable" };
   }
 }
 

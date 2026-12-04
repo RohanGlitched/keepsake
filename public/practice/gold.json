@@ -1,0 +1,6 @@
+{
+ "name": "Practice Gold",
+ "symbol": "pXAU",
+ "description": "A Keepsake practice token on Solana devnet. No market value. It is a Token-2022 mint with a permanent delegate, the shape of PAXG, priced off Tether Gold.",
+ "external_url": "https://keepsake-seven-nu.vercel.app/docs/practice"
+}

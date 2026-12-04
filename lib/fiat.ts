@@ -30,6 +30,21 @@ export const FIATS: { code: string; name: string }[] = [
   { code: "zar", name: "South African rand" },
 ];
 export const FIAT_CODES = FIATS.map((f) => f.code);
+
+/**
+ * Currencies Coingecko's chart endpoints refuse (`400 invalid vs_currency`), checked against /simple/supported_vs_currencies
+ * on Dec 4 2026. /simple/price still prices them, so they get a price today but no history of their own: their year is the
+ * dollar series scaled at today's rate, and every API answer says so (`converted`).
+ */
+export const NO_HISTORY = new Set([
+  "kes", "ugx", "ghs", "xof", "xaf", "zmw", "etb", "mad", "egp", "jod", "lbp", "khr", "kzt", "uzs", "azn", "amd", "ron", "bgn", "isk",
+  "gtq", "hnl", "crc", "dop", "jmd", "cop", "pen", "uyu", "bob", "pgk",
+]);
+/** The currencies with a real Coingecko price history of their own. */
+export const HISTORY_FIATS = FIAT_CODES.filter((c) => !NO_HISTORY.has(c));
+export const hasHistory = (c: string) => isFiat(c) && !NO_HISTORY.has(c.toLowerCase());
+/** The label every converted series carries. */
+export const CONVERTED_NOTE = "converted at today's rate";
 export const isFiat = (c: string) => FIAT_CODES.includes(c.toLowerCase());
 export const fiatName = (c: string) => FIATS.find((f) => f.code === c.toLowerCase())?.name ?? c.toUpperCase();
 

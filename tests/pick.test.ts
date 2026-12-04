@@ -114,7 +114,7 @@ describe("reference price", () => {
   it("is built from non-candidate sources and drops other-unit variants", () => {
     const r = buildReference({
       family: "gold", aggregateUsd: 3739.4, btcUsd: 51_567, btcXau: 13.73, btcEur: 47_660,
-      others: [{ label: "XAUT", usd: 3738.9 }, { label: "KAU per gram", usd: 120.9 }, { label: "GGBR per mg", usd: 3.74 }, { label: "GLDY", usd: 3753.3 }],
+      others: [{ label: "XAUT", usd: 3738.9 }, { label: "KAU per gram", usd: 120.9 }, { label: "GGBR per mg", usd: 3.74 }, { label: "GLDY", usd: 3753.3 }, { label: "PGOLD", usd: 3733 }],
     });
     expect(r.sources.some((s) => s.usd < 1000)).toBe(false);
     expect(r.refUsd).toBeGreaterThan(3735);

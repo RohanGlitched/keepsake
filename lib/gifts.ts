@@ -8,6 +8,7 @@ import type { GiftAccount } from "./solana/program";
 import { readMints, giftConn, CLUSTER } from "./rpc";
 import { resolveClosed } from "./closed";
 import { fiatForCountry } from "./fiat";
+import { getBaseline } from "./timemachine";
 import { fiatGap, cashOutCost, holdersOf, hourlyHistory, type FiatGap } from "./cgdata";
 
 export type GiftState =
@@ -52,8 +53,8 @@ export type GiftView = {
    * (symbol pSPY) for `standsInFor` (SPYx, the real token the gift is priced as and `heldBy`/`cashOut` describe).
    * Suggested copy: "Practice token pSPY, standing in for SPYx (real: held by 86,309)".
    */
-  token: { kind: "practice" | "real" | "sample"; symbol: string; standsInFor: string | null; standsInForName: string | null };
-  /** How many people hold the real token the gift is priced as (mainnet, Coingecko onchain), or null. */
+  token: { kind: "practice" | "real" | "sample"; symbol: string; standsInFor: string | null; standsInForName: string | null; /** Practice gifts: the devnet mint in the vault, and the mainnet mint of the real token `heldBy`, `cashOut` and the price describe. */ practiceMint?: string; realMint?: string | null };
+  /** How many people hold the REAL token the gift is priced as (mainnet, Coingecko onchain), or null. For a practice gift that is not the practice token: say "the real SPYx is held by N people". */
   heldBy: { count: number | null; top10Pct: number | null; symbol: string } | null;
   /** "If this were real, selling today gives about X after costs": a read-only Jupiter sell quote for the gift's value, or null. */
   cashOut: { symbol: string; sellUsd: number; receiveUsd: number; receiveFiat: number | null; costPct: number; route: string; fetchedAt: number } | null;
@@ -82,8 +83,11 @@ async function build(meta: GiftMeta, account: GiftAccount | null, fiat: string, 
   const raw = vaultRaw ?? meta.amountRaw;
   const tokenUi = rawToUi(raw, meta.decimals, mult);
   const book = await getPriceBook();
-  const pNow = priceIn(book, meta.mirrors, fiat);
-  const pNowUsd = priceIn(book, meta.mirrors, "usd");
+  // The sample gift is the one-year figure itself: it reads the shared baseline (lib/timemachine.ts), so its "since" numbers are the
+  // same as the home page, the time machine and the cover, not a live price a few minutes later.
+  const bl = sample ? await getBaseline(meta.mirrors, fiat).catch(() => null) : null;
+  const pNow = bl ? bl.nowLocal : priceIn(book, meta.mirrors, fiat);
+  const pNowUsd = bl ? bl.nowUsd : priceIn(book, meta.mirrors, "usd");
 
   // Ribbon: from 180 days before the gift to today, in the viewer's currency.
   const from = meta.createdTs - 180 * DAY;
@@ -97,9 +101,9 @@ async function build(meta: GiftMeta, account: GiftAccount | null, fiat: string, 
   const pts = range.points;
   let gi = pts.findIndex((q) => q[0] >= meta.createdTs * 1000);
   if (gi < 0) gi = Math.max(0, pts.length - 1);
-  const pAtGift = pts[gi]?.[1] ?? null;
   const usdSeries = rangeUsd?.points ?? pts;
-  const uAt = (fiat === "usd" ? pts[gi]?.[1] : usdSeries.find((q) => q[0] >= meta.createdTs * 1000)?.[1]) ?? null;
+  const pAtGift = bl ? bl.startLocal : pts[gi]?.[1] ?? null;
+  const uAt = bl ? bl.startUsd : (fiat === "usd" ? pts[gi]?.[1] : usdSeries.find((q) => q[0] >= meta.createdTs * 1000)?.[1]) ?? null;
 
   const down = lttb(pts, 120);
   const downGi = down.findIndex((q) => q[0] >= meta.createdTs * 1000);
@@ -177,7 +181,8 @@ async function build(meta: GiftMeta, account: GiftAccount | null, fiat: string, 
     baseline: senderUsd != null ? "sender" : "series",
     since: sinceBlock,
     token: sample ? { kind: "sample", symbol: meta.symbol, standsInFor: null, standsInForName: null } : practiceByMint(meta.mint) || meta.cluster === "devnet"
-      ? { kind: "practice", symbol: meta.symbol, standsInFor: mainnet?.symbol ?? null, standsInForName: mainnet?.name ?? null }
+      // The vault holds the practice token (pSPY); gifts made before Dec 4 stored the real token's symbol in `symbol`, so name the practice mint's own.
+      ? { kind: "practice", symbol: practiceByMint(meta.mint)?.[1].symbol ?? meta.symbol, standsInFor: meta.pricedAs?.symbol ?? mainnet?.symbol ?? null, standsInForName: meta.pricedAs?.name ?? mainnet?.name ?? null, practiceMint: meta.mint, realMint: meta.pricedAs?.mint ?? mainnet?.mint ?? null }
       : { kind: "real", symbol: meta.symbol, standsInFor: null, standsInForName: null },
     heldBy: mainnet && holders ? { count: holders.count, top10Pct: holders.top10Pct, symbol: mainnet.symbol } : null,
     cashOut: mainnet && cash
@@ -204,9 +209,10 @@ async function build(meta: GiftMeta, account: GiftAccount | null, fiat: string, 
 /** The sample gift: not on chain. $25 of the S&P 500 "given" 365 days ago, every number live. */
 export async function sampleGift(fiat: string): Promise<GiftView> {
   const book = await getPriceBook();
-  const created = Math.floor(Date.now() / 1000 / DAY) * DAY - 365 * DAY;
+  const bl = await getBaseline("sp500-xstock", "usd").catch(() => null);
+  const created = bl ? Math.floor(bl.fromMs / 1000) : Math.floor(Date.now() / 1000 / DAY) * DAY - 365 * DAY;
   const year = await getChart("sp500-xstock", "usd", 365);
-  const pThen = year.points[0]?.[1] ?? priceIn(book, "sp500-xstock", "usd") ?? 700;
+  const pThen = bl?.startUsd ?? year.points[0]?.[1] ?? priceIn(book, "sp500-xstock", "usd") ?? 700;
   const p = PRACTICE.sp500;
   const ui = 25 / pThen;
   const raw = (BigInt(Math.floor((ui / (await mintMultiplier(p.mint, p.multiplier))) * 10 ** p.decimals))).toString();

@@ -17,6 +17,22 @@ export type Reference = {
   method: string;
 };
 
+export type OtherPrice = { id: string; label: string; usd: number; volUsd?: number | null };
+/**
+ * Which other-issuer tokens may vote: filter FIRST (no price, per-gram or per-share variants and stale quotes that sit more
+ * than OUTLIER_PCT from the anchor, no real volume), THEN rank by volume and cap. Capping first would let junk tokens use up
+ * the slots and push useful ones out. A missing volume field (recorded fixtures) is not held against a token.
+ */
+export function selectOthers(cands: OtherPrice[], anchorUsd: number | null): OtherPrice[] {
+  const priced = cands.filter((c) => ok(c.usd));
+  const m0 = anchorUsd && anchorUsd > 0 ? anchorUsd : med(priced.map((c) => c.usd));
+  return priced
+    .filter((c) => m0 == null || Math.abs(c.usd / m0 - 1) * 100 <= OUTLIER_PCT)
+    .filter((c) => c.volUsd == null || c.volUsd >= MIN_LIQUID_USD)
+    .sort((a, b) => (b.volUsd ?? 0) - (a.volUsd ?? 0))
+    .slice(0, OTHER_CAP);
+}
+
 export type RefInputs = {
   family: AssetFamily;
   /** Coingecko's asset-level price for the RWA (all issuers together), when the asset has an RWA entry. */
@@ -32,8 +48,12 @@ export type RefInputs = {
 
 /** Sources further than this from the median of all sources are dropped (per-gram or per-share variants, stale quotes). */
 export const OUTLIER_PCT = 10;
-/** A median over fewer independent sources than this is flagged as too thin. */
+/** A reference needs at least this many liquid, non-candidate market sources (spot gold, when present, comes on top of them). */
 export const MIN_SOURCES = 3;
+/** A token with less 24h volume than this is not a market, so it does not vote on the reference. */
+export const MIN_LIQUID_USD = 10_000;
+/** At most this many other-issuer tokens vote, most liquid first. */
+export const OTHER_CAP = 8;
 
 const ok = (n: number | null | undefined): n is number => typeof n === "number" && Number.isFinite(n) && n > 0;
 function med(xs: number[]) {
@@ -88,8 +108,9 @@ export function buildReference(i: RefInputs): Reference {
   if (dropped) method += ` ${dropped} source${dropped > 1 ? "s" : ""} more than ${OUTLIER_PCT}% from the median (other units or stale quotes) ${dropped > 1 ? "were" : "was"} dropped.`;
   const mid = med(sources.map((s) => s.usd));
   const spreadPct = mid && sources.length > 1 ? ((Math.max(...sources.map((s) => s.usd)) - Math.min(...sources.map((s) => s.usd))) / mid) * 100 : 0;
-  if (sources.length < min) method += ` Only ${sources.length} independent source${sources.length === 1 ? "" : "s"} left; we want at least ${min}, so there are too few independent sources to call the price exact.`;
-  return { refUsd: mid, sources, crossCheck, singleSource: sources.length === 1, spreadPct, thin: sources.length < min, method };
+  const markets = sources.filter((x) => x.kind !== "spot").length;
+  if (markets < min) method += ` Only ${markets} liquid independent market source${markets === 1 ? "" : "s"} left${sources.some((x) => x.kind === "spot") ? " besides spot" : ""}; we want at least ${min}, so there are too few independent sources to call the price exact.`;
+  return { refUsd: mid, sources, crossCheck, singleSource: sources.length === 1, spreadPct, thin: markets < min, method };
 }
 
 /**

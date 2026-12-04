@@ -1,7 +1,7 @@
 import "server-only";
 import { cg, cgSafe, TTL } from "./cg";
 import { allCgIds } from "./catalogue";
-import { FIAT_CODES } from "./fiat";
+import { FIAT_CODES, hasHistory, CONVERTED_NOTE } from "./fiat";
 
 export type PriceBook = { prices: Record<string, Record<string, number>>; fetchedAt: number; stale: boolean };
 
@@ -18,9 +18,26 @@ export async function getPriceBook(): Promise<PriceBook> {
 export const priceIn = (book: PriceBook, cgId: string, fiat: string) => book.prices[cgId]?.[fiat.toLowerCase()] ?? null;
 export const change24h = (book: PriceBook, cgId: string, fiat: string) => book.prices[cgId]?.[`${fiat.toLowerCase()}_24h_change`] ?? null;
 
-export type Series = { points: [number, number][]; fetchedAt: number; stale: boolean };
+/** `converted` is set when the currency has no Coingecko history: the dollar series scaled at today's rate (lib/fiat.ts NO_HISTORY). */
+export type Series = { points: [number, number][]; fetchedAt: number; stale: boolean; converted?: { rate: number; note: string; at: number } };
+
+/** Local currency per dollar for a token today, from one /simple/price row (both prices from the same call). */
+export async function todaysRate(cgId: string, fiat: string): Promise<{ rate: number; at: number } | null> {
+  const book = await getPriceBook();
+  const row = book.prices[cgId];
+  const f = row?.[fiat.toLowerCase()], u = row?.usd;
+  return f > 0 && u > 0 ? { rate: f / u, at: row.last_updated_at ? row.last_updated_at * 1000 : book.fetchedAt } : null;
+}
+
+async function convertedFrom(cgId: string, fiat: string, usd: Series): Promise<Series> {
+  const r = await todaysRate(cgId, fiat);
+  if (!r || !usd.points.length) return { points: [], fetchedAt: usd.fetchedAt, stale: usd.stale };
+  return { points: usd.points.map(([t, v]) => [t, v * r.rate] as [number, number]), fetchedAt: usd.fetchedAt, stale: usd.stale, converted: { rate: r.rate, note: CONVERTED_NOTE, at: r.at } };
+}
 
 export async function getChart(cgId: string, fiat: string, days: number | "max" = 365): Promise<Series> {
+  // Never ask Coingecko for a currency it refuses (400 invalid vs_currency): scale the dollar series instead.
+  if (!hasHistory(fiat) && fiat.toLowerCase() !== "usd") return convertedFrom(cgId, fiat, await getChart(cgId, "usd", days));
   const r = await cgSafe<{ prices: [number, number][] }>(
     `/coins/${cgId}/market_chart?vs_currency=${fiat.toLowerCase()}&days=${days}&interval=daily`,
     TTL.chart,
@@ -30,6 +47,7 @@ export async function getChart(cgId: string, fiat: string, days: number | "max" 
 
 /** Price series from `fromSec` to now. Rounded to the UTC day so the cache is shared per (token, fiat, day). */
 export async function getRange(cgId: string, fiat: string, fromSec: number): Promise<Series> {
+  if (!hasHistory(fiat) && fiat.toLowerCase() !== "usd") return convertedFrom(cgId, fiat, await getRange(cgId, "usd", fromSec));
   const day = 86400;
   const from = Math.floor(fromSec / day) * day;
   const to = Math.ceil(Date.now() / 1000 / day) * day;

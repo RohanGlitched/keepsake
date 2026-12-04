@@ -4,7 +4,8 @@ import { basketFor } from "@/lib/eligibility";
 import { countryName, isCountry, isFiat } from "@/lib/fiat";
 import { getPriceBook, priceIn } from "@/lib/market";
 import { cashOutCost, fiatGap, holdersOf, solanaDepth } from "@/lib/cgdata";
-import { fail, ok } from "@/lib/api";
+import { fail, ipKey, ok } from "@/lib/api";
+import { paced } from "@/lib/solana/relayer";
 
 export const dynamic = "force-dynamic";
 
@@ -19,7 +20,8 @@ export const dynamic = "force-dynamic";
 export async function GET(req: Request) {
   const u = new URL(req.url);
   const b = basketById(u.searchParams.get("basket") || "");
-  const usd = Number(u.searchParams.get("usd") ?? u.searchParams.get("amount"));
+  // Whole dollars only: every distinct amount writes a receipt, so a script walking $25.00, $25.01 ... would fill the store.
+  const usd = Math.round(Number(u.searchParams.get("usd") ?? u.searchParams.get("amount")));
   const country = (u.searchParams.get("country") || "IN").toUpperCase().slice(0, 2);
   const fiat = (u.searchParams.get("fiat") || "usd").toLowerCase();
   const rfiat = (u.searchParams.get("rfiat") || fiat).toLowerCase();
@@ -27,6 +29,7 @@ export async function GET(req: Request) {
   if (!isCountry(country)) return fail("Unknown country code");
   if (!isFiat(fiat) || !isFiat(rfiat)) return fail("Unknown currency");
   if (!Number.isFinite(usd) || usd < 5 || usd > 100) return fail("Gifts are $5 to $100 during the beta.");
+  if (!(await paced(`quote:${await ipKey()}`, 90, 10 * 60_000))) return fail("Too many quotes from here. Wait a minute and try again.", 429);
   const cashUsd = Math.min(10_000, Math.max(1, Number(u.searchParams.get("cashout")) || usd));
   const el = basketFor(b, country, countryName(country));
   const fee = Math.max(0.25, usd * 0.01);
@@ -85,11 +88,12 @@ export async function GET(req: Request) {
       amount: tokenAmount != null && rPrice != null ? tokenAmount * rPrice : null,
       source: priced ? `Coingecko /simple/price ${priced}` : null,
     },
+    // gap.givenOn / gap.capturedAt: the shared baseline's date and capture time ("given on <date>"); gap.converted: set for a currency with no Coingecko history.
     gap,
     heldBy: holders ? { count: holders.count, top10Pct: holders.top10Pct } : null,
     cashOut: cash
       ? { usd: cash.usd, receiveUsd: cash.receiveUsd, costPct: cash.costPct, impactPct: cash.impactPct, route: cash.route, depthUsd2pct: depth?.depthUsd ?? chosen?.depthUsd ?? null, source: "Jupiter sell quote (read only) and Coingecko ticker depth" }
       : null,
     fetchedAt: book.fetchedAt,
-  }, { headers: { "cache-control": "public, s-maxage=30, stale-while-revalidate=120" } });
+  }, { headers: { "cache-control": "public, s-maxage=60, stale-while-revalidate=300" } });
 }

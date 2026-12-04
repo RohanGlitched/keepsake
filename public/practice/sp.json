@@ -1,0 +1,6 @@
+{
+ "name": "Practice S&P 500",
+ "symbol": "pSPY",
+ "description": "A Keepsake practice token on Solana devnet. It has no market value. It carries the same issuer powers as the real SPYx it stands in for.",
+ "external_url": "https://keepsake-seven-nu.vercel.app/docs/practice"
+}

@@ -1,12 +1,12 @@
 import "server-only";
 import { cgSafe, TTL } from "./cg";
 import { USDC_MINT, type Basket } from "./catalogue";
-import { getChart, getRwa, median, type RwaToken, type Ticker } from "./market";
-import { fiatName } from "./fiat";
+import { getRwa, median, todaysRate, type RwaToken, type Ticker } from "./market";
+import { fiatName, hasHistory, CONVERTED_NOTE } from "./fiat";
 import { getSeriesFor } from "./timemachine";
 import { uiToRaw } from "./amount";
 import { cacheGet, cacheSet } from "./cache";
-import { depthOf, buildReference, fiatGapOf, type RefInputs, type Reference } from "./cgmath";
+import { depthOf, buildReference, fiatGapOf, selectOthers, type OtherPrice, type RefInputs, type Reference } from "./cgmath";
 
 // Coingecko data the gift needs beyond the price book: the independent reference price, real
 // Solana depth, "held by N people", hourly history, the currency gap, and the cost to cash out.
@@ -18,7 +18,8 @@ export type { Reference, RefSource } from "./cgmath";
 /* ------------------------------------------------------------------ reference book */
 
 type Row = Record<string, number>;
-const OTHER_CAP = 8;
+/** The most other-issuer tokens priced in the one /simple/price call; selectOthers then filters, ranks by volume and keeps the best few. */
+const OTHER_PRICE_CAP = 24;
 
 /** Issuer tokens of the same asset that are NOT Solana tokens (so never a candidate) and not wrapped copies. */
 export function otherIssuerTokens(rwaTokens: RwaToken[], excludeIds: Set<string>, candidateIssuers: string[] = []): { tokens: RwaToken[]; sameIssuerSkipped: string[] } {
@@ -30,13 +31,13 @@ export function otherIssuerTokens(rwaTokens: RwaToken[], excludeIds: Set<string>
   };
   const base = rwaTokens.filter((t) => !t.platforms?.solana && !/^wrapped-/.test(t.id) && !excludeIds.has(t.id) && Object.keys(t.platforms ?? {}).length > 0);
   const skipped = base.filter(sameIssuer);
-  return { tokens: base.filter((t) => !sameIssuer(t)).slice(0, OTHER_CAP), sameIssuerSkipped: skipped.map((t) => t.symbol.toUpperCase()) };
+  return { tokens: base.filter((t) => !sameIssuer(t)).slice(0, OTHER_PRICE_CAP), sameIssuerSkipped: skipped.map((t) => t.symbol.toUpperCase()) };
 }
 
-/** One /simple/price call for every other-chain issuer token of every basket, plus bitcoin in usd, eur and xau. */
+/** One /simple/price call for every other-chain issuer token of the basket (with 24h volume), plus bitcoin in usd, eur and xau. */
 async function referenceBook(ids: string[]) {
   const uniq = Array.from(new Set(["bitcoin", ...ids])).sort();
-  const r = await cgSafe<Record<string, Row>>(`/simple/price?ids=${uniq.join(",")}&vs_currencies=usd,eur,xau`, 300);
+  const r = await cgSafe<Record<string, Row>>(`/simple/price?ids=${uniq.join(",")}&vs_currencies=usd,eur,xau&include_24hr_vol=true`, 300);
   return r;
 }
 
@@ -58,14 +59,18 @@ export async function referenceFor(b: Basket): Promise<BasketReference> {
   const candidateIds = new Set(b.candidates.map((c) => c.cgId));
   const rwa = b.rwaId ? await getRwa(b.rwaId) : null;
   const oi = rwa?.data ? otherIssuerTokens(rwa.data.tokens, candidateIds, b.candidates.map((c) => c.issuer)) : { tokens: [] as RwaToken[], sameIssuerSkipped: [] as string[] };
-  const others = oi.tokens;
-  const [aggs, book] = await Promise.all([b.rwaId ? rwaAggregates() : Promise.resolve(null), referenceBook(others.map((t) => t.id))]);
+  const [aggs, book] = await Promise.all([b.rwaId ? rwaAggregates() : Promise.resolve(null), referenceBook(oi.tokens.map((t) => t.id))]);
   const px = book.data ?? {};
   const btc = px["bitcoin"];
+  // Filter first (per-gram variants, stale quotes, no volume), then rank by volume and cap: see selectOthers.
+  const label = (t: RwaToken) => (t.issuer_details?.name ? `${t.symbol.toUpperCase()} by ${t.issuer_details.name}` : t.symbol.toUpperCase());
+  const priced: OtherPrice[] = oi.tokens.map((t) => ({ id: t.id, label: label(t), usd: px[t.id]?.usd ?? NaN, volUsd: px[t.id]?.usd_24h_vol ?? null }));
+  const anchor = b.family === "gold" && btc?.usd && btc?.xau ? btc.usd / btc.xau : null;
+  const others = selectOthers(priced, anchor);
   const inputs: RefInputs = {
     family: b.family,
     aggregateUsd: b.rwaId ? aggs?.data?.find((x) => x.id === b.rwaId)?.tokenized_market_data?.current_price ?? null : null,
-    others: others.map((t) => ({ label: t.issuer_details?.name ? `${t.symbol.toUpperCase()} by ${t.issuer_details.name}` : t.symbol.toUpperCase(), usd: px[t.id]?.usd ?? NaN })),
+    others: others.map((t) => ({ label: t.label, usd: t.usd })),
     btcUsd: btc?.usd ?? null,
     btcXau: btc?.xau ?? null,
     btcEur: btc?.eur ?? null,
@@ -96,13 +101,20 @@ export async function holdersOf(mint: string): Promise<Holders> {
 
 /* ------------------------------------------------------------------ hourly history */
 
-export type Hourly = { points: [number, number][]; fetchedAt: number; stale: boolean; granularity: "hourly" | "daily" | "unknown" };
+export type Hourly = { points: [number, number][]; fetchedAt: number; stale: boolean; granularity: "hourly" | "daily" | "unknown"; converted?: { rate: number; note: string } };
 /** Hourly prices for the last `days` (2 to 90) in a fiat currency, aligned to the hour so the cache is shared. */
 export async function hourlyHistory(cgId: string, fiat: string, days = 14): Promise<Hourly> {
   const d = [7, 14, 30, 90].find((x) => x >= days) ?? 90; // snapped to four windows so the cache stays small
   const hour = 3600;
   const to = Math.floor(Date.now() / 1000 / hour) * hour;
   const from = to - d * 24 * hour;
+  // A currency Coingecko has no history for is never asked for (that is a 400): the dollar hours are scaled at today's rate and labelled.
+  if (!hasHistory(fiat) && fiat.toLowerCase() !== "usd") {
+    const u = await hourlyHistory(cgId, "usd", days);
+    const rate = await todaysRate(cgId, fiat);
+    if (!rate || !u.points.length) return { ...u, points: [] };
+    return { ...u, points: u.points.map(([t, v]) => [t, v * rate.rate] as [number, number]), converted: { rate: rate.rate, note: CONVERTED_NOTE } };
+  }
   const r = await cgSafe<{ prices: [number, number][] }>(`/coins/${cgId}/market_chart/range?vs_currency=${fiat.toLowerCase()}&from=${from}&to=${to}`, 3600);
   const pts = r.data?.prices ?? [];
   let granularity: Hourly["granularity"] = "unknown";
@@ -124,6 +136,11 @@ export type FiatGap = {
   sentence: string | null;
   from: number | null;
   to: number | null;
+  /** Set (to "converted at today's rate") when the currency has no Coingecko history: the year is the dollar series scaled, so there is no currency gap to explain. */
+  converted?: string;
+  /** The shared baseline's "given on" day (YYYY-MM-DD, UTC) and capture time: print "given on <date>". */
+  givenOn?: string;
+  capturedAt?: number;
 };
 
 /** "+11.7% in Indian rupee terms vs +7.9% in US dollar terms, because the Indian rupee weakened 3.5%". */
@@ -132,8 +149,11 @@ export async function fiatGap(cgId: string, fiat: string): Promise<FiatGap> {
   const s = await getSeriesFor(cgId, f);
   if (!s) return fiatGapOf(f, fiatName(f), [], []);
   const g = fiatGapOf(f, fiatName(f), s.times.map((t, i) => [t, s.local[i]]), s.times.map((t, i) => [t, s.usd[i]]));
+  const stamp = { givenOn: s.givenOn, capturedAt: s.capturedAt };
+  // A converted series (no Coingecko history for this currency) has a flat exchange rate by construction: no currency story from it.
+  if (s.converted) return { ...g, ...stamp, sentence: null, fxMovePct: null, converted: s.converted.note };
   // If the exchange rate the series implies disagrees with the live one, say nothing about the currency rather than something wrong.
-  return s.rateOk ? g : { ...g, sentence: null };
+  return s.rateOk ? { ...g, ...stamp } : { ...g, ...stamp, sentence: null };
 }
 
 /* ------------------------------------------------------------------ cashing out */
