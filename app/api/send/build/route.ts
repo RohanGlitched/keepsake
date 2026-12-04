@@ -5,7 +5,7 @@ import { basketById, PRACTICE } from "@/lib/catalogue";
 import { basketFor } from "@/lib/eligibility";
 import { countryName } from "@/lib/fiat";
 import { getPriceBook, priceIn } from "@/lib/market";
-import { buildCreate, floorOk, paced, practiceRaw, relayerConfigured, rentBudgetOk, unopenedBySender, MAX_UNOPENED_PER_SENDER, MAX_SEAL_DAYS } from "@/lib/solana/relayer";
+import { buildCreate, floorOk, paced, practiceRaw, relayerConfigured, rentBudgetLeft, buildsPerIpOk, sponsoredAccountOk, isHouse, unopenedBySender, MAX_UNOPENED_PER_SENDER, MAX_SEAL_DAYS } from "@/lib/solana/relayer";
 import { body, fail, ipKey, isB58, ok } from "@/lib/api";
 import { rememberBuild, messageHash } from "@/lib/builds";
 import { KIND_POT, KIND_SINGLE, FLAG_PASSPHRASE } from "@/lib/solana/program";
@@ -23,6 +23,9 @@ export async function POST(req: Request) {
   if (!(await floorOk("create"))) return fail("New gifts are paused while the fee wallet is topped up. Opening gifts still works.", 503);
   if (!await paced(`send:${await ipKey()}`, 12, 10 * 60_000) || !await paced("send:all", 120, 10 * 60_000)) return fail("Too many gifts from here in a short time. Try again in a few minutes.", 429);
   if (!isB58(b.sender) || !isB58(b.claim)) return fail("Bad wallet or claim key");
+  // The house wallets sign for practice tokens; they are never somebody's own account.
+  if (isHouse(b.sender)) return fail("That address belongs to Keepsake's own fee wallet. Use your own wallet.", 403);
+  if (!await buildsPerIpOk(await ipKey())) return fail("Too many gifts asked for from here today. Try again tomorrow.", 429);
   try { new PublicKey(b.sender); new PublicKey(b.claim); } catch { return fail("Bad wallet or claim key"); }
   const kind = b.kind === "pot" ? "pot" : "single";
   const basket = basketById(b.basket);
@@ -56,10 +59,11 @@ export async function POST(req: Request) {
   if (kind === "single" && !priceUsd) return fail("Live prices are unavailable right now, so we can't size the gift. Try again in a minute.", 503);
   const { raw } = kind === "single" ? await practiceRaw(eff.id, usd, priceUsd!) : { raw: 0n };
   const receiptHash = Uint8Array.from(Buffer.from(pick.hash, "hex"));
-  // The fee wallet fronts about 0.0046 SOL of rent per gift until it opens. Cap what one wallet can leave locked, and what all callers can start in a day.
+  // The fee wallet fronts the rent of a Gift account and its vault (see rentPerGiftSol) until the gift opens. Cap what one wallet can leave locked, and what all callers can start in a day.
   const open = await unopenedBySender(b.sender);
   if (open != null && open >= MAX_UNOPENED_PER_SENDER) return fail(`This wallet already has ${open} unopened gifts. Wait for some to be opened or cancel one, then send again.`, 429);
-  if (!await rentBudgetOk()) return fail("Today's sponsored gifts are used up for everyone. Try again tomorrow; opening gifts still works.", 429);
+  if (!await rentBudgetLeft()) return fail("Today's sponsored gifts are used up for everyone. Try again tomorrow; opening gifts still works.", 429);
+  if (!await sponsoredAccountOk(b.sender)) return fail("Too many sponsored accounts were opened for this wallet today. Try again tomorrow.", 429);
   try {
     const built = await buildCreate({
       basket: eff.id, sender: b.sender, claim: b.claim, amountRaw: raw, kind: kind === "pot" ? KIND_POT : KIND_SINGLE,

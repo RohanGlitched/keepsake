@@ -3,7 +3,7 @@ import { Keypair, PublicKey, Transaction } from "@solana/web3.js";
 import { store } from "@/lib/store";
 import { PRACTICE } from "@/lib/catalogue";
 import { getPriceBook, priceIn } from "@/lib/market";
-import { buildChip, floorOk, paced, rentBudgetOk, practiceRaw, readGift, relayClientSigned, explorer } from "@/lib/solana/relayer";
+import { buildChip, floorOk, paced, rentBudgetLeft, spendRent, buildsPerIpOk, practiceRaw, readGift, relayClientSigned, explorer } from "@/lib/solana/relayer";
 import { verifyChip } from "@/lib/actions-server";
 import { rawToUi } from "@/lib/amount";
 import { body, fail, ipKey, ok } from "@/lib/api";
@@ -32,7 +32,7 @@ export async function POST(req: Request) {
   if (!pu) return fail("Live prices are unavailable, so we can't size the chip-in. Try again in a minute.", 503);
   if (rawToUi(Number(g.account.totalIn), p.decimals, pr.multiplier) * pu + usd > 1000) return fail("This pot is at its $1,000 beta cap.");
   if (g.account.sender !== pot.organiser) return fail("This pot's link no longer matches its organiser, so chip-ins are switched off for it.", 403);
-  if (!await rentBudgetOk()) return fail("Today's sponsored chip-ins are used up for everyone. Try again tomorrow.", 429);
+  if (!await rentBudgetLeft()) return fail("Today's sponsored chip-ins are used up for everyone. Try again tomorrow.", 429);
   const guest = Keypair.generate();
   try {
     const { raw } = await practiceRaw(pot.basket, usd, pu);
@@ -40,6 +40,7 @@ export async function POST(req: Request) {
     const tx = Transaction.from(Buffer.from(built.tx, "base64"));
     tx.partialSign(guest);
     const sig = await relayClientSigned(tx.serialize({ requireAllSignatures: true }).toString("base64"));
+    await spendRent();
     // Wall entry from the chain, not from the request: the deposit's own amount, priced with the pot's token.
     const verified = await verifyChip(sig, guest.publicKey.toBase58(), pot.gift);
     if (!verified) return fail("The chip-in didn't show up on chain as a deposit into this pot, so the wall wasn't written.", 409);

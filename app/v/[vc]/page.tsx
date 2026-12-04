@@ -6,6 +6,7 @@ import HeroStage from "@/components/site/HeroStage";
 import { Fold, Icon, SectionHead } from "@/components/site/Ui";
 import { viewerFrom, shelf } from "@/lib/views";
 import { line, pctOf, fxAtStart, HOMES, getPriceBook, priceIn } from "@/lib/landing";
+import { examplePot } from "@/lib/examplePot";
 import { OUNCE_GRAMS } from "@/lib/amount";
 import { formatFiat, formatPct, fiatName } from "@/lib/fiat";
 import { store } from "@/lib/store";
@@ -39,9 +40,11 @@ export default async function Home({ params }: { params: Promise<{ vc: string }>
   const fourLines = rest.slice(0, FOUR.length);
   const homeLines = Object.fromEntries(homeCurs.map((c, i) => [c, rest[FOUR.length + i]]));
   const givenOn = dayLabel(fourLines[0].givenOn);
-  const converted = fourLines[0].converted?.note ?? null;
+  const converted = fourLines[0].converted ? "No local price history: shown as the dollar change at today's rate" : null;
   const fx = fxAtStart(fourLines[0], usd) ?? 1; // fiat per dollar on the first day
   const given = GIVEN_USD * fx;
+  const ex = await examplePot();
+  const potLine = ex ? await line("tether-gold-tokens", "usd", 60).catch(() => null) : null;
   const [gifts, pots] = await Promise.all([
     store.listGifts({ limit: 12 }).catch(() => []),
     publicPots(6),
@@ -157,7 +160,7 @@ export default async function Home({ params }: { params: Promise<{ vc: string }>
       <section className="k-sec alt" id="passes">
         <div className="wide">
           <SectionHead title="Four things you can give, each with its own look">
-            This is what {formatFiat(given, fiat)} given on {givenOn} would be worth today in {cur}{converted ? ` (${converted})` : ""}. The line is the real daily price. Prices fall as well as rise, and every card shows both.
+            This is what {formatFiat(given, fiat)} given on {givenOn} would be worth today in {cur}.{converted ? ` ${converted}.` : ""} The line is the real daily price. Prices fall as well as rise, and every card shows both.
           </SectionHead>
           <div className="k-inside">
             {FOUR.map((f, i) => {
@@ -221,19 +224,23 @@ export default async function Home({ params }: { params: Promise<{ vc: string }>
             <SectionHead title="One pot for the whole guest list">
               Priya is organising her sister&apos;s wedding. Guests in Pune, Dubai, London and Lagos chip in to one pot, and each of them sees the total in their own money.
             </SectionHead>
-            <div className="k-wall">
-              {[["Rhea, Dubai", "chipped in", "$50.00"], ["Tom, London", "chipped in", "$25.00"], ["Ada, Lagos", "chipped in", "$25.00"], ["Aarav, Pune", "chipped in", "$20.00"]].map(([n, , a]) => (
-                <div key={n}><span>{n}<small>Sample guest</small></span><b>{a}</b></div>
-              ))}
-            </div>
-            <div className="k-bar" role="img" aria-label="Sample pot, 69 percent of the way to its goal"><i style={{ width: "69%" }} /></div>
-            <div className="k-potmeta"><span>4 sample guests so far</span><span>69% of a $175 goal</span></div>
+            {ex ? (
+              <>
+                <div className="k-wall">
+                  {ex.recent.map((c, i) => (
+                    <div key={i}><span>{c.name}<small>{c.team ? "Sample guest (made by the Keepsake team)" : "Practice guest"}</small></span><b>{formatFiat(c.usd, "usd")}</b></div>
+                  ))}
+                </div>
+                {ex.goalUsd ? <div className="k-bar" role="img" aria-label={`${Math.round(Math.min(100, (ex.totalUsd / ex.goalUsd) * 100))} percent of the goal`}><i style={{ width: `${Math.min(100, (ex.totalUsd / ex.goalUsd) * 100)}%` }} /></div> : null}
+                <div className="k-potmeta"><span>{ex.guests} {ex.guests === 1 ? "guest" : "guests"} so far</span><span>{formatFiat(ex.totalUsd, "usd")}{ex.goalUsd ? ` of a ${formatFiat(ex.goalUsd, "usd")} goal` : ""}</span></div>
+              </>
+            ) : null}
             <div className="k-cta" style={{ marginTop: 22 }}>
               <Link href="/pot/new" className="btn">Start a group pot</Link>
               {pot && <Link href={`/pot/${pot.slug}`} className="btn btn-quiet">See a live pot</Link>}
             </div>
           </div>
-          <Pass asset="sp" name="S&P 500" pill="Pot" values={homeLines.usd.values} times={homeLines.usd.times} fiat="usd" given={120} forLine="Meera and Arjun's first portfolio" />
+          {ex && potLine && potLine.values.length > 4 ? <Pass asset="gold" name="Gold pot" pill="Pot" values={potLine.values} times={potLine.times} fiat="usd" given={ex.totalUsd} forLine={ex.names} /> : null}
         </div>
       </section>
 

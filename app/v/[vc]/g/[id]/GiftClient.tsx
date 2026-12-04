@@ -25,6 +25,7 @@ import GiftStage from "@/components/flows/GiftStage";
 import HistoryChart from "@/components/flows/HistoryChart";
 import CashOut, { useGiftQuote } from "@/components/flows/CashOut";
 import SavePicture from "@/components/flows/SavePicture";
+import VerifyOnChain from "@/components/VerifyOnChain";
 import "@/components/flows/flows.css";
 
 type Note = { to?: string; from?: string; message?: string; occasion?: string };
@@ -103,7 +104,19 @@ function GiftInner({ view, viewerCountry, realToken, verdict, links, homes }: Pr
     }
     if (s) setSeed(s);
     setKeyChecked(true);
-    try { setOpenedHere(savedGifts().some((g) => g.gift === v.address && g.role === "received")); } catch {}
+    let mineHere = false;
+    try { mineHere = savedGifts().some((g) => g.gift === v.address && g.role === "received"); setOpenedHere(mineHere); } catch {}
+    // A page served from cache can still say "sealed" after this browser kept the gift: ask the chain once, and trust it.
+    if (s && mineHere && v.state !== "opened") {
+      fetch(`/api/gift/${v.address}`, { cache: "no-store" }).then((r) => r.json()).then((j) => {
+        const d = j?.data ?? j;
+        if (d && d.account === null) {
+          setState("opened"); setPhase("opened");
+          const dw = deviceWallet(false);
+          if (dw) setOwner(dw);
+        }
+      }).catch(() => {});
+    }
     // Back again after "Keep it on this phone": the wallet this phone made is the one that opened the gift.
     if (v.state === "opened") {
       try {
@@ -364,7 +377,6 @@ function GiftInner({ view, viewerCountry, realToken, verdict, links, homes }: Pr
                 />
               </div>
             )}
-            {vaultHref && unlockable && <a className="fl-vault" href={vaultHref} target="_blank" rel="noreferrer">{v.sample ? "The gift program on Solana. Verify it" : "Held in a locked vault on Solana. Verify it"}</a>}
             {showNote && (
               <div className="fl-sender">
                 <span className="av" aria-hidden="true">{(from ?? "?").trim().charAt(0).toUpperCase()}</span>
@@ -373,6 +385,7 @@ function GiftInner({ view, viewerCountry, realToken, verdict, links, homes }: Pr
                 {note?.message && <blockquote>{note.message}</blockquote>}
               </div>
             )}
+            {vaultHref && unlockable && <a className="fl-vault" href={vaultHref} target="_blank" rel="noreferrer">{v.sample ? "The gift program on Solana. Verify it" : "Held in a locked vault on Solana. Verify it"}</a>}
           </div>
 
           <div className="fl-gift-b">
@@ -491,6 +504,7 @@ function GiftInner({ view, viewerCountry, realToken, verdict, links, homes }: Pr
                 </dl>
               )}
             </SafeBlock>
+            {!v.sample && <VerifyOnChain address={v.address} receiptHash={v.meta.receiptHash || undefined} />}
           </div>
           {revealed && (
             <div className={`fl-gift-c fl-reveal${openedNow ? " in" : ""}`} inert={!openedNow || undefined}>
@@ -510,7 +524,7 @@ function SafeBlock({ open: after, v, sealedUntil, realToken, verdict, issuer, ch
     ["Where it waits", `In a locked box that belongs only to this gift. Only the key in your link can open it${sealedUntil ? `, and only after ${fmtDate(sealedUntil)}` : ""}.`, false],
     ["What you need", "Nothing. No app, no seed phrase, no fees: Keepsake pays the network cost to open it.", false],
     ["What it is", practice ? `Practice token ${practice.symbol}, standing in for ${v.token.standsInFor ?? realToken?.symbol ?? "the real token"}. It follows the real price but cannot be sold.${realToken ? ` The real version holds ${realToken.symbol}, made by ${realToken.issuer}.` : ""}` : realToken ? `A digital version of ${v.basket.short}, made by ${realToken.issuer}. It follows the real price but is not the asset itself.` : v.basket.what, false],
-    ["Is it the real thing?", verdict ? verdict.headline : "We check the token against its issuer's own published list before a gift can be sent.", false],
+    ["Is it the real thing?", practice ? `No, and it says so: this is a practice token (${practice.symbol}) on Solana devnet with no market value. It stands in for the real ${v.token.standsInFor ?? realToken?.symbol ?? "token"}, which is what the price and the safety check below describe.${verdict ? " " + verdict.headline + "." : ""}` : verdict ? verdict.headline : "We check the token against its issuer's own published list before a gift can be sent.", false],
     ["One honest limit", honest, after],
   ];
   return (
@@ -559,7 +573,7 @@ function Opened({ v, proof, wallet, err, retry, busy, rw, since, from, quote, co
   return (
     <div className={`stack fl-reveal${ready ? " in" : ""}`} style={{ gap: 16 }} inert={!ready || undefined} aria-busy={!ready}>
       <h2 ref={hRef} tabIndex={-1} className="fl-vh">{proof || v.sample ? "Your gift is open" : "Your gift is revealed"}</h2>
-      <GrowthInsight fiat={fiat} value={v.valueNow} given={v.valueAtGift} pctFiat={v.pctSinceFiat} pctUsd={v.pctSinceUsd} since={since} justGiven={v.justGiven} sender={from} basketName={v.basket.short} yearSentence={yearLine} />
+      <GrowthInsight converted={v.converted?.copy ?? null} fiat={fiat} value={v.valueNow} given={v.valueAtGift} pctFiat={v.pctSinceFiat} pctUsd={v.pctSinceUsd} since={since} justGiven={v.justGiven} sender={from} basketName={v.basket.short} yearSentence={yearLine} />
       {v.token.kind !== "real" && <p className="small muted"><strong>Practice {v.token.symbol}</strong>{v.token.standsInFor ? `, standing in for ${v.token.standsInFor}` : ""}. It follows the real price but cannot be sold.{v.token.practiceMint ? <> Mint <a href={explorerAddr(v.token.practiceMint)} target="_blank" rel="noreferrer">{short(v.token.practiceMint)}</a>.</> : null}</p>}
       <p className="attr">Prices and history: <a href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">Data provided by Coingecko</a>. Touch the line on the pass to read any day.</p>
 

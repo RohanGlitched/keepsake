@@ -37,7 +37,7 @@ export default async function TimeMachinePage({ params }: { params: Promise<{ vc
       <section className="k-sec alt">
         <div className="wide k-two top">
           <div>
-            <SectionHead title="How this is worked out">The calculation is plain, and every price in it is a real daily price.</SectionHead>
+            <SectionHead title="How this is worked out">The calculation is plain. It uses real daily prices; for a currency with no local price history it uses the dollar change at today's rate, and says so.</SectionHead>
             <ul className="k-ul">
               <li><strong>Worth today</strong> is the amount given, times today&apos;s price in your currency, divided by the price on the day it was given.</li>
               <li><strong>Change in dollars</strong> is the same sum in US dollars, so you can see how much of the change was your currency moving against the dollar.</li>

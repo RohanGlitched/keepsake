@@ -1,5 +1,5 @@
 import { recallBuild, messageHash } from "@/lib/builds";
-import { readGift, relayClientSigned, explorer } from "@/lib/solana/relayer";
+import { readGift, relayClientSigned, explorer, spendRent } from "@/lib/solana/relayer";
 import { store, type GiftMeta, type PotMeta } from "@/lib/store";
 import { PRACTICE } from "@/lib/catalogue";
 import { CLUSTER } from "@/lib/rpc";
@@ -40,6 +40,7 @@ export async function POST(req: Request) {
   } catch (e) {
     return fail(e instanceof Error ? e.message : "The network refused this transaction.", 400);
   }
+  await spendRent(); // the budget is spent when a sponsored gift lands, not when it is built
   const chain = await readGift(b.gift);
   const acc = chain?.account;
   if (!acc || acc.sender !== build.sender) return fail("The gift wasn't found on chain after sending. Check the proof link.", 500);

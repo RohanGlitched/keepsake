@@ -126,7 +126,7 @@ export default function TimeMachine({ initial, asOf, head }: { initial: TmSeries
           forLine={`${formatFiat(amount, cur)} on ${new Date(r.startMs).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })}`}
           pill="Then and now" big
         />
-        {series.converted && <p className="small muted" role="note">{series.converted.note}: this currency has no price history of its own.</p>}
+        {series.converted && <p className="small muted" role="note">{series.converted.copy ?? "No local price history: shown as the dollar change at today's rate"}</p>}
         <div className="k-tm-res">
           <p className="k-tm-line">
             A gift of {meta.short} on {date(r.startMs)}, {formatFiat(amount, cur)}, would be worth <strong className={up ? "pos" : "neg"}>{formatFiat(r.worth, cur)}</strong> today.

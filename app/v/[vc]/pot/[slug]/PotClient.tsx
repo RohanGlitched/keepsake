@@ -10,10 +10,11 @@ import Details from "@/components/flows/Details";
 import IssuerNote from "@/components/flows/IssuerNote";
 import { PRACTICE_LINE } from "@/components/flows/copy";
 import Pass, { type PassAsset } from "@/components/Pass";
+import VerifyOnChain from "@/components/VerifyOnChain";
 import CapabilityBanner from "@/components/flows/CapabilityBanner";
 import "@/components/flows/flows.css";
 
-type Slip = { name: string; note: string; usd: number; ts: number; proof: string; value: number | null };
+type Slip = { name: string; note: string; usd: number; ts: number; proof: string; value: number | null; team?: boolean };
 const AMOUNTS = [10, 25, 50];
 // Honest by default: no route is named as working unless the team has tried it with real money. None has yet, so each country says so plainly.
 const ROUTES: Record<string, string> = Object.fromEntries(["IN", "AE", "NG", "PH", "KE"].map((c) => [c, "No route has been tested yet, so we will not name one. Exchanges here differ and change their rules; check that yours sells USDC and can send it on the Solana network before you rely on it."]));
@@ -42,7 +43,8 @@ export default function PotClient(p: { head: Head; slug: string; gift: string; o
   const own = useRef<{ slip: Slip; until: number } | null>(null);
   const take = (j: { wall: Slip[]; potClosed: boolean; total: number | null; contributors: number; tokenUi: number }) => {
     const o = own.current;
-    setWall(o && Date.now() < o.until && o.slip.proof && !j.wall.some((w) => w.proof === o.slip.proof) ? [o.slip, ...j.wall] : j.wall);
+    const teamProofs = new Set(p.initialWall.filter((w) => w.team).map((w) => w.proof));
+    setWall((o && Date.now() < o.until && o.slip.proof && !j.wall.some((w) => w.proof === o.slip.proof) ? [o.slip, ...j.wall] : j.wall).map((w) => (teamProofs.has(w.proof) ? { ...w, team: true } : w)));
     setClosed(j.potClosed);
     const holding = Date.now() < hold.current.until;
     if (j.total != null) setTotal(holding ? Math.max(j.total, hold.current.total) : j.total);
@@ -264,9 +266,9 @@ export default function PotClient(p: { head: Head; slug: string; gift: string; o
           <ul className="fl-wall">
             {wall.map((s, i) => (
               <li key={s.proof || `p${s.ts}`} className={i === 0 && fresh ? "fresh" : ""}>
-                <span className="n">{s.name}</span>
+                <span className="n">{s.name}{s.team && <small className="fl-faint" style={{ display: "block", fontWeight: 400 }}>Sample guest (made by the Keepsake team)</small>}</span>
                 {s.note && <span className="m">{s.note}</span>}
-                <span className="a">Chipped in {formatFiat(s.value, p.fiat)} of {p.basketShort}{s.proof ? <> · <a href={s.proof} target="_blank" rel="noreferrer">on Solana</a></> : " · writing…"}</span>
+                <span className="a">Chipped in {formatFiat(s.usd, "usd")} of {p.basketShort}{s.proof ? <> · <a href={s.proof} target="_blank" rel="noreferrer">on Solana</a></> : " · writing…"}</span>
               </li>
             ))}
           </ul>
@@ -287,6 +289,8 @@ export default function PotClient(p: { head: Head; slug: string; gift: string; o
           </div>
         </div>
       )}
+
+      <VerifyOnChain address={p.gift} kind="pot" />
 
       {isOrganiser && p.open && !cancelled && (
         <div className="fl-card">

@@ -207,6 +207,7 @@ tests/               vitest: scaled UI amounts, the pick, the reference, depth, 
 
 ## Known limits
 
+- **Currencies.** 73 currencies priced, 44 with Coingecko history, 29 shown as the dollar series at today's rate. The daily history refreshes once a day and the latest point is the live price (refreshed about every 2 minutes); 'given on' is the same day in every currency.
 - **Devnet and practice tokens.** A gift made here is not money. A practice mint stands in for the swap, so the token inside a gift is a look-alike of the real one (same extensions), not the real SPYx or XAUt0. Mainnet is only read.
 - **The first chip-in to a pot depends on the relayer.** A pot's first chip-in creates the gift and vault accounts, and the relayer pays for them and for the fee. If the fee wallet drops below 0.1 SOL, new gifts and chip-ins pause and the site says so.
 - **Upgrade authority is a 2-of-3 Squads multisig on devnet, but all three members are one developer's keys.** The program's upgrade authority is the vault `8LzguoJGTbNqY4dajvYucsDzUqvJkadByRzdgrK77pEH` of multisig `8nsh5BiJ2rkheYBRqVyUteQp81L7kH4NybKAgXbbkC8` (hand-over tx in [docs/UPGRADE-AND-VERIFY.md](docs/UPGRADE-AND-VERIFY.md), which also has the one-command check that the deployed program equals this source). Time lock is 0 on devnet; before any mainnet deploy the members must be separate people and the lock at least 48 hours. The program has not been audited by anyone else.

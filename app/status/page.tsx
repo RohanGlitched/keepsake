@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PageHero } from "@/components/site/Ui";
+import VerifyOnChain from "@/components/VerifyOnChain";
 import { GET as health } from "@/app/api/health/route";
 
 export const revalidate = 60;
@@ -44,6 +45,7 @@ export default async function Status() {
                 <tr><td data-label="">Gift program</td><td data-label="State"><a href={`https://explorer.solana.com/address/${h.program}?cluster=${h.cluster}`} target="_blank" rel="noreferrer">{h.program.slice(0, 8)}… on {h.cluster}</a></td></tr>
               </tbody>
             </table>
+            <div style={{ marginTop: 24, maxWidth: 720 }}><VerifyOnChain /></div>
             <p className="small muted" style={{ marginTop: 16 }}>Keepsake is in practice mode on Solana devnet. <Link href="/docs/practice">What that means</Link>. <a href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">Data provided by Coingecko</a>.</p>
           </div>
         </section>

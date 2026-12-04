@@ -18,10 +18,10 @@ export function gapSentence(fiat: string, pctFiat: number | null, pctUsd: number
  */
 export default function GrowthInsight(p: {
   fiat: string; value: number | null; given: number | null; pctFiat: number | null; pctUsd: number | null; since: string;
-  justGiven?: boolean; sender?: string | null; basketName: string; yearSentence?: string | null;
+  justGiven?: boolean; sender?: string | null; basketName: string; yearSentence?: string | null; converted?: string | null;
 }) {
   const cur = fiatName(p.fiat);
-  const sentence = gapSentence(p.fiat, p.pctFiat, p.pctUsd);
+  const sentence = p.converted ? null : gapSentence(p.fiat, p.pctFiat, p.pctUsd);
   const usdToo = p.fiat !== "usd" && p.pctUsd != null;
   const cls = (n: number | null) => (n == null ? "" : n >= 0 ? " pos" : " neg");
   const word = (n: number) => (n >= 0 ? "Up" : "Down");
@@ -30,7 +30,7 @@ export default function GrowthInsight(p: {
       <div className="fl-hero">
         <span className="fl-just">Just given</span>
         <p className="basis">Worth <b>{formatFiat(p.value, p.fiat)}</b> today, about what {p.sender ? (p.sender === "Your guests" ? "your guests" : p.sender) : "the sender"} paid. The change shows once it has had a day to move.</p>
-        {p.yearSentence && <p className="small fl-faint">{p.basketName.charAt(0).toUpperCase() + p.basketName.slice(1)} over the last 12 months: {p.yearSentence}</p>}
+        {p.yearSentence && <div className="fl-year"><b>The market, not your gift</b><p className="small fl-faint">{p.basketName.charAt(0).toUpperCase() + p.basketName.slice(1)} over the last 12 months: {p.yearSentence}</p></div>}
       </div>
     );
   }
@@ -41,7 +41,8 @@ export default function GrowthInsight(p: {
       </div>
       <p className="basis">Given as <b>{formatFiat(p.given, p.fiat)}</b>, worth <b>{formatFiat(p.value, p.fiat)}</b> today{usdToo && p.pctUsd != null ? <>. In dollars it is <b>{word(p.pctUsd).toLowerCase()} {formatPct(Math.abs(p.pctUsd)).replace(/^[+-]/, "")}</b> over the same time.</> : "."}</p>
       {sentence && <p className="fl-why-sentence">{sentence}</p>}
-      {p.yearSentence && <p className="small fl-faint">{p.basketName.charAt(0).toUpperCase() + p.basketName.slice(1)} over the last 12 months: {p.yearSentence}</p>}
+      {p.converted && <p className="fl-why-sentence">{p.converted}</p>}
+      {p.yearSentence && <div className="fl-year"><b>The market, not your gift</b><p className="small fl-faint">{p.basketName.charAt(0).toUpperCase() + p.basketName.slice(1)} over the last 12 months: {p.yearSentence}</p></div>}
     </div>
   );
 }

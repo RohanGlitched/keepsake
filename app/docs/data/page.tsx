@@ -28,6 +28,8 @@ export default async function Data() {
     <>
       <DocHead title="Data sources" lede="Every price, chart and depth figure on Keepsake comes from these calls, made from our server only. The list of tokens we have reviewed is ours; every number about them is fetched." />
 
+      <h2>Currencies and history</h2>
+      <p>73 currencies priced, 44 with Coingecko history, 29 shown as the dollar series at today&apos;s rate. The daily history refreshes once a day and the latest point is the live price (refreshed about every 2 minutes); &apos;given on&apos; is the same day in every currency.</p>
       <h2>What Coingecko does here</h2>
       <p>Coingecko is the reason Keepsake can show a true number, in any currency, and refuse a fake token. It does five jobs: the price, the history, your currency, the guard and the receipt.</p>
       <table className="data-table">

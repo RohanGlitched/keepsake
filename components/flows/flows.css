@@ -102,7 +102,9 @@
 .fl-homes li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); font-size: 15px; color: var(--ink-2); }
 .fl-homes li:first-child { border-top: 0; }
 .fl-homes b { font-size: 20px; font-weight: 650; color: var(--ink); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
-.fl-homes li[aria-current="true"] b { color: var(--accent); }
+.fl-homes li[aria-current="true"] span::after { content: "  (yours)"; color: var(--muted); font-size: 13px; }
+.fl-year { border-top: 1px solid var(--line); padding-top: 12px; display: grid; gap: 4px; }
+.fl-year b { font-size: 13px; letter-spacing: .02em; color: var(--muted); font-weight: 650; text-transform: uppercase; }
 .fl-message { font-size: 22px; line-height: 1.35; font-weight: 500; letter-spacing: -0.01em; display: grid; gap: 8px; }
 .fl-message cite { font-style: normal; font-size: 15px; color: var(--muted); font-weight: 500; }
 .fl-count { font-size: clamp(34px, 11vw, 48px); font-weight: 700; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
