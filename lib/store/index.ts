@@ -35,6 +35,8 @@ export type GiftMeta = {
   cancelSig?: string;
   potSlug?: string;
   demo?: boolean;
+  /** Practice gifts: the real token the practice token stands in for and is priced as (the vault holds `symbol`/`mint`, the practice token). */
+  pricedAs?: { symbol: string; name?: string; mint: string; cgId: string };
   /** Made by "Try it without a wallet": the house wallet is the sender, so it can't be cancelled. */
   practice?: boolean;
 };
@@ -59,12 +61,15 @@ export interface Store {
   getGift(address: string): Promise<GiftMeta | null>;
   putGift(g: GiftMeta): Promise<void>;
   listGifts(filter?: { sender?: string; limit?: number }): Promise<GiftMeta[]>;
-  /** Gifts the keeper still has to watch (not yet finished on chain), any age. */
-  listLiveGifts(limit?: number): Promise<GiftMeta[]>;
+  /** Gifts the keeper still has to watch (not yet finished on chain), any age, in address order. `after` is an exclusive cursor. */
+  listLiveGifts(limit?: number, after?: string): Promise<GiftMeta[]>;
+  /** How many gifts are still live (null when the store can't say). */
+  countLive(): Promise<number | null>;
   /** The keeper calls this once a gift is gone from chain and has nothing left to clean up. */
   markGiftDone(address: string): Promise<void>;
   getPot(slug: string): Promise<PotMeta | null>;
-  putPot(p: PotMeta): Promise<void>;
+  /** Create-only: false when a pot already exists at this slug. A pot is never overwritten. */
+  putPot(p: PotMeta): Promise<boolean>;
   addChip(slug: string, c: Chip): Promise<PotMeta | null>;
   listPots(limit?: number): Promise<PotMeta[]>;
   getReceipt(hash: string): Promise<Receipt | null>;

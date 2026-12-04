@@ -7,6 +7,7 @@ import { giftConn } from "../rpc";
 import { ata, decodeGift, programId, type GiftAccount, ixCloseChip, ixRefund, ixSweepEmpty, tokenProgramOf } from "./program";
 import { withHookAccounts } from "./hooks";
 import { mintAllowed } from "./allow";
+import { COL, firestoreOn, fsGet, fsInt, fsSet, fsText } from "../store/fs";
 
 // The keeper does the permissionless chores the program leaves to anyone:
 //  - open an accepted gift once its date has passed (the recipient does not have to come back),
@@ -19,27 +20,48 @@ const MAX_TX = 18;
 
 const PER_RUN = 150; // gifts checked per run; the cursor walks the whole live set across runs
 
-export type KeeperRun = { ts: number; live: number; checked: number; acted: number; errors: number; cursor: string };
+export type KeeperRun = { ts: number; live: number; checked: number; acted: number; errors: number; cursor: string; ms?: number; note?: string };
+
+/** A run older than this means the cron is not reaching us (it fires every 5 minutes). */
+export const KEEPER_STALE_MIN = 15;
+
+// The heartbeat lives in Firestore (shared by every instance) and is read straight from there. A per-instance memory or
+// /tmp copy would show whatever that one warm instance last saw, which is how it once read 98 minutes old against a 5-minute cron.
+async function beat(r: KeeperRun) {
+  if (firestoreOn()) await fsSet(COL.meta, "keeper-heartbeat", { ts: r.ts, live: r.live, checked: r.checked, acted: r.acted, errors: r.errors, cursor: r.cursor, ms: r.ms ?? 0, note: r.note ?? "" });
+  else await cacheSet("keeper", "last", r);
+}
 
 /** The latest run, for /api/health and /status. */
 export async function lastKeeperRun(): Promise<KeeperRun | null> {
-  return (await cacheGet<KeeperRun>("keeper", "last"))?.data ?? null;
+  if (!firestoreOn()) return (await cacheGet<KeeperRun>("keeper", "last"))?.data ?? null;
+  const d = await fsGet(COL.meta, "keeper-heartbeat");
+  if (!d) return null;
+  return { ts: fsInt(d, "ts"), live: fsInt(d, "live"), checked: fsInt(d, "checked"), acted: fsInt(d, "acted"), errors: fsInt(d, "errors"), cursor: fsText(d, "cursor") ?? "", ms: fsInt(d, "ms"), note: fsText(d, "note") || undefined };
 }
 
 export async function runKeeper(maxTx = MAX_TX): Promise<{ checked: number; live: number; actions: KeeperAction[] }> {
+  const t0 = Date.now();
   const actions: KeeperAction[] = [];
-  // Every gift not yet finished on chain, any age (not "the newest 200"), walked from where the last run stopped.
-  const live = (await store.listLiveGifts(1000)).sort((x, y) => (x.address < y.address ? -1 : 1));
-  const cursor = (await cacheGet<{ at: string }>("keeper", "cursor"))?.data.at ?? "";
-  const start = Math.max(0, live.findIndex((g) => g.address > cursor));
-  const batch = live.length ? Array.from({ length: Math.min(PER_RUN, live.length) }, (_, i) => live[(start + i) % live.length]) : [];
+  // Every gift not yet finished on chain, any age, in address order, one page per run, picking up where the last run stopped.
+  const cursor = (await cacheGet<{ at: string }>("keeper", "cursor", 1))?.data.at ?? "";
+  const liveCount = (await store.countLive().catch(() => null)) ?? 0;
+  let batch = await store.listLiveGifts(PER_RUN, cursor || undefined);
+  if (batch.length < PER_RUN) {
+    // Reached the end of the list: wrap around to the start for the rest of this run.
+    const seen = new Set(batch.map((g) => g.address));
+    batch = [...batch, ...(await store.listLiveGifts(PER_RUN - batch.length)).filter((g) => !seen.has(g.address))];
+  }
   let sent = 0;
   const log = async (gift: string, action: string, f: () => Promise<string>) => {
     if (sent >= maxTx) return;
     sent++;
     try { actions.push({ gift, action, signature: await f() }); } catch (e) { actions.push({ gift, action, error: e instanceof Error ? e.message.slice(0, 160) : "failed" }); }
   };
-  if (!(await floorOk("open"))) return { checked: 0, live: live.length, actions: [{ gift: "", action: "skipped", error: "relayer below its floor" }] };
+  if (!(await floorOk("open"))) {
+    await beat({ ts: Date.now(), live: liveCount, checked: 0, acted: 0, errors: 1, cursor, ms: Date.now() - t0, note: "relayer below its floor" }).catch(() => {});
+    return { checked: 0, live: liveCount, actions: [{ gift: "", action: "skipped", error: "relayer below its floor" }] };
+  }
 
   // A small pool reads gifts side by side, and nothing new starts after 40 s, so one run always ends inside the function limit.
   // One batched RPC read for the whole batch (the public devnet node rate-limits many small calls), then work only where there is work.
@@ -66,8 +88,8 @@ export async function runKeeper(maxTx = MAX_TX): Promise<{ checked: number; live
   };
   await Promise.all(Array.from({ length: 3 }, worker));
   await cacheSet("keeper", "cursor", { at: batch[Math.max(0, Math.min(next, batch.length) - 1)]?.address ?? lastDone });
-  await cacheSet("keeper", "last", { ts: Date.now(), live: live.length, checked, acted: actions.filter((x) => x.signature).length, errors: actions.filter((x) => x.error).length, cursor: lastDone } satisfies KeeperRun);
-  return { checked, live: live.length, actions };
+  await beat({ ts: Date.now(), live: liveCount, checked, acted: actions.filter((x) => x.signature).length, errors: actions.filter((x) => x.error).length, cursor: lastDone, ms: Date.now() - t0 });
+  return { checked, live: liveCount, actions };
 }
 
 type Log = (gift: string, action: string, f: () => Promise<string>) => Promise<void>;
@@ -83,10 +105,14 @@ export async function crankGift(meta: GiftMeta, log: Log, preloaded?: { account:
       // Gone (opened or cancelled). A pot may have Contributions left behind.
       if (meta.kind === "pot") {
         const chips = await listChips(meta.address);
-        for (const c of chips ?? []) {
+        if (chips == null) return; // couldn't list them: look again next run
+        for (const c of chips) {
           await log(meta.address, `close_chip ${c.contributor.slice(0, 4)}`, () => sendCrank([ixCloseChip({ gift: giftKey, contributor: new PublicKey(c.contributor), rentPayer: new PublicKey(c.rentPayer) })]));
         }
+        if (chips.length) return; // closed this run (or the per-run limit hit): confirm it is empty next run
       }
+      // Gone from chain with nothing left to clean up. Not for the first few minutes, so a node that hasn't seen a new gift yet can't retire it.
+      if (Date.now() / 1000 - meta.createdTs > 600) await store.markGiftDone(meta.address).catch(() => {});
       return;
     }
 

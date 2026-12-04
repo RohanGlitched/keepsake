@@ -1,6 +1,6 @@
 // Runs in the recipient's browser before the claim key signs anything (SPEC 2.3 step 5).
 // The server only ever receives one signature over one message, and the message fixes the recipient.
-import { Message, PublicKey } from "@solana/web3.js";
+import { Message, PublicKey, Transaction } from "@solana/web3.js";
 import bs58 from "bs58";
 import { ata, ATA_PROGRAM_ID, COMPUTE_BUDGET_ID, giftPda, programId, tokenProgramOf } from "./program";
 
@@ -71,5 +71,42 @@ export function checkClaimMessageStrict(a: Parameters<typeof checkClaimMessage>[
     } else main++;
   }
   if (main !== 1) return { ok: false, reason: "The message must hold exactly one gift instruction." };
+  return { ok: true };
+}
+
+/**
+ * A sender-signed cancel (disc 4) or close_pot (disc 6) is relayed only when it is exactly that: one Keepsake
+ * instruction of that kind, aimed at this gift account, with the gift's own sender as its signer, plus optional
+ * compute-budget and token-account setup. Anything else (a chip-in, a claim, someone else's gift) is refused.
+ */
+export function checkSenderTx(a: { txB64: string; gift: PublicKey; sender: PublicKey; kind: "cancel" | "close_pot" }): ClaimCheck {
+  let tx: Transaction;
+  try {
+    tx = Transaction.from(Buffer.from(a.txB64, "base64"));
+  } catch {
+    return { ok: false, reason: "That isn't a Solana transaction." };
+  }
+  const want = a.kind === "cancel" ? 4 : 6;
+  let main = 0;
+  for (const ix of tx.instructions) {
+    if (ix.programId.equals(COMPUTE_BUDGET_ID)) {
+      if (ix.data[0] !== 2 || ix.data.length !== 5 || ix.data.readUInt32LE(1) > 400_000) return { ok: false, reason: "The transaction sets fees we don't allow." };
+      continue;
+    }
+    if (ix.programId.equals(ATA_PROGRAM_ID)) {
+      // The fee wallet may open the sender's own token account (for the refund) and nobody else's.
+      if (!ix.keys[2]?.pubkey.equals(a.sender)) return { ok: false, reason: "The transaction opens an account for someone else." };
+      continue;
+    }
+    if (!ix.programId.equals(programId())) return { ok: false, reason: "The transaction has an instruction that isn't part of this action." };
+    if (ix.data[0] !== want) return { ok: false, reason: `That isn't a ${a.kind === "cancel" ? "cancel" : "close"} instruction.` };
+    const [signerKey, giftKey] = ix.keys;
+    if (!giftKey?.pubkey.equals(a.gift)) return { ok: false, reason: "That transaction is for a different gift." };
+    if (!signerKey?.isSigner || !signerKey.pubkey.equals(a.sender)) return { ok: false, reason: "That transaction isn't signed by this gift's sender." };
+    main++;
+  }
+  if (main !== 1) return { ok: false, reason: "The transaction must hold exactly one gift instruction." };
+  const signed = tx.signatures.some((s) => s.publicKey.equals(a.sender) && s.signature);
+  if (!signed) return { ok: false, reason: "The sender's signature is missing." };
   return { ok: true };
 }

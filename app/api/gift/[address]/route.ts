@@ -1,6 +1,8 @@
 import { cacheGet } from "@/lib/cache";
 import { readGift, openAccepted, buildCancel, buildClosePot, relayClientSigned, explorer, paced } from "@/lib/solana/relayer";
 import { store } from "@/lib/store";
+import { PublicKey } from "@solana/web3.js";
+import { checkSenderTx } from "@/lib/solana/verify";
 import { body, fail, ipKey, isB58, ok } from "@/lib/api";
 
 export const dynamic = "force-dynamic";
@@ -45,6 +47,10 @@ export async function POST(req: Request, ctx: { params: Promise<{ address: strin
   }
   if (b.action === "relay-cancel" || b.action === "relay-close-pot") {
     if (!b.tx) return fail("Bad request");
+    if (!g.account) return fail("This gift has already been opened or cancelled.", 409);
+    // Only the sender's own cancel / close of THIS gift is relayed and recorded, never some other transaction.
+    const chk = checkSenderTx({ txB64: b.tx, gift: new PublicKey(address), sender: new PublicKey(g.account.sender), kind: b.action === "relay-cancel" ? "cancel" : "close_pot" });
+    if (!chk.ok) return fail(chk.reason, 400);
     try {
       const sig = await relayClientSigned(b.tx);
       if (meta && b.action === "relay-cancel") await store.putGift({ ...meta, cancelSig: sig });

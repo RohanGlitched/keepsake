@@ -5,12 +5,13 @@ import { PRACTICE } from "@/lib/catalogue";
 import { getPriceBook, priceIn } from "@/lib/market";
 import { potWithChain } from "@/lib/closed";
 import { crankByAddress } from "@/lib/solana/keeper";
-import { buildCancel, buildChip, listChips, readGift, relayClientSigned, vaultBalance, explorer, practiceRaw, paced, floorOk } from "@/lib/solana/relayer";
+import { buildCancel, buildChip, listChips, readGift, relayClientSigned, vaultBalance, explorer, practiceRaw, paced, floorOk, rentBudgetOk } from "@/lib/solana/relayer";
 import { rawToUi } from "@/lib/amount";
 import { body, fail, ipKey, isB58, ok } from "@/lib/api";
 import { cacheGet, cacheSet } from "@/lib/cache";
 import { chipPda } from "@/lib/solana/program";
 import { messageHash } from "@/lib/builds";
+import { checkSenderTx } from "@/lib/solana/verify";
 import { verifyChip } from "@/lib/actions-server";
 
 export const dynamic = "force-dynamic";
@@ -63,6 +64,9 @@ export async function POST(req: Request, ctx: { params: Promise<{ slug: string }
     if (g.account.status !== "open") return fail("The couple already accepted this pot, so it can't be cancelled.", 409);
     if (raw.action === "cancel-build") return ok({ tx: await buildCancel({ gift: g.account, giftAddress: pot.gift }) });
     if (!raw.tx) return fail("Bad request");
+    // Only the organiser's own cancel of this pot is relayed, never some other transaction.
+    const chk = checkSenderTx({ txB64: raw.tx, gift: new PublicKey(pot.gift), sender: new PublicKey(g.account.sender), kind: "cancel" });
+    if (!chk.ok) return fail(chk.reason, 400);
     try {
       const sig = await relayClientSigned(raw.tx);
       const refunds = await crankByAddress(pot.gift).catch(() => []);
@@ -82,12 +86,14 @@ export async function POST(req: Request, ctx: { params: Promise<{ slug: string }
     const g = await readGift(pot.gift);
     if (!g?.account) return fail("This pot has been opened already.", 409);
     if (g.account.mint !== p.mint) return fail("This pot doesn't hold the token it should. Chip-ins are switched off for it.", 403);
+    if (g.account.sender !== pot.organiser) return fail("This pot's link no longer matches its organiser, so chip-ins are switched off for it.", 403);
     if (g.account.potClosed) return fail("The organiser closed this pot to new chip-ins.", 409);
     const total = Number(g.account.totalIn);
     const book = await getPriceBook();
     const pu = priceIn(book, pr.mirrors, "usd");
     if (!pu) return fail("Live prices are unavailable, so we can't size the chip-in. Try again in a minute.", 503);
     if (rawToUi(total, p.decimals, pr.multiplier) * pu + usd > 1000) return fail("This pot is at its $1,000 beta cap.");
+    if (!await rentBudgetOk()) return fail("Today's sponsored chip-ins are used up for everyone. Try again tomorrow.", 429);
     const { raw } = await practiceRaw(pot.basket, usd, pu);
     const built = await buildChip({ gift: pot.gift, contributor: b.contributor, basket: pot.basket, amountRaw: raw });
     await cacheSet("chip", `${slug}:${b.contributor}`, { usd, raw: raw.toString(), name: (b.name || "A guest").slice(0, 40), note: (b.note || "").slice(0, 140), country: (b.country || "").slice(0, 2), msgHash: messageHash(built.tx) });

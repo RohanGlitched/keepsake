@@ -43,14 +43,28 @@ export const localStore: Store = {
       .sort((a, b) => b.createdTs - a.createdTs)
       .slice(0, filter.limit ?? 50);
   },
-  async listLiveGifts(limit = 500) { return all<GiftMeta>("gifts").slice(0, limit); },
+  async listLiveGifts(limit = 500, after) {
+    return all<GiftMeta>("gifts").sort((a, b) => (a.address < b.address ? -1 : 1)).filter((g) => !after || g.address > after).slice(0, limit);
+  },
+  async countLive() { return all<GiftMeta>("gifts").length; },
   async markGiftDone() { /* the local store keeps no status; the keeper just re-checks */ },
   async getPot(s) { return read<PotMeta>("pots", s); },
-  async putPot(p) { write("pots", p.slug, p); },
+  async putPot(p) {
+    // Create-only: "wx" fails when the file exists, so a pot is never replaced.
+    const file = f("pots", p.slug);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    try { fs.writeFileSync(file, JSON.stringify(p, null, 1), { flag: "wx" }); return true; } catch (e) {
+      if ((e as NodeJS.ErrnoException).code === "EEXIST") return false;
+      throw e;
+    }
+  },
   async addChip(slug, c: Chip) {
     const p = read<PotMeta>("pots", slug);
     if (!p) return null;
-    if (!p.chips.some((x) => x.sig === c.sig)) p.chips.push(c);
+    if (!p.chips.some((x) => x.sig === c.sig)) {
+      if (!c.sig.startsWith("chain:")) p.chips = p.chips.filter((x) => x.sig !== `chain:${c.contributor}`);
+      p.chips.push(c);
+    }
     write("pots", slug, p);
     return p;
   },

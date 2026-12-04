@@ -5,7 +5,7 @@ import { basketById, PRACTICE } from "@/lib/catalogue";
 import { basketFor } from "@/lib/eligibility";
 import { countryName } from "@/lib/fiat";
 import { getPriceBook, priceIn } from "@/lib/market";
-import { buildCreate, faucet, floorOk, paced, practiceRaw, readGift, relayClientSigned, relayerConfigured, explorer } from "@/lib/solana/relayer";
+import { buildCreate, faucet, floorOk, paced, rentBudgetOk, practiceRaw, readGift, relayClientSigned, relayerConfigured, explorer } from "@/lib/solana/relayer";
 import { KIND_SINGLE, FLAG_PASSPHRASE } from "@/lib/solana/program";
 import { store, type GiftMeta } from "@/lib/store";
 import { CLUSTER } from "@/lib/rpc";
@@ -51,6 +51,7 @@ export async function POST(req: Request) {
   const priceUsd = priceIn(book, pricedAs, "usd");
   if (!priceUsd) return fail("Live prices are unavailable right now. Try again in a minute.", 503);
   const { raw } = await practiceRaw(eff.id, usd, priceUsd);
+  if (!await rentBudgetOk()) return fail("Today's sponsored gifts are used up for everyone. Try again tomorrow.", 429);
   const house = faucet();
   try {
     const built = await buildCreate({

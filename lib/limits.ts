@@ -43,3 +43,15 @@ export async function rateOk(key: string, max: number, windowMs: number): Promis
     return memOk();
   }
 }
+
+/** How many hits the current window of a rate key has counted so far (for the health readout). */
+export async function rateCount(key: string, windowMs: number): Promise<number | null> {
+  const now = Date.now();
+  if (!firestoreOn()) return (hitsMem.get(key) ?? []).filter((t) => now - t < windowMs).length;
+  try {
+    const id = `rate-${key.replace(/[^A-Za-z0-9]/g, "_")}-${windowMs}-${Math.floor(now / windowMs)}`;
+    return fsInt((await fsGet(COL.meta, id)) ?? undefined, "n");
+  } catch {
+    return null;
+  }
+}

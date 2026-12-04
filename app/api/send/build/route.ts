@@ -5,7 +5,7 @@ import { basketById, PRACTICE } from "@/lib/catalogue";
 import { basketFor } from "@/lib/eligibility";
 import { countryName } from "@/lib/fiat";
 import { getPriceBook, priceIn } from "@/lib/market";
-import { buildCreate, floorOk, paced, practiceRaw, relayerConfigured } from "@/lib/solana/relayer";
+import { buildCreate, floorOk, paced, practiceRaw, relayerConfigured, rentBudgetOk, unopenedBySender, MAX_UNOPENED_PER_SENDER, MAX_SEAL_DAYS } from "@/lib/solana/relayer";
 import { body, fail, ipKey, isB58, ok } from "@/lib/api";
 import { rememberBuild, messageHash } from "@/lib/builds";
 import { KIND_POT, KIND_SINGLE, FLAG_PASSPHRASE } from "@/lib/solana/program";
@@ -35,7 +35,7 @@ export async function POST(req: Request) {
   if (kind === "single" && (!Number.isFinite(usd) || usd < 5 || usd > 100)) return fail("Gifts are $5 to $100 during the beta.");
   const now = Math.floor(Date.now() / 1000);
   const unlockTs = Math.max(0, Math.floor(Number(b.unlockTs) || 0));
-  if (unlockTs && (unlockTs < now - 60 || unlockTs > now + 20 * 365.25 * 86400)) return fail("Pick a seal date between today and 20 years from now.");
+  if (unlockTs && (unlockTs < now - 60 || unlockTs > now + MAX_SEAL_DAYS * 86400)) return fail("Pick a seal date between today and one year from now.");
   const p = PRACTICE[eff.id];
   if (!p) return fail("This box isn't available in practice mode yet.");
 
@@ -56,6 +56,10 @@ export async function POST(req: Request) {
   if (kind === "single" && !priceUsd) return fail("Live prices are unavailable right now, so we can't size the gift. Try again in a minute.", 503);
   const { raw } = kind === "single" ? await practiceRaw(eff.id, usd, priceUsd!) : { raw: 0n };
   const receiptHash = Uint8Array.from(Buffer.from(pick.hash, "hex"));
+  // The fee wallet fronts about 0.0046 SOL of rent per gift until it opens. Cap what one wallet can leave locked, and what all callers can start in a day.
+  const open = await unopenedBySender(b.sender);
+  if (open != null && open >= MAX_UNOPENED_PER_SENDER) return fail(`This wallet already has ${open} unopened gifts. Wait for some to be opened or cancel one, then send again.`, 429);
+  if (!await rentBudgetOk()) return fail("Today's sponsored gifts are used up for everyone. Try again tomorrow; opening gifts still works.", 429);
   try {
     const built = await buildCreate({
       basket: eff.id, sender: b.sender, claim: b.claim, amountRaw: raw, kind: kind === "pot" ? KIND_POT : KIND_SINGLE,

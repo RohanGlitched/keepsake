@@ -1,4 +1,4 @@
-import { rateOk } from "../limits";
+import { rateOk, rateCount } from "../limits";
 import "server-only";
 import crypto from "node:crypto";
 import bs58 from "bs58";
@@ -13,6 +13,7 @@ import {
   programId, setComputeLimit, tokenProgramOf, CHIP_SIZE, explainError, type GiftAccount,
 } from "./program";
 import { PRACTICE } from "../catalogue";
+import { store } from "../store";
 import { uiToRaw } from "../amount";
 
 // The relayer pays fees and rent so senders' and recipients' wallets never need SOL.
@@ -28,7 +29,13 @@ export const relayerConfigured = () => Boolean(process.env.RELAYER_SECRET_KEY);
 // keeper's opens and refunds (which give rent back) keep working below it.
 export const FLOORS = { open: 0.01, create: 0.1, exit: 0.05 } as const;
 /** Most sponsored creations (gifts and first chip-ins, all callers together) per day. Rotating IPs does not get around this. */
-export const DAILY_RENT_BUDGET = 400;
+export const DAILY_RENT_BUDGET = 600;
+/** Most unopened (still on-chain) gifts one sender wallet may have sponsored at a time. */
+export const MAX_UNOPENED_PER_SENDER = 8;
+/** Longest seal the sponsored send flow accepts (the rent stays locked until the gift opens). */
+export const MAX_SEAL_DAYS = 366;
+/** Rent a gift locks: the 232-byte Gift account plus its vault token account, in SOL (rent-exempt minimums). */
+export const RENT_PER_GIFT_SOL = 0.0046;
 const LAMPORTS = 1e9;
 
 let balCache: { at: number; sol: number } | null = null;
@@ -45,6 +52,27 @@ export async function relayerBalance(): Promise<number | null> {
 export async function floorOk(cls: keyof typeof FLOORS) {
   const b = await relayerBalance();
   return b == null ? true : b >= FLOORS[cls];
+}
+
+/** Takes one unit of today's shared budget of sponsored creations. Every path that fronts rent calls this; false means "come back tomorrow". */
+export function rentBudgetOk(): Promise<boolean> {
+  return rateOk("rent:all", DAILY_RENT_BUDGET, 24 * 3600_000);
+}
+export const rentUsedToday = () => rateCount("rent:all", 24 * 3600_000);
+
+/** How many of this sender's gifts are still on chain (unopened, uncancelled). null if the chain can't be read. */
+export async function unopenedBySender(sender: string): Promise<number | null> {
+  try {
+    const mine = await store.listGifts({ sender, limit: 200 });
+    let n = 0;
+    for (let i = 0; i < mine.length; i += 100) {
+      const infos = await giftConn().getMultipleAccountsInfo(mine.slice(i, i + 100).map((g) => new PublicKey(g.address)), "confirmed");
+      n += infos.filter((a) => a && a.owner.equals(programId())).length;
+    }
+    return n;
+  } catch {
+    return null;
+  }
 }
 
 // Pace: per key (IP or wallet) and overall, counted in shared Firestore buckets (lib/limits.ts).

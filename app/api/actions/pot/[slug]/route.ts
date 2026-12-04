@@ -2,7 +2,7 @@ import { potPricing } from "@/lib/potprice";
 import { store } from "@/lib/store";
 import { PRACTICE } from "@/lib/catalogue";
 import { getPriceBook, priceIn } from "@/lib/market";
-import { buildChip, floorOk, paced, practiceRaw, readGift } from "@/lib/solana/relayer";
+import { buildChip, floorOk, paced, rentBudgetOk, practiceRaw, readGift } from "@/lib/solana/relayer";
 import { rawToUi } from "@/lib/amount";
 import { ipKey } from "@/lib/api";
 import { signThanks } from "@/lib/actions-server";
@@ -43,11 +43,13 @@ export async function POST(req: Request, ctx: { params: Promise<{ slug: string }
   const g = await readGift(pot.gift);
   if (!g?.account) return actionError("This pot has been opened already.", 409);
   if (g.account.potClosed) return actionError("The organiser closed this pot to new chip-ins.", 409);
+  if (g.account.sender !== pot.organiser) return actionError("This pot's link no longer matches its organiser, so chip-ins are switched off for it.", 403);
   const pr = await potPricing(pot); const p = pr.p;
   const book = await getPriceBook();
   const pu = priceIn(book, pr.mirrors, "usd");
   if (!pu) return actionError("Live prices are unavailable, so we can't size the chip-in. Try again in a minute.", 503);
   if (rawToUi(Number(g.account.totalIn), p.decimals, pr.multiplier) * pu + amount > 1000) return actionError("This pot is at its $1,000 beta cap.", 409);
+  if (!await rentBudgetOk()) return actionError("Today's sponsored chip-ins are used up for everyone. Try again tomorrow.", 429);
   try {
     const { raw } = await practiceRaw(pot.basket, amount, pu);
     const built = await buildChip({ gift: pot.gift, contributor: account, basket: pot.basket, amountRaw: raw });

@@ -43,7 +43,10 @@ export async function POST(req: Request, ctx: { params: Promise<{ slug: string }
     const book = await getPriceBook();
     const pu = priceIn(book, pr.mirrors, "usd");
     const usd = pu ? Math.round(rawToUi(verified.raw, p.decimals, pr.multiplier) * pu * 100) / 100 : 0;
-    if (!have) {
+    // The wall is written only for a link we signed for this exact transaction. A stranger who calls this with someone else's
+    // public signature gets a thank-you card and writes nothing, so they can't pin "A guest" on a real guest's entry first.
+    // (The chip still shows on the wall: the pot page recovers deposits from the chain.)
+    if (!have && signed) {
       await store.addChip(slug, { contributor: account, name, note: noteText, amountRaw: verified.raw.toString(), usd, ts: Math.floor(Date.now() / 1000), sig: signature });
     }
     line = `Thank you, ${name}. Your ${usd0(usd)} is in the pot on Solana devnet (${proof}).`;

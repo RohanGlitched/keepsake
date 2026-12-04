@@ -27,6 +27,13 @@ export async function POST(req: Request) {
   if (!same) return fail("That isn't the transaction we prepared for this gift, so nothing was sent.", 400);
   const existing = await store.getGift(b.gift).catch(() => null);
   if (existing?.createSig) return fail("This gift already exists.", 409);
+  // The pot's slug is its public identity (invitation, Blink, QR). It carries 16 characters of the gift's own address, so it
+  // can't be ground to collide, and a slug that already belongs to a different gift is refused before anything is sent.
+  const potSlug = build.kind === "pot" && b.pot ? `${slugify(String(b.pot.names ?? ""))}-${b.gift.slice(0, 16).toLowerCase()}` : undefined;
+  if (potSlug) {
+    const taken = await store.getPot(potSlug).catch(() => null);
+    if (taken && taken.gift !== b.gift) return fail("That pot link is already taken.", 409);
+  }
   let sig: string;
   try {
     sig = await relayClientSigned(b.tx);
@@ -38,16 +45,17 @@ export async function POST(req: Request) {
   if (!acc || acc.sender !== build.sender) return fail("The gift wasn't found on chain after sending. Check the proof link.", 500);
   const p = PRACTICE[build.basket];
   const note = b.note && typeof b.note.iv === "string" && typeof b.note.ct === "string" && b.note.ct.length < 20_000 ? b.note : null;
-  let potSlug: string | undefined;
-  if (build.kind === "pot" && b.pot) {
-    const base = slugify(b.pot.names);
-    potSlug = `${base}-${b.gift.slice(0, 4).toLowerCase()}`;
+  if (potSlug && b.pot) {
     const pot: PotMeta = {
-      slug: potSlug, gift: b.gift, names: b.pot.names.slice(0, 80), occasion: (b.pot.occasion || "wedding").slice(0, 24), dateIso: (b.pot.dateIso || "").slice(0, 10),
+      slug: potSlug, gift: b.gift, names: String(b.pot.names ?? "").slice(0, 80), occasion: (b.pot.occasion || "wedding").slice(0, 24), dateIso: (b.pot.dateIso || "").slice(0, 10),
       basket: build.basket, goalUsd: b.pot.goalUsd && b.pot.goalUsd > 0 ? Math.min(1000, b.pot.goalUsd) : null, listed: Boolean(b.pot.listed),
       organiser: build.sender, createdTs: Math.floor(Date.now() / 1000), chips: [],
     };
-    await store.putPot(pot);
+    // Create-only: never replaces a pot. If a pot for this very gift is already there (a retried submit) that is fine.
+    if (!(await store.putPot(pot))) {
+      const there = await store.getPot(potSlug);
+      if (!there || there.gift !== b.gift || there.organiser !== build.sender) return fail("That pot link is already taken.", 409);
+    }
   }
   const meta: GiftMeta = {
     address: b.gift, cluster: CLUSTER, kind: build.kind, basket: build.basket, symbol: build.symbol, mint: acc.mint, program: acc.tokenProgram,

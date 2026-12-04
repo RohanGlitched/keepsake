@@ -66,14 +66,52 @@ export async function fsSet(col: string, id: string, fields: Record<string, stri
   return true;
 }
 
-export async function fsQuery(col: string, opts: { where?: [string, string]; orderBy?: string; limit?: number }): Promise<Doc[]> {
+/** Create-only write: succeeds (true) only when no document exists at this id. Never overwrites. */
+export async function fsCreate(col: string, id: string, fields: Record<string, string | number>): Promise<boolean> {
+  const r = await call("PATCH", `${BASE}/${col}/${docId(id)}?currentDocument.exists=false`, { fields: enc(fields) });
+  if (r.ok) return true;
+  const t = await r.text().catch(() => "");
+  if ((r.status === 409 || r.status === 400 || r.status === 412) && /ALREADY_EXISTS|FAILED_PRECONDITION|already exists/i.test(t)) return false;
+  throw new Error(`Firestore create ${col}: HTTP ${r.status}`);
+}
+
+/** Writes only the named fields of an existing document (others keep their value). false when the document does not exist. */
+export async function fsUpdateFields(col: string, id: string, fields: Record<string, string | number>): Promise<boolean> {
+  const mask = Object.keys(fields).map((k) => `updateMask.fieldPaths=${encodeURIComponent(k)}`).join("&");
+  const r = await call("PATCH", `${BASE}/${col}/${docId(id)}?currentDocument.exists=true&${mask}`, { fields: enc(fields) });
+  if (r.ok) return true;
+  const t = await r.text().catch(() => "");
+  if ((r.status === 404 || r.status === 400 || r.status === 409) && /NOT_FOUND|FAILED_PRECONDITION|No document/i.test(t)) return false;
+  throw new Error(`Firestore update ${col}: HTTP ${r.status}`);
+}
+
+export async function fsQuery(col: string, opts: { where?: [string, string]; orderBy?: string; limit?: number; byName?: boolean; after?: string }): Promise<Doc[]> {
   const sq: Record<string, unknown> = { from: [{ collectionId: col }], limit: opts.limit ?? 50 };
   if (opts.where) sq.where = { fieldFilter: { field: { fieldPath: opts.where[0] }, op: "EQUAL", value: { stringValue: opts.where[1] } } };
   if (opts.orderBy) sq.orderBy = [{ field: { fieldPath: opts.orderBy }, direction: "DESCENDING" }];
+  // Stable order by document id, with a cursor, so a long list can be walked in pages.
+  if (opts.byName) {
+    sq.orderBy = [{ field: { fieldPath: "__name__" }, direction: "ASCENDING" }];
+    if (opts.after) sq.startAt = { values: [{ referenceValue: `${ROOT}/${col}/${docId(opts.after)}` }], before: false };
+  }
   const r = await call("POST", `${BASE}:runQuery`, { structuredQuery: sq });
   if (!r.ok) throw new Error(`Firestore query ${col}: HTTP ${r.status}`);
   const rows = (await r.json()) as { document?: Doc }[];
   return rows.map((x) => x.document).filter((d): d is Doc => Boolean(d));
+}
+
+/** Number of documents matching an equality filter (one aggregation call, no documents read). */
+export async function fsCount(col: string, where: [string, string]): Promise<number | null> {
+  const r = await call("POST", `${BASE}:runAggregationQuery`, {
+    structuredAggregationQuery: {
+      structuredQuery: { from: [{ collectionId: col }], where: { fieldFilter: { field: { fieldPath: where[0] }, op: "EQUAL", value: { stringValue: where[1] } } } },
+      aggregations: [{ alias: "n", count: {} }],
+    },
+  });
+  if (!r.ok) return null;
+  const rows = (await r.json()) as { result?: { aggregateFields?: { n?: { integerValue?: string } } } }[];
+  const n = rows[0]?.result?.aggregateFields?.n?.integerValue;
+  return n == null ? null : Number(n);
 }
 
 /** Atomic counters: increments `paths` by one and stamps `last.<name>` with the server time. */

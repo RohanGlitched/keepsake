@@ -14,7 +14,8 @@ export async function POST(req: Request) {
   const got = req.headers.get("x-admin-token") || "";
   const a = Buffer.from(want), b = Buffer.from(got);
   if (!want || a.length !== b.length || !timingSafeEqual(a, b)) return fail("Not allowed", 403);
-  const out = await runKeeper();
-  const warm = await prewarm().catch(() => ({ warmed: 0, failed: 0 }));
+  let out;
+  try { out = await runKeeper(); } catch (e) { return fail(`Keeper run failed: ${e instanceof Error ? e.message.slice(0, 200) : "unknown"}`, 500); }
+  const warm = await prewarm().catch(() => ({ warmed: 0, failed: 0, baselines: 0 }));
   return ok({ ...out, warm });
 }
