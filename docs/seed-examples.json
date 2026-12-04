@@ -1,92 +1,93 @@
 {
-  "base": "https://keepsake-seven-nu.vercel.app",
-  "cluster": "devnet",
-  "seededAt": "2026-12-03T19:50:43.430Z",
-  "note": "Practice gifts on Solana devnet. Practice tokens have no market value. The unopened links are public on purpose.",
-  "items": [
+ "base": "https://keepsake-seven-nu.vercel.app",
+ "cluster": "devnet",
+ "seededAt": "2026-12-03T19:50:43.430Z",
+ "note": "Practice gifts on Solana devnet. Practice tokens have no market value. The unopened links are public on purpose.",
+ "items": [
+  {
+   "title": "A birthday gift, opened",
+   "basket": "sp500",
+   "usd": 15,
+   "state": "opened",
+   "gift": "ESjzLdNPvfmg7PHsf9pgtgzAeXCNi3u62Kfevpa6P6Q4",
+   "page": "https://keepsake-seven-nu.vercel.app/g/ESjzLdNPvfmg7PHsf9pgtgzAeXCNi3u62Kfevpa6P6Q4",
+   "vault": "https://explorer.solana.com/address/ESjzLdNPvfmg7PHsf9pgtgzAeXCNi3u62Kfevpa6P6Q4?cluster=devnet",
+   "created": "https://explorer.solana.com/tx/4yXxQpU4qN3gXweQ2ZJQXMrGcvXvV3qtW4ATUJgy5zMsGgCgpExXLKZk1Wkoxn9aJ7SvvNx8QZYpuuty5y7kTKEN?cluster=devnet",
+   "opened": "https://explorer.solana.com/tx/2m3RKt3pUrz6BxwnywhjgNpg7tEkp8Mq5JJKsZeqr512nuJdqX1x9qh62EbuC9Q6RmQYeecz7yBdkEk1cWctczD9?cluster=devnet",
+   "recipientWallet": "https://explorer.solana.com/address/3sV2e3tXPtALHrhG4NbKu3MB739TshwEfjrrWzDavy3Q?cluster=devnet"
+  },
+  {
+   "title": "A gold gift waiting to be opened (practice, open it yourself)",
+   "basket": "gold",
+   "usd": 20,
+   "state": "ready",
+   "gift": "7R9ZEod4aPN87XcZrubwPBm54tiYf4PtY41sMhFuErEd",
+   "link": "https://keepsake-seven-nu.vercel.app/g/7R9ZEod4aPN87XcZrubwPBm54tiYf4PtY41sMhFuErEd#7Lx7zyNLfsF8gbKvsNN8Q36FsT1K83ZJtKNLc6BmqqvW",
+   "vault": "https://explorer.solana.com/address/7R9ZEod4aPN87XcZrubwPBm54tiYf4PtY41sMhFuErEd?cluster=devnet",
+   "created": "https://explorer.solana.com/tx/b4tUbDQWmN14QhQUDP49TK2m6yQgkXpx15SfxxX2MrG8kC7kzNRp82onVSXbDLW6ZvsvwydpnPMEmSdgp6XowP5?cluster=devnet"
+  },
+  {
+   "title": "A time capsule sealed for a year",
+   "basket": "dollars",
+   "usd": 10,
+   "state": "sealed",
+   "unlockAt": "2027-12-03T19:50:23.000Z",
+   "gift": "31jy1481ewihWaee9hDj6g76CvyddCXLJ8Ngso26RcgR",
+   "link": "https://keepsake-seven-nu.vercel.app/g/31jy1481ewihWaee9hDj6g76CvyddCXLJ8Ngso26RcgR#4gJSz3bd6ognEPVHNgbyXsprnVGg7Yu8SmATZP2ikZ4R",
+   "vault": "https://explorer.solana.com/address/31jy1481ewihWaee9hDj6g76CvyddCXLJ8Ngso26RcgR?cluster=devnet",
+   "created": "https://explorer.solana.com/tx/4nN8zdvFFy4YK1yzBp9Q5AHgREjzQtgjGnsdAk4bNibZUHAtqCQok1MVcwozngcjBAf2uPiCdL73MvhgQeRH6qWn?cluster=devnet"
+  },
+  {
+   "title": "A gift the sender took back",
+   "basket": "bitcoin",
+   "usd": 8,
+   "state": "cancelled",
+   "gift": "DZP63xVKBGSRwjwXUM6kMmtc5nWXcGp43gdfX9dbgTe9",
+   "page": "https://keepsake-seven-nu.vercel.app/g/DZP63xVKBGSRwjwXUM6kMmtc5nWXcGp43gdfX9dbgTe9",
+   "created": "https://explorer.solana.com/tx/3dTVxzChfYsp6ejTGkSd59TPPJaX5bgoZ9EDGX4qAnK1btDp1qTGFBNz6HWkiLivqBuUBLSpnUvZoMgcZrc1HxCs?cluster=devnet",
+   "cancelled": "https://explorer.solana.com/tx/2UdR4WGhaiW6nGvbTM6CFqhzZvSuAkVS9yZP2Wv3G42Dxf9sxKMNPSGeqDJfrZKb5UycoWPd5wwa3KouY2ZrqR2P?cluster=devnet"
+  },
+  {
+   "title": "A wedding pot with guests in five countries",
+   "basket": "gold",
+   "state": "open",
+   "slug": "priya-and-arjun-aegf",
+   "page": "https://keepsake-seven-nu.vercel.app/pot/priya-and-arjun-aegf",
+   "vault": "https://explorer.solana.com/address/AEgfeDPjw3bjUxDbzzFzhPnJvYRVGGZcfBTVQT1CrLvR?cluster=devnet",
+   "created": "https://explorer.solana.com/tx/4odCtJT4U4JLBqa3wwc7NGaoSGV8X3Br9j2zM6yt5AzAMVbJqwNRYWQfkycKQgy7Rmd2G3YMZK15gi4gJSERiMZo?cluster=devnet",
+   "chips": [
     {
-      "title": "A birthday gift, opened",
-      "basket": "sp500",
-      "usd": 15,
-      "state": "opened",
-      "gift": "ESjzLdNPvfmg7PHsf9pgtgzAeXCNi3u62Kfevpa6P6Q4",
-      "page": "https://keepsake-seven-nu.vercel.app/g/ESjzLdNPvfmg7PHsf9pgtgzAeXCNi3u62Kfevpa6P6Q4",
-      "vault": "https://explorer.solana.com/address/ESjzLdNPvfmg7PHsf9pgtgzAeXCNi3u62Kfevpa6P6Q4?cluster=devnet",
-      "created": "https://explorer.solana.com/tx/4yXxQpU4qN3gXweQ2ZJQXMrGcvXvV3qtW4ATUJgy5zMsGgCgpExXLKZk1Wkoxn9aJ7SvvNx8QZYpuuty5y7kTKEN?cluster=devnet",
-      "opened": "https://explorer.solana.com/tx/2m3RKt3pUrz6BxwnywhjgNpg7tEkp8Mq5JJKsZeqr512nuJdqX1x9qh62EbuC9Q6RmQYeecz7yBdkEk1cWctczD9?cluster=devnet",
-      "recipientWallet": "https://explorer.solana.com/address/3sV2e3tXPtALHrhG4NbKu3MB739TshwEfjrrWzDavy3Q?cluster=devnet"
+     "guest": "Rhea",
+     "country": "IN",
+     "usd": 25,
+     "tx": "https://explorer.solana.com/tx/2M1yc3s5zGWDrRNpmStfMrRtwwcZMeFJCERZCpdqzT86pPA4XajGMxsSoC7AXhUvubVA8Byn5xafPFkT6mwzTVF6?cluster=devnet"
     },
     {
-      "title": "A gold gift waiting to be opened (practice, open it yourself)",
-      "basket": "gold",
-      "usd": 20,
-      "state": "ready",
-      "gift": "92Sp4jNWmwjoyX1YjHEsgunNhcdRSxVfc5S6E3Uwuhz1",
-      "link": "https://keepsake-seven-nu.vercel.app/g/92Sp4jNWmwjoyX1YjHEsgunNhcdRSxVfc5S6E3Uwuhz1#5fxNiKUg8AN1Ls5nmmYnqApeXZFxSmzrsvptsTBbHWBE",
-      "vault": "https://explorer.solana.com/address/92Sp4jNWmwjoyX1YjHEsgunNhcdRSxVfc5S6E3Uwuhz1?cluster=devnet",
-      "created": "https://explorer.solana.com/tx/53kQ3uR8p9YAiSdAbZwwqdagUeJsvosVF3Xn7cJFnmN7DfgLzwW7jfZ2QcCWiWbxnqtQ9mQ4wjTyKCq576fRmrkC?cluster=devnet"
+     "guest": "Tunde",
+     "country": "NG",
+     "usd": 20,
+     "tx": "https://explorer.solana.com/tx/5oL37UqSLfcc3SZguSNecpGxwSG86T3PouSwfuzbdyJKjvYhe6JvHi2fXicsqz4mXPUz6botJUcSdxYXBrFDT3JS?cluster=devnet"
     },
     {
-      "title": "A time capsule sealed for a year",
-      "basket": "dollars",
-      "usd": 10,
-      "state": "sealed",
-      "unlockAt": "2027-12-03T19:50:23.000Z",
-      "gift": "31jy1481ewihWaee9hDj6g76CvyddCXLJ8Ngso26RcgR",
-      "link": "https://keepsake-seven-nu.vercel.app/g/31jy1481ewihWaee9hDj6g76CvyddCXLJ8Ngso26RcgR#4gJSz3bd6ognEPVHNgbyXsprnVGg7Yu8SmATZP2ikZ4R",
-      "vault": "https://explorer.solana.com/address/31jy1481ewihWaee9hDj6g76CvyddCXLJ8Ngso26RcgR?cluster=devnet",
-      "created": "https://explorer.solana.com/tx/4nN8zdvFFy4YK1yzBp9Q5AHgREjzQtgjGnsdAk4bNibZUHAtqCQok1MVcwozngcjBAf2uPiCdL73MvhgQeRH6qWn?cluster=devnet"
+     "guest": "Mia",
+     "country": "PH",
+     "usd": 15,
+     "tx": "https://explorer.solana.com/tx/2EgXXEXRbqb4fTqpJyzZ6sBywA89X6wx47LKHSzFdWdyYZ68JKnZSzC3pR4HtnGCpce6Vu2MG73SKL3ef9tnsYrL?cluster=devnet"
     },
     {
-      "title": "A gift the sender took back",
-      "basket": "bitcoin",
-      "usd": 8,
-      "state": "cancelled",
-      "gift": "DZP63xVKBGSRwjwXUM6kMmtc5nWXcGp43gdfX9dbgTe9",
-      "page": "https://keepsake-seven-nu.vercel.app/g/DZP63xVKBGSRwjwXUM6kMmtc5nWXcGp43gdfX9dbgTe9",
-      "created": "https://explorer.solana.com/tx/3dTVxzChfYsp6ejTGkSd59TPPJaX5bgoZ9EDGX4qAnK1btDp1qTGFBNz6HWkiLivqBuUBLSpnUvZoMgcZrc1HxCs?cluster=devnet",
-      "cancelled": "https://explorer.solana.com/tx/2UdR4WGhaiW6nGvbTM6CFqhzZvSuAkVS9yZP2Wv3G42Dxf9sxKMNPSGeqDJfrZKb5UycoWPd5wwa3KouY2ZrqR2P?cluster=devnet"
+     "guest": "Jonas",
+     "country": "DE",
+     "usd": 30,
+     "tx": "https://explorer.solana.com/tx/CNYbrGgbsjvPqrYqtxfX7UsD2CPRBSZrzCv6XAiB8tzfKh14BzWSZWZpFK7tdSUkKHk6Pj97HJQse6PyPPP42Hf?cluster=devnet"
     },
     {
-      "title": "A wedding pot with guests in five countries",
-      "basket": "gold",
-      "state": "open",
-      "slug": "priya-and-arjun-aegf",
-      "page": "https://keepsake-seven-nu.vercel.app/pot/priya-and-arjun-aegf",
-      "vault": "https://explorer.solana.com/address/AEgfeDPjw3bjUxDbzzFzhPnJvYRVGGZcfBTVQT1CrLvR?cluster=devnet",
-      "created": "https://explorer.solana.com/tx/4odCtJT4U4JLBqa3wwc7NGaoSGV8X3Br9j2zM6yt5AzAMVbJqwNRYWQfkycKQgy7Rmd2G3YMZK15gi4gJSERiMZo?cluster=devnet",
-      "chips": [
-        {
-          "guest": "Rhea",
-          "country": "IN",
-          "usd": 25,
-          "tx": "https://explorer.solana.com/tx/2M1yc3s5zGWDrRNpmStfMrRtwwcZMeFJCERZCpdqzT86pPA4XajGMxsSoC7AXhUvubVA8Byn5xafPFkT6mwzTVF6?cluster=devnet"
-        },
-        {
-          "guest": "Tunde",
-          "country": "NG",
-          "usd": 20,
-          "tx": "https://explorer.solana.com/tx/5oL37UqSLfcc3SZguSNecpGxwSG86T3PouSwfuzbdyJKjvYhe6JvHi2fXicsqz4mXPUz6botJUcSdxYXBrFDT3JS?cluster=devnet"
-        },
-        {
-          "guest": "Mia",
-          "country": "PH",
-          "usd": 15,
-          "tx": "https://explorer.solana.com/tx/2EgXXEXRbqb4fTqpJyzZ6sBywA89X6wx47LKHSzFdWdyYZ68JKnZSzC3pR4HtnGCpce6Vu2MG73SKL3ef9tnsYrL?cluster=devnet"
-        },
-        {
-          "guest": "Jonas",
-          "country": "DE",
-          "usd": 30,
-          "tx": "https://explorer.solana.com/tx/CNYbrGgbsjvPqrYqtxfX7UsD2CPRBSZrzCv6XAiB8tzfKh14BzWSZWZpFK7tdSUkKHk6Pj97HJQse6PyPPP42Hf?cluster=devnet"
-        },
-        {
-          "guest": "Sofia",
-          "country": "BR",
-          "usd": 20,
-          "tx": "https://explorer.solana.com/tx/2VRY2Y4ifrgCsU7cUPT4okMtJzuWxxpmGrqKbCNzbD46TdsTbKu52zkU7rP6yAaFNVqU8PARigi7id6gpmmjKJ6B?cluster=devnet"
-        }
-      ]
+     "guest": "Sofia",
+     "country": "BR",
+     "usd": 20,
+     "tx": "https://explorer.solana.com/tx/2VRY2Y4ifrgCsU7cUPT4okMtJzuWxxpmGrqKbCNzbD46TdsTbKu52zkU7rP6yAaFNVqU8PARigi7id6gpmmjKJ6B?cluster=devnet"
     }
-  ]
+   ]
+  }
+ ],
+ "reseededGoldAt": "2026-12-04T06:08:24.762Z"
 }

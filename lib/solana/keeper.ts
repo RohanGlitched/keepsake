@@ -163,7 +163,16 @@ export async function crankGift(meta: GiftMeta, log: Log, preloaded?: { account:
 
     if (a.status === "accepted" && a.unlockTs * 1000 <= Date.now()) {
       await log(meta.address, "open accepted", async () => {
-        const sig = await openAccepted({ giftAddress: meta.address, gift: a });
+        let sig: string;
+        try {
+          sig = await openAccepted({ giftAddress: meta.address, gift: a });
+        } catch (e) {
+          // A slow node can leave a landed transaction unconfirmed in our window. The record is only ever shown once the gift is gone from chain,
+          // and a proof compares its signature with the opening transaction, so naming the one we sent is safe.
+          const sent = (e as { signature?: string }).signature;
+          if (sent) await cacheSet("keeper-open", meta.address, { sig: sent, at: Date.now(), confirmedByKeeper: false }).catch(() => {});
+          throw e;
+        }
         // Written by the keeper only (the release route does not), so a proof can tell who opened a gift.
         await cacheSet("keeper-open", meta.address, { sig, at: Date.now() }).catch(() => {});
         return sig;

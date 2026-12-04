@@ -323,7 +323,8 @@ export async function sendAndConfirm(raw: Uint8Array | Buffer): Promise<string> 
     if (s && (s.confirmationStatus === "confirmed" || s.confirmationStatus === "finalized")) return sig;
     await new Promise((r) => setTimeout(r, 1200));
   }
-  throw new Error("The network is slow to confirm. Check the proof link in a minute.");
+  // The transaction was sent and may still land: hand the signature back so a caller (the keeper) can still name it.
+  throw Object.assign(new Error("The network is slow to confirm. Check the proof link in a minute."), { signature: sig });
 }
 
 /** Checks a client-signed tx only touches allowlisted programs and is paid by our relayer, then sends it. */

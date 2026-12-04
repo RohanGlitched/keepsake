@@ -1,11 +1,11 @@
 {
   "app": {
-    "tests": 87,
-    "files": 10
+    "tests": 98,
+    "files": 11
   },
   "program": {
-    "tests": 25,
-    "rustLines": 1269,
+    "tests": 27,
+    "rustLines": 1270,
     "testNames": [
       "spl_token_single_gift_open_by_claim_key",
       "token_2022_xstock_like_single_gift",
@@ -31,7 +31,9 @@
       "mainnet_fixture_usdc",
       "decoy_vault_refused_by_every_instruction",
       "create_rejects_decoy_and_prefunded_vaults",
-      "recreate_at_closed_claim_key_cannot_take_a_surviving_vault"
+      "recreate_at_closed_claim_key_cannot_take_a_surviving_vault",
+      "create_rejects_non_canonical_gift_bump",
+      "deposit_rejects_non_canonical_contribution_bump"
     ]
   }
 }
