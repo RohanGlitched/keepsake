@@ -69,14 +69,14 @@ export default function VerifyOnChain({ address, receiptHash, kind = "gift", def
       </button>
       {open && (
         <div className="vc-body" id={`${uid}-body`}>
-          <div className={`vc-status ${tone.cls}`} role="status" aria-live="polite">
+          <div className={`vc-status s-${tone.cls}`} role="status" aria-live="polite">
             {busy && <span className="vc-spin" aria-hidden="true" />}
             <span>{tone.text}</span>
           </div>
           {sorted.length > 0 && (
             <ul className="vc-rows">
               {sorted.map((r) => (
-                <li key={r.id} className={`vc-row ${r.state}`}>
+                <li key={r.id} className={`vc-row s-${r.state}`}>
                   <span className="vc-mark" aria-hidden="true">{MARK[r.state]}</span>
                   <span className="vc-label">
                     <span><span className="sr-only">{WORD[r.state]}: </span>{r.label}</span>

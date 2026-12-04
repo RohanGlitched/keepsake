@@ -11,14 +11,14 @@
 .vc-head[aria-expanded="true"] .vc-chev { transform: rotate(180deg); }
 .vc-body { padding: 4px 20px 20px; display: grid; gap: 16px; }
 .vc-status { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 15px; }
-.vc-status.ok { color: var(--pos); } .vc-status.bad { color: var(--neg); } .vc-status.warn { color: var(--warn); }
+.vc-status.s-ok { color: var(--pos); } .vc-status.s-bad { color: var(--neg); } .vc-status.s-warn { color: var(--warn); }
 .vc-rows { list-style: none; margin: 0; padding: 0; display: grid; }
 .vc-row { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 4px 12px; padding: 12px 0; border-top: 1px solid var(--line); }
 .vc-row:first-child { border-top: 0; }
 .vc-mark { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 800; line-height: 1; background: var(--surface-2); color: var(--ink-2); }
-.vc-row.pass .vc-mark { background: color-mix(in srgb, var(--pos) 18%, transparent); color: var(--pos); }
-.vc-row.fail .vc-mark { background: color-mix(in srgb, var(--neg) 18%, transparent); color: var(--neg); }
-.vc-row.warn .vc-mark { background: color-mix(in srgb, var(--warn) 20%, transparent); color: var(--warn); }
+.vc-row.s-pass .vc-mark { background: color-mix(in srgb, var(--pos) 18%, transparent); color: var(--pos); }
+.vc-row.s-fail .vc-mark { background: color-mix(in srgb, var(--neg) 18%, transparent); color: var(--neg); }
+.vc-row.s-warn .vc-mark { background: color-mix(in srgb, var(--warn) 20%, transparent); color: var(--warn); }
 .vc-label { font-weight: 600; font-size: 15.5px; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
 .vc-label a { font-size: 13.5px; font-weight: 500; color: var(--accent); }
 .vc-detail { grid-column: 2; font-size: 14.5px; color: var(--ink-2); line-height: 1.5; overflow-wrap: anywhere; }
