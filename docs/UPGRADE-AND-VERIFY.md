@@ -4,54 +4,79 @@ Status as of 4 Dec 2026: the escrow program is on **devnet only**. Nothing here 
 
 ## Who can change the program today (devnet)
 
-The program is upgradeable. Its upgrade authority is a single key held by the developer
-(`C19gQjj8L7Qy2PYj7QxgiMhJhi9dvC89TrU8gA5BK4mM`). Anyone holding that key can replace the program, and the program
-owns every vault, so on mainnet that key would be a master key to every gift. This is the main custody fact the
-product copy must not hide: the gift's link key is the only thing that can *open* a gift, but the upgrade
-authority can *change what open means*. On devnet that is acceptable, the tokens are practice tokens.
+Since 4 Dec 2026 the upgrade authority is the vault of a **Squads v4 multisig, 2 of 3**, on devnet. The earlier single
+hot deployer key (`C19gQjj8L7Qy2PYj7QxgiMhJhi9dvC89TrU8gA5BK4mM`) no longer controls the program. Verify it yourself:
+
+```
+solana program show 75wErpdomHByXV8fG659YZT9V1q55eJiqH1DtR4oVmTV --url devnet   # Authority: 8LzguoJGTbNqY4dajvYucsDzUqvJkadByRzdgrK77pEH
+```
+
+| What | Address |
+|---|---|
+| Squads v4 program | `SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pCf` |
+| Multisig (2 of 3, time lock 0 on devnet) | `8nsh5BiJ2rkheYBRqVyUteQp81L7kH4NybKAgXbbkC8` |
+| Vault index 0 (the program's upgrade authority) | `8LzguoJGTbNqY4dajvYucsDzUqvJkadByRzdgrK77pEH` |
+| Members (each a separate key, kept outside the repo) | `9XA1jVQkKPZiUy4Bun3tuvsDCBBgAgYv6s7ED1Hjj9bS`, `7QisHFKp87MSfqo1Y2mBtrLjGbPBrBtarQkLsYMEujQp`, `48wSMVz8e3NqELKRf8uBo6b5KrrAE886EHUhrdiksRi5` |
+| Multisig creation tx (devnet) | `46gVw6myESU6o7Mk75CRH6dfGSD5JnNKoRkHpSJ3a64gSs7T3aLRRSujfXwKBDjY9HU6WKKx27W8CQfF2Fn5GDH6` |
+| Authority hand-over tx (devnet) | `2S4CsgyES2HvXrNLq9JXBjuySFe4xKKkzoz2zjtMbzzAPgvAorWMLPrGS2Wq78XngFJcRkM572m89YHfoxRb3HGk` |
+
+An upgrade now needs two members to approve a Squads vault transaction (`BPFLoaderUpgradeable::Upgrade` signed by the
+vault). Honest limits: all three member keys are still held by the one developer on one machine, so today this is a
+2-of-3 mechanism, not yet three independent people; the time lock is 0 because this is devnet; the hand-over used the
+old key's signature once, then that key lost the power. Before mainnet the members must be three separate people or
+devices and the time lock at least 48 hours (plan below). The product copy on `/safety` and `/docs/program` should
+quote this section.
 
 ## Plan before any mainnet use
 
 1. **Audit first.** A paid review of `program/src` (about 1,270 lines of Rust, 25 LiteSVM tests, counts in `docs/counts.json`) and a peer review.
 2. **Verifiable build.** Publish a build anyone can reproduce (below) and record the hash in the repo and on chain.
-3. **Move the authority off the hot key**, in this order of preference:
+3. **Move the authority off the hot key** (done on devnet, see above; for mainnet, in this order of preference):
    - a **Squads multisig** (2 of 3, three separate people or devices) as upgrade authority, with a **time lock of at least 48 hours** on upgrades so users can see a pending upgrade and leave;
    - or, once the program has run on mainnet for a few months without changes, **make it immutable**
      (`solana program set-upgrade-authority <PROGRAM_ID> --final`).
 4. Publish the multisig address, the time lock and the signers' roles on the Safety page, and rewrite the sentence that says "Keepsake's servers can't open a gift" to also say who can upgrade the program.
 5. Fund the authority's signers with hardware wallets; keep the deployer key offline after the transfer.
 
-Commands for step 3 (do not run without the decision above; the second needs the multisig address):
+The devnet hand-over was one command, signed by the old authority (the new authority is a PDA, so it cannot co-sign):
 
 ```
-solana program show 75wErpdomHByXV8fG659YZT9V1q55eJiqH1DtR4oVmTV --url devnet
 solana program set-upgrade-authority 75wErpdomHByXV8fG659YZT9V1q55eJiqH1DtR4oVmTV \
-  --new-upgrade-authority <SQUADS_VAULT_PDA> --skip-new-upgrade-authority-signer-check --url devnet
+  --new-upgrade-authority 8LzguoJGTbNqY4dajvYucsDzUqvJkadByRzdgrK77pEH --skip-new-upgrade-authority-signer-check --url devnet
 ```
 
-## Reproducible build (solana-verify)
+## Verify the deployed program equals the source
 
-`solana-verify` builds the program inside a pinned Docker image, so the same source gives the same bytes.
-
-```
-cargo install solana-verify              # once
-cd program
-solana-verify build --library-name keepsake          # writes target/deploy/keepsake.so
-solana-verify get-executable-hash target/deploy/keepsake.so
-solana-verify get-program-hash 75wErpdomHByXV8fG659YZT9V1q55eJiqH1DtR4oVmTV --url devnet
-```
-
-The two hashes must match. The README records the hash of the deployed binary
-(`2903cd274f4823cfd0359926b1bcbb23c2803112787b7b9760a9686aefbefdc5`). A judge can also compare without Docker:
+One script, no keys: `scripts/verify-program.sh` (run from WSL, Linux or macOS with the Solana CLI).
 
 ```
-solana program dump 75wErpdomHByXV8fG659YZT9V1q55eJiqH1DtR4oVmTV keepsake-deployed.so --url devnet
-sha256sum keepsake-deployed.so
+bash scripts/verify-program.sh            # dump the deployed program from devnet, sha256, compare with the published hash
+bash scripts/verify-program.sh --build    # also rebuild program/ with `cargo build-sbf --arch v3` and compare
 ```
 
-Honest limit: the deployed devnet binary was built with a plain `cargo build-sbf`, not inside the verify image, so
-`solana-verify` may report a different hash until the program is rebuilt that way and redeployed. When that is done
-the result should be pushed with `solana-verify verify-from-repo` so explorers can show a verified badge.
+The published hash is `soSha256` in `program/devnet.json` (also in `SECURITY.md` and `program/README.md`):
+`2903cd274f4823cfd0359926b1bcbb23c2803112787b7b9760a9686aefbefdc5`, 47,696 bytes. The build is pinned by
+`program/Cargo.lock`; the toolchain was solana-cli 4.2.2, cargo-build-sbf 4.1.0, platform-tools v1.54, rustc 1.89.0, built in WSL (Ubuntu).
+
+Result of the run on 4 Dec 2026 (`--build`, from a clean copy of `program/` at the repo's current commit):
+
+```
+program:   75wErpdomHByXV8fG659YZT9V1q55eJiqH1DtR4oVmTV (devnet)
+published: 2903cd274f4823cfd0359926b1bcbb23c2803112787b7b9760a9686aefbefdc5 (47696 bytes, program/devnet.json)
+deployed:  2903cd274f4823cfd0359926b1bcbb23c2803112787b7b9760a9686aefbefdc5
+Authority: 8LzguoJGTbNqY4dajvYucsDzUqvJkadByRzdgrK77pEH
+Last Deployed In Slot: 529144276
+OK  deployed program == published hash
+rebuilt:   2903cd274f4823cfd0359926b1bcbb23c2803112787b7b9760a9686aefbefdc5 (cargo build-sbf --arch v3, solana-cli 4.2.2)
+OK  fresh build == deployed program
+```
+
+So the source builds to the same bytes as the deployed program with this toolchain. A different toolchain version
+can change the bytes. For an explorer-visible badge, `solana-verify` (Docker, pinned image) is the stronger route
+(`solana-verify verify-from-repo`); it is not done yet, and the plain build above is not that image.
+
+CI (`.github/workflows/ci.yml`) also rebuilds the program with `cargo build-sbf --arch v3` and runs the 25 LiteSVM
+tests on every push.
 
 ## If Keepsake disappears: open a gift without our site
 

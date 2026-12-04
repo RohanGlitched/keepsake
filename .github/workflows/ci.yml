@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  SOLANA_VERSION: "4.2.2"
+
+jobs:
+  app:
+    name: App (typecheck, vitest, counts)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test            # vitest, recorded fixtures only: no keys, no network
+      - run: node scripts/counts.mjs --check
+
+  program:
+    name: Program (build-sbf, LiteSVM)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust
+        run: rustup update stable && rustc --version
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            program/target
+          key: cargo-${{ runner.os }}-${{ hashFiles('program/Cargo.lock') }}
+      - name: Solana CLI
+        run: |
+          sh -c "$(curl -sSfL https://release.anza.xyz/v${SOLANA_VERSION}/install)"
+          echo "$HOME/.local/share/solana/install/active_release/bin" >> "$GITHUB_PATH"
+      - name: Build the program and the test hook (sbpf v3, as deployed)
+        working-directory: program
+        run: |
+          cargo build-sbf --arch v3
+          cargo build-sbf --arch v3 --manifest-path hook-test/Cargo.toml --sbf-out-dir target/deploy
+          sha256sum target/deploy/keepsake.so
+      - name: LiteSVM tests
+        working-directory: program
+        run: cargo test

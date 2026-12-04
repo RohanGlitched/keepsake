@@ -3,6 +3,10 @@
 Keepsake is a hackathon build on Solana devnet. Mainnet is not deployed. If you find a problem, open an issue on
 the repository or contact the maintainer listed on the GitHub profile.
 
+### Upgrade authority
+
+The program's upgrade authority on devnet is a Squads v4 multisig vault, 2 of 3 (`8LzguoJGTbNqY4dajvYucsDzUqvJkadByRzdgrK77pEH`; multisig `8nsh5BiJ2rkheYBRqVyUteQp81L7kH4NybKAgXbbkC8`), moved off the single deployer key on 4 Dec 2026 in tx `2S4CsgyES2HvXrNLq9JXBjuySFe4xKKkzoz2zjtMbzzAPgvAorWMLPrGS2Wq78XngFJcRkM572m89YHfoxRb3HGk`. The three members are still held by one developer and the time lock is 0, so this is not yet independent custody; details and the verify steps are in [docs/UPGRADE-AND-VERIFY.md](docs/UPGRADE-AND-VERIFY.md).
+
 ## Findings and fixes
 
 ### Decoy vault could close a Gift while the real vault kept its tokens (critical, devnet only)

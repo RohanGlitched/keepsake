@@ -311,5 +311,5 @@ cd ~/work/keepsake-program/client && npm ci && node roundtrip.mjs   # STAGES=A,B
 * Funds move only by `TransferChecked`, signed by the Gift PDA and sent to a token account whose owner field is the recipient, the sender (cancel) or the contributor (refund). It can never go to the vault itself.
 * The claim key's signature covers the full transaction message. For an unaccepted gift the recipient wallet is account 5 of that same message, so a server relaying the signature can't redirect the gift.
 * Issuer powers sit outside the program's control. A permanent delegate can move or burn vault tokens, a pause authority can freeze transfers, a fee authority can raise fees. The program handles each case: `open` delivers whatever is left, `sweep_empty` closes empty gifts, `MintPaused` keeps the gift intact, accounting is net with withheld fees harvested.
-* Upgrade authority on devnet: `C19gQjj8L7Qy2PYj7QxgiMhJhi9dvC89TrU8gA5BK4mM` (deployer).
+* Upgrade authority on devnet: Squads v4 multisig vault `8LzguoJGTbNqY4dajvYucsDzUqvJkadByRzdgrK77pEH` (2 of 3, moved from the deployer key `C19gQjj8L7Qy2PYj7QxgiMhJhi9dvC89TrU8gA5BK4mM` on 4 Dec 2026; see `docs/UPGRADE-AND-VERIFY.md`).
 * Not audited.
