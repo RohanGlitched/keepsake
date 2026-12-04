@@ -1,0 +1,37 @@
+{
+  "app": {
+    "tests": 87,
+    "files": 10
+  },
+  "program": {
+    "tests": 25,
+    "rustLines": 1269,
+    "testNames": [
+      "spl_token_single_gift_open_by_claim_key",
+      "token_2022_xstock_like_single_gift",
+      "token_2022_paxg_like_zero_fee_single_gift",
+      "delta_deposit_and_negative_delta",
+      "single_gift_only_sender_deposits",
+      "wrong_claim_key_and_missing_signature_rejected",
+      "sealed_gift_accept_then_open_after_unlock",
+      "unlock_more_than_20_years_rejected",
+      "create_rejects_vault_not_owned_by_gift",
+      "create_survives_prefunded_gift_address",
+      "cancel_before_accept_returns_to_sender",
+      "pot_many_contributors_then_couple_opens",
+      "pot_cancel_refunds_pro_rata_after_partial_seizure",
+      "delegate_drain_then_open_delivers_rest_and_sweep_closes_empty",
+      "paused_mint_blocks_moves_then_resumes",
+      "transfer_fee_raised_net_accounting_and_harvest_before_close",
+      "transfer_hook_accounts_are_passed_through",
+      "mainnet_fixture_spyx",
+      "mainnet_fixture_spyon",
+      "mainnet_fixture_paxg",
+      "mainnet_fixture_xaut0",
+      "mainnet_fixture_usdc",
+      "decoy_vault_refused_by_every_instruction",
+      "create_rejects_decoy_and_prefunded_vaults",
+      "recreate_at_closed_claim_key_cannot_take_a_surviving_vault"
+    ]
+  }
+}

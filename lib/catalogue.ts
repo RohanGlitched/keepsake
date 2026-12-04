@@ -1,5 +1,5 @@
 // The gift shelf: plain baskets, and the real Solana tokens that can fill each one.
-// Mints, decimals and token programs were read from mainnet on Dec 2 2026 (spikes/mints*.json).
+// Mints, decimals and token programs were read from mainnet on Dec 2 2026.
 // Which candidate fills a basket is decided live by lib/pick.ts, never hard-coded.
 
 export const TOKEN_PROGRAM = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA";

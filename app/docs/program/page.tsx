@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { programId } from "@/lib/solana/program";
 import { explorer } from "@/lib/solana/relayer";
+import counts from "@/docs/counts.json";
 import { DocHead } from "@/components/site/Ui";
 
 export const metadata: Metadata = { title: "The gift program", description: "The Solana program that holds a Keepsake gift: its accounts, instructions, tests and how to open a gift without us." };
@@ -25,6 +26,8 @@ const TESTS = [
   "Cancelled pot refunds pro rata after a partial seizure", "Issuer drains part of a vault; the rest still opens; empty gifts close",
   "Paused token blocks moves, then resumes", "Transfer fee raised mid-gift; net accounting", "Transfer hook accounts passed through",
   "Real mainnet SPYx account, loaded as a fixture", "Real SPYon fixture", "Real PAXG fixture", "Real XAUt0 fixture", "Real USDC fixture",
+  "A decoy vault is refused by every instruction", "Create refuses decoy and pre-funded vaults",
+  "A gift re-created at a closed claim key cannot take a surviving vault",
 ];
 
 export default function Program() {
@@ -56,9 +59,9 @@ export default function Program() {
 gift  = PDA(["gift", claim.publicKey], ${pid.slice(0, 8)}…)
 tx    = [ createAta(recipient, mint), open(claim, gift, vault, recipient_ata) ]
 sign with claim + your wallet, send`}</code></pre>
-      <h2>Tests: {TESTS.length}, all passing</h2>
+      <h2>Tests: {counts.program.tests}, all passing</h2>
       <p>Run in LiteSVM against the compiled program, including real mainnet token accounts loaded as fixtures.</p>
-      <details className="k-fold"><summary>List of the {TESTS.length} tests</summary><div className="k-fold-body"><ul className="k-ul">{TESTS.map((t) => <li key={t}>{t}</li>)}</ul></div></details>
+      <details className="k-fold"><summary>List of the {counts.program.tests} tests</summary><div className="k-fold-body"><ul className="k-ul">{TESTS.map((t) => <li key={t}>{t}</li>)}</ul></div></details>
     </>
   );
 }

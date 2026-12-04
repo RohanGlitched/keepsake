@@ -12,7 +12,7 @@ authority can *change what open means*. On devnet that is acceptable, the tokens
 
 ## Plan before any mainnet use
 
-1. **Audit first.** A paid review of `program/src` (about 2,400 lines of Rust, 25 LiteSVM tests) and a peer review.
+1. **Audit first.** A paid review of `program/src` (about 1,270 lines of Rust, 25 LiteSVM tests, counts in `docs/counts.json`) and a peer review.
 2. **Verifiable build.** Publish a build anyone can reproduce (below) and record the hash in the repo and on chain.
 3. **Move the authority off the hot key**, in this order of preference:
    - a **Squads multisig** (2 of 3, three separate people or devices) as upgrade authority, with a **time lock of at least 48 hours** on upgrades so users can see a pending upgrade and leave;

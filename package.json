@@ -8,6 +8,7 @@
     "start": "next start -p 3103",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "counts": "node scripts/counts.mjs",
     "shots": "node scripts/shots.mjs",
     "demo": "node scripts/demo.mjs",
     "record-fixtures": "vitest run -c vitest.record.config.ts"

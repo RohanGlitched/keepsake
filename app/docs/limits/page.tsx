@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import counts from "@/docs/counts.json";
 import { DocHead } from "@/components/site/Ui";
 
 export const metadata: Metadata = { title: "Limits", description: "What is not finished, not guaranteed or not allowed in Keepsake today." };
@@ -18,7 +19,7 @@ export default function Limits() {
         <li><strong>GeckoTerminal and Solana can disagree.</strong> GeckoTerminal reports no mint authority for SPYx while Solana shows one. The check reads authorities from Solana and identity from Coingecko.</li>
         <li><strong>New gifts have a two-point line</strong> until Coingecko&apos;s daily history has a day to draw.</li>
         <li><strong>Amounts.</strong> Gifts are $5 to $100 and pots up to $1,000 during the beta. Practice gifts without a wallet are $5 to $25.</li>
-        <li><strong>No audit.</strong> The program has 25 tests of its own and the app has 55 and has not been audited by anyone else.</li>
+        <li><strong>No audit.</strong> The program has {counts.program.tests} tests of its own and the app has {counts.app.tests}; nobody else has audited it.</li>
       </ul>
     </>
   );
