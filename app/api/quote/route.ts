@@ -40,7 +40,7 @@ export async function GET(req: Request) {
 
   if (!el.ok && !el.swapTo) return ok({ ...base, status: "blocked", message: el.reason ?? "Gifts can't go to this country." }, noStore);
 
-  const outcome = await chooseDetailed(effective.id, usd, country);
+  const outcome = await chooseDetailed(effective.id, usd, country, { shared: true });
   if (!outcome) return fail("Unknown basket");
   if (!("receipt" in outcome)) return ok({ ...base, status: outcome.status, message: outcome.message }, noStore);
 

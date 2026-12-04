@@ -10,7 +10,7 @@ export default function Limits() {
     <>
       <DocHead title="Limits" lede="A short, honest list of what Keepsake does not do yet, so nothing on the site surprises you." />
       <ul className="k-ul">
-        <li><strong>Practice only.</strong> The gift program is on devnet. Mainnet needs a security review and a locked or shared upgrade key first.</li>
+        <li><strong>Practice only.</strong> The gift program is on devnet. Mainnet needs a security review, separate upgrade signers and a time lock first.</li>
         <li><strong>Sign-in is offered, and it is optional.</strong> The person opening a gift can sign in with Google or email, which makes a practice wallet for them through Privy, or skip sign-in and keep the wallet on that phone (or use Phantom set to devnet). A wallet kept on the phone is gone if the browser data is cleared, so open and use practice gifts the same day. We have tested the skip path end to end, and the sign-in path less. <Link href="/safety">More on custody</Link>.</li>
         <li><strong>The sender needs a Solana wallet.</strong> The person who gives is the more technical side today. The person who receives is the one we have made simple.</li>
         <li><strong>Sealed gifts open when something presses Open.</strong> After the date, the recipient or a keeper can release an accepted gift. The keeper runs as a scheduled job and is not a guarantee of the minute.</li>

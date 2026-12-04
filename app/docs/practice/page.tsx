@@ -16,7 +16,7 @@ export default function Practice() {
         <li>The prices, history and currencies, live from Coingecko.</li>
         <li>The token choice and its receipt, measured against live mainnet markets. Mainnet is read only.</li>
       </ul>
-      <p>Practice money on Solana devnet. The same program and flow run on mainnet with real tokens. Keepsake stays on devnet for this hackathon.</p>
+      <p>Practice money on Solana devnet. Keepsake is not deployed on mainnet, and stays on devnet for this hackathon.</p>
       <h2>What is a stand-in</h2>
       <ul className="k-ul">
         <li><strong>The tokens.</strong> Each practice token carries the same powers as the real token it stands for, and is priced off that token&apos;s live Coingecko price.</li>

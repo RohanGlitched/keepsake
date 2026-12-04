@@ -32,7 +32,7 @@ export default function SiteHeader() {
       <div className="k-banner no-print" role="region" aria-label="Practice mode notice">
         <div className="wide">
           <span className="dot warn" aria-hidden="true" />
-          <span className="k-ban-long">Practice money on Solana devnet. The same program and flow run on mainnet with real tokens. <Link href="/safety#practice">What that means</Link></span>
+          <span className="k-ban-long">Practice money on Solana devnet. Keepsake is not deployed on mainnet. <Link href="/safety#practice">What that means</Link></span>
           <span className="k-ban-short">Practice money on Solana devnet. <Link href="/safety#practice" aria-label="What practice mode means">?</Link></span>
         </div>
       </div>
@@ -53,7 +53,7 @@ export default function SiteHeader() {
           <div className="actions">
             <button type="button" className="link-btn hide-sm" style={{ textDecoration: "none", color: "var(--ink-2)", fontWeight: 500, fontSize: 15 }} onClick={() => setOpenSheet(true)}>Open a gift</button>
             <ThemeToggle />
-            <Link href="/send" className="btn">Send a gift</Link>
+            <Link href="/send" className="btn" prefetch={false}>Send a gift</Link>
             <button type="button" className="icon-btn menu-btn" aria-label="Menu" aria-expanded={menu} onClick={() => setMenu(true)}>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
             </button>
@@ -63,7 +63,7 @@ export default function SiteHeader() {
       {menu && (
         <Sheet title="Menu" onClose={() => setMenu(false)}>
           <nav aria-label="Menu">
-            <Link href="/send">Send a gift</Link>
+            <Link href="/send" prefetch={false}>Send a gift</Link>
             <button type="button" className="link-btn" style={{ textDecoration: "none" }} onClick={() => { setMenu(false); setOpenSheet(true); }}>Open a gift</button>
             {NAV.map((n) => <Link key={n.href} href={n.href}>{n.label}</Link>)}
             <Link href="/me">My gifts</Link>

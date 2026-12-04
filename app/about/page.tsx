@@ -47,11 +47,11 @@ export default function About() {
       <section className="k-sec">
         <div className="wide k-two top">
           <SectionHead title="Where it is going">
-            Keepsake is built for the Long Tail hackathon, Consumer track, run by Coingecko and Superteam. It runs on Solana devnet on purpose: practice money, the same program and flow that would run on mainnet with real tokens. This is what a mainnet version would need first.
+            Keepsake is built for the Long Tail hackathon, Consumer track, run by Coingecko and Superteam. It runs on Solana devnet on purpose: practice money, and it is not deployed on mainnet. This is what a mainnet version would need first.
           </SectionHead>
           <ol className="k-tsteps">
             <li><b>Sign-in proven on real devices.</b><span>Google and email sign-in is offered today, with skip-and-keep-on-this-phone as the fallback. Before real money it needs a full test on many phones.</span></li>
-            <li><b>Lock or share the upgrade key.</b><span>Before any real money, the program stops being changeable by one key.</span></li>
+            <li><b>Separate upgrade signers.</b><span>The upgrade authority is already a 2-of-3 multisig, but one developer holds all three keys. Before any real money the members must be separate people.</span></li>
             <li><b>A real purchase.</b><span>Practice mode mints a look-alike token. Mainnet buys the real one at the best live price.</span></li>
             <li><b>An outside review.</b><span>A security review of the program before mainnet.</span></li>
           </ol>

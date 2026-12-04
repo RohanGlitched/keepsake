@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import QRCode from "qrcode";
-import { deviceWallet, hasPhantom, phantomWallet, type GiftWallet } from "@/lib/wallet";
+import { deviceWallet, hasPhantom, phantomWallet, short, type GiftWallet } from "@/lib/wallet";
 import { post, signServerTx } from "@/lib/client";
 import { countryName, formatFiat } from "@/lib/fiat";
 import { dialToUrl, potActionUrl, solanaPayUrl } from "@/lib/actions";
@@ -205,6 +205,7 @@ export default function PotClient(p: { head: Head; slug: string; gift: string; o
         )}
       </div>
       <CapabilityBanner />
+      <p className="small muted">Organised by wallet <a href={`https://explorer.solana.com/address/${p.organiser}?cluster=devnet`} target="_blank" rel="noreferrer">{short(p.organiser)}</a>. The organiser chooses where the pot goes, and can close it or cancel it and refund every guest.</p>
       {acceptingChips ? (
         <div className="fl-card">
           <h2 style={{ fontSize: 24 }}>Chip in</h2>

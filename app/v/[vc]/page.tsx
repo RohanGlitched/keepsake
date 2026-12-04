@@ -301,7 +301,7 @@ export default async function Home({ params }: { params: Promise<{ vc: string }>
               ["swap", "The sender can cancel until it is accepted", "Until the person accepts the gift, the sender can take it back in full. After that it is theirs."],
               ["pot", "A pot organiser stays in control", "The organiser can close a pot and refund every guest. Guests are told who that is."],
               ["shield", "Token issuers have powers too", "The companies behind a stock or gold token can pause, freeze or move it. That is true of every tokenized stock, and we say so on the gift."],
-              ["user", "We can still upgrade the program", "Today one Keepsake key can replace the program. Before real money, that moves to a lock or a shared key. Until then, treat this as a prototype."],
+              ["user", "We can still upgrade the program", "The upgrade key is a 2-of-3 multisig, but one developer holds all three keys. Before real money, the signers must be separate people. Until then, treat this as a prototype."],
             ].map(([i, t, d]) => (
               <article key={t} className="tile">
                 <span className="k-ico"><Icon name={i as "lock"} /></span>

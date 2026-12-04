@@ -21,7 +21,7 @@ const INSTRUCTIONS: [string, string, string][] = [
 const TESTS = [
   "SPL token gift opened with the claim key", "Token-2022 gift with the same extensions as xStocks", "Gold-style gift with a zero transfer fee",
   "Measured deposits, and a deposit that shrinks the vault", "Only the sender can fund a single gift", "Wrong claim key and missing signatures refused",
-  "Sealed gift: accept, then open after the date", "Unlock more than a year (366 days) out refused", "Vault not owned by the gift refused",
+  "Sealed gift: accept, then open after the date", "Unlock more than 20 years out refused by the program (the server refuses seals over a year)", "Vault not owned by the gift refused",
   "Gift address pre-funded by an attacker still works", "Cancel before accept returns the tokens", "Pot with many guests, opened by the couple",
   "Cancelled pot refunds pro rata after a partial seizure", "Issuer drains part of a vault; the rest still opens; empty gifts close",
   "Paused token blocks moves, then resumes", "Transfer fee raised mid-gift; net accounting", "Transfer hook accounts passed through",
@@ -37,8 +37,8 @@ export default function Program() {
       <DocHead title="The gift program" lede="A Solana program written in Rust with Pinocchio. One code path handles both token programs and every extension the real tokens use." />
       <dl className="k-kv">
         <dt>Program id (devnet)</dt><dd><a href={explorer("address", pid)} target="_blank" rel="noreferrer"><code>{pid}</code></a></dd>
-        <dt>Upgrade authority</dt><dd><code>C19gQjj8L7Qy2PYj7QxgiMhJhi9dvC89TrU8gA5BK4mM</code>, a single Keepsake key. It can replace the program. <a href="/safety#upgrade">What that means</a>.</dd>
-        <dt>Mainnet</dt><dd>Not deployed. It needs a security review and a locked or shared upgrade key first.</dd>
+        <dt>Upgrade authority</dt><dd>a 2-of-3 Squads multisig: vault <code>8LzguoJGTbNqY4dajvYucsDzUqvJkadByRzdgrK77pEH</code> of multisig <code>8nsh5BiJ2rkheYBRqVyUteQp81L7kH4NybKAgXbbkC8</code>. All three members are keys held by one developer. It can replace the program. <a href="/safety#upgrade">What that means</a>.</dd>
+        <dt>Mainnet</dt><dd>Not deployed. It needs a security review, separate upgrade signers and a time lock first.</dd>
         <dt>Audit</dt><dd>None. The tests below are ours.</dd>
       </dl>
 

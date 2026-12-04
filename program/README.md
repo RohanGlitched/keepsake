@@ -8,7 +8,7 @@ A Solana program (Rust, [Pinocchio](https://github.com/anza-xyz/pinocchio) 0.12,
 | Binary | `keepsake.so`, 47,696 bytes, sha256 `2903cd274f4823cfd0359926b1bcbb23c2803112787b7b9760a9686aefbefdc5` (matches the deployed bytes, checked with `solana program dump`) |
 | Devnet program-data rent | 0.123262675 SOL |
 | Tests | 25 LiteSVM tests, all passing (`tests/escrow.rs`) |
-| Devnet round trip | 5 flows, every signature in [`devnet-roundtrip.json`](devnet-roundtrip.json), re-run Dec 4 against the fixed binary (hash and slot are in the file; the earlier pre-fix run is kept as `devnet-roundtrip.pre-fix.json`) |
+| Devnet round trip | 5 flows, every signature in [`devnet-roundtrip.json`](devnet-roundtrip.json), re-run Dec 4 against the fixed binary (hash and slot are in the file) |
 | Addresses | [`devnet.json`](devnet.json) (public keys only) |
 
 Mainnet: not deployed. Only devnet transactions have been signed.

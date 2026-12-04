@@ -27,7 +27,7 @@ export default function SiteFooter() {
               <h2>{c.h}</h2>
               <ul>
                 {c.links.map(([l, h]) => (
-                  <li key={l}>{h.startsWith("http") ? <a href={h} target="_blank" rel="noreferrer">{l}</a> : <Link href={h}>{l}</Link>}</li>
+                  <li key={l}>{h.startsWith("http") ? <a href={h} target="_blank" rel="noreferrer">{l}</a> : <Link href={h} prefetch={h === "/send" ? false : undefined}>{l}</Link>}</li>
                 ))}
               </ul>
             </div>
