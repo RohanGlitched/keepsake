@@ -16,7 +16,7 @@ import { PRACTICE } from "../catalogue";
 import { uiToRaw } from "../amount";
 
 // The relayer pays fees and rent so senders' and recipients' wallets never need SOL.
-// It only signs transactions this server built, from an allowlisted program set (PLAYBOOK J1/J7).
+// It only signs transactions this server built, from an allowlisted program set.
 
 let relayerKp: Keypair | null = null;
 let faucetKp: Keypair | null = null;

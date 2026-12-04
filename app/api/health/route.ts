@@ -9,7 +9,7 @@ import { fixturesOn } from "@/lib/cgfixtures";
 
 export const dynamic = "force-dynamic";
 
-// Relayer balance against each action class's floor (PLAYBOOK J7), Coingecko usage this month, and what is switched off.
+// Relayer balance against each action class's floor, Coingecko usage this month, and what is switched off.
 // `capabilities` is what a banner should read: every page works without a relayer, only sending needs it.
 export async function GET() {
   const relayerOn = relayerConfigured();

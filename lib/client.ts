@@ -37,7 +37,7 @@ export async function claimWithKey(a: { gift: string; key: Keypair; recipient: P
   return res.signature;
 }
 
-/** Sign a server-built, relayer-paid transaction with the user's wallet. */
+/** Sign a server-built, relayer-paid transaction with the connected wallet. */
 export async function signServerTx(b64: string, wallet: GiftWallet): Promise<string> {
   const tx = Transaction.from(Buffer.from(b64, "base64"));
   const signed = await wallet.signTransaction(tx);

@@ -25,3 +25,6 @@ test-results/
 judging/
 concepts/
 .data/
+
+# internal coordination notes (kept on disk, not published)
+PROGRESS.md

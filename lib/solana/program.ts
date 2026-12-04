@@ -171,7 +171,7 @@ export const ERRORS: Record<number, string> = {
   6032: "AlreadyInitialized", 6033: "NotSingle",
 };
 
-/** One plain sentence per failure (PLAYBOOK D2). */
+/** One plain sentence per failure. */
 export const PLAIN: Record<string, string> = {
   Sealed: "This gift is sealed until its date. You can accept it now and it opens itself on the day.",
   MintPaused: "The issuer has paused transfers of this token. Your gift is safe; try again later.",

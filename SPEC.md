@@ -168,7 +168,7 @@ Bold = what the issuer-choice algorithm (§5.1) picks today. Prices are per **UI
 
 **Per gift: ~0.0035 SOL ($0.26) working capital, recycled, plus ~0.0016 SOL ($0.12) spent.** Covered by the $0.25 postage. One exit conversion (asset→USDC) is sponsored per gift (≈0.0015 SOL USDC ATA + fees).
 
-**Relayer rules (PLAYBOOK J1/J7).** Sponsor only transactions the server built, with an allowlisted program set (Keepsake, ATA, ComputeBudget, Jupiter v6 `JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4` for exits). Pace per IP, per gift and overall. Reserve floors by class: opens and cancels keep working down to 0.01 SOL; creates pause below 0.03 SOL; exits pause below 0.05 SOL. `GET /api/health` prints the relayer balance against each floor. A notice bar appears on every page while anything is paused. One-line top-up script.
+**Relayer rules.** Sponsor only transactions the server built, with an allowlisted program set (Keepsake, ATA, ComputeBudget, Jupiter v6 `JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4` for exits). Pace per IP, per gift and overall. Reserve floors by class: opens and cancels keep working down to 0.01 SOL; creates pause below 0.03 SOL; exits pause below 0.05 SOL. `GET /api/health` prints the relayer balance against each floor. A notice bar appears on every page while anything is paused. One-line top-up script.
 
 ---
 
@@ -476,7 +476,7 @@ PHONE 390 — pot
   - The relayed `open` tx runs in parallel. If it hasn't confirmed by 2.4 s, the card shows "Sealing it to your wallet…" and then the proof link.
   - The moment is skippable with a second tap. It's honest: the chart is the data, not decoration.
 - **Reduced motion:** a 200 ms crossfade to the opened state, with the chart drawn statically.
-- **Performance:** pure SVG, no canvas or 3D (memory: no slow 3D heroes). Paths below the fold are built after mount (PLAYBOOK J9).
+- **Performance:** pure SVG, no canvas or 3D. Paths below the fold are built after mount.
 
 ### 9.6 Motion rules
 
@@ -503,7 +503,7 @@ Why this is Keepsake-specific: every colour names a gifting material, the only d
 
 ## 10. Tech
 
-- **App:** Next.js 16 (App Router, TS, RSC), Tailwind v4 with CSS-variable tokens, deployed to Vercel in the user's team with the $1 spend cap on (memory). Project `keepsake-gifts` → `keepsake-gifts.vercel.app`. Check a custom domain's real price before suggesting one (PLAYBOOK V6).
+- **App:** Next.js 16 (App Router, TS, RSC), Tailwind v4 with CSS-variable tokens, deployed to Vercel in the team account with the $1 spend cap on. Project `keepsake-gifts` → `keepsake-gifts.vercel.app`. Check a custom domain's real price before suggesting one.
 - **Solana client:** `@solana/kit` v8+ (v0 txs, Jupiter v2-compatible) with a hand-written instruction builder for the program (or Codama from a Shank IDL). Wallet-standard connect for senders. `@privy-io/react-auth` for recipients.
 - **Server routes:**
   - `/api/catalogue` (cached basket shelf), `/api/quote` (Jupiter + pick + receipt), `/api/send/build` (create tx), `/api/claim/prepare|submit`, `/api/pot/[slug]`, `/api/actions/pot/[slug]` + `/actions.json`, `/api/guard?mint=`, `/api/exit/build`.
@@ -511,13 +511,13 @@ Why this is Keepsake-specific: every colour names a gifting material, the only d
   - All Coingecko calls go through `lib/cg.ts` (server-only, gate/backoff/cache, §5.7).
 - **Jupiter:** `lite-api.jup.ag/swap/v1/quote` + `/swap-instructions`, so the swap composes with our ix in one tx. `platformFeeBps=100` with `feeAccount` = treasury USDC ATA (the input mint, avoiding Token-2022 fee-account caveats). V1 is "available but not actively maintained" (Jupiter changelog, Mar 2026). Fallback: Swap V2 `api.jup.ag/swap/v2` `/order` with `payer` = relayer + `referralAccount`, which needs a free Jupiter API key, and a two-tx flow (swap, then `deposit(Delta)`).
 - **RPC:** Helius free (mainnet + devnet) behind a narrow server proxy. Public mainnet RPC rate-limits `getTokenLargestAccounts` immediately (spike hit 429), so never call it from clients.
-- **Storage:** Firestore (native, asia-south1) in the user's GCP project, reached keylessly through the existing Vercel workload-identity pool. No shared monthly cap like Vercel Blob (memory). Collections:
+- **Storage:** Firestore (native, asia-south1) in the project's GCP account, reached keylessly through the existing Vercel workload-identity pool. No shared monthly cap like Vercel Blob. Collections:
   - `gifts/{address}`: public meta + AES-GCM ciphertext + sender pubkey + receipt hash.
   - `pots/{slug}`: public profile, contributions mirror, notes.
   - `receipts/{hash}`: receipt JSON.
   - `index/sender/{pubkey}`.
   - Chain state is the source of truth; Firestore is an index re-checked against RPC on read.
-- **Program:** `program/` crate, Pinocchio, built with `cargo build-sbf` in WSL from the WSL filesystem (PLAYBOOK G7), tested with LiteSVM, deployed devnet first, then mainnet. Upgrade authority = deployer key (the user's wallet or a project key in `.keys/`, gitignored) until results; after Dec 22, `solana program close` returns the rent.
+- **Program:** `program/` crate, Pinocchio, built with `cargo build-sbf` in WSL from the WSL filesystem, tested with LiteSVM, deployed devnet first, then mainnet. Upgrade authority = deployer key (the deployer wallet or a project key in `.keys/`, gitignored) until results; after Dec 22, `solana program close` returns the rent.
 
 **Env vars (`.env.example` lists names only):** `COINGECKO_API_KEY`, `COINGECKO_BASE=https://pro-api.coingecko.com/api/v3`, `SOLANA_RPC_MAINNET`, `SOLANA_RPC_DEVNET`, `KEEPSAKE_PROGRAM_ID`, `KEEPSAKE_PROGRAM_ID_DEVNET`, `RELAYER_SECRET_KEY` (base58, server only), `TREASURY_USDC_ATA`, `NEXT_PUBLIC_PRIVY_APP_ID`, `PRIVY_APP_SECRET`, `GCP_PROJECT_ID`, `GCP_WORKLOAD_IDENTITY_PROVIDER`, `GCP_SERVICE_ACCOUNT_EMAIL`, `FIRESTORE_DATABASE`, `ADMIN_TOKEN`, `PRACTICE_FAUCET_SECRET_KEY` (devnet), `NEXT_PUBLIC_SITE_URL`, `JUPITER_API_KEY` (optional fallback).
 
@@ -539,7 +539,7 @@ spikes/         these spikes
 
 ## 11. README, demo, judging, plan, human tasks
 
-### 11.1 README plan (PLAYBOOK H7; cover image first, never a screenshot first)
+### 11.1 README plan (cover image first, never a screenshot first)
 Cover image (the ribbon box) → one-line pitch → live link + video → "Try it in one minute" (open the sample gift; practice mode for sending; judges' real gift links) → **How Coingecko API is used** (the §5.7 table + issuer-choice method + a receipt example + attribution) → **How Solana is used** (program id + explorer, instruction table, the claim-crypto diagram (mermaid), Token-2022 handling incl. permanent delegate/pausable/scaled UI, Jupiter composition, Solana Pay + Actions/Blink, relayer and costs table from §2.4, real mainnet tx links) → setup (`pnpm i`, `.env.example`, `pnpm dev`; `cd program && cargo build-sbf && cargo test`) → architecture → screenshots (2–4: box, opened gift, pot, receipt) → limits → built Dec 1–15 → roadmap.
 
 ### 11.2 Three-minute demo (real mainnet, ~$6 of gifts)
@@ -555,7 +555,7 @@ Cover image (the ribbon box) → one-line pitch → live link + video → "Try i
 | 2:35–2:50 | Desktop, guard | Paste a look-alike "TSLA" → the verdict |
 | 2:50–3:00 | Box closes | "Keepsake. Give something real." URL |
 
-Voice: the user records it (no TTS). Licensed music plus real paper SFX, cut on the beat (memory). Captions burned in.
+Voice: the user records it (no TTS). Licensed music plus real paper SFX, cut on the beat. Captions burned in.
 
 ### 11.3 Judge-proof checklist
 | Criterion | Proof a judge can see in 2 minutes |
@@ -579,9 +579,9 @@ Voice: the user records it (no TTS). Licensed music plus real paper SFX, cut on 
 | Dec 9 | Time capsule keeper (GitHub Action) | `/card` print, `/me`, `/r` |
 | Dec 10 | — | Landing (all 14 sections), Docs booklet, pricing, about, status, OG images |
 | Dec 11 | SECURITY.md, VERIFY.md | Mobile 390/375 pass, dark mode, a11y, every empty/error state |
-| Dec 12 | Mainnet seed: 2 gifts, 1 pot + 3 chip-ins, 1 sealed gift, 5 judge gifts | Playwright E2E on prod build + deployed URL; two cold judge agents (PLAYBOOK H2), fix P0/P1 |
+| Dec 12 | Mainnet seed: 2 gifts, 1 pot + 3 chip-ins, 1 sealed gift, 5 judge gifts | Playwright E2E on prod build + deployed URL; two cold reviews, fix P0/P1 |
 | Dec 13 | — | README + screenshots; record demo |
-| Dec 14 | — | Edit video; judge-agent loop round (criteria + adversaries); fixes |
+| Dec 14 | — | Edit video; review round (per criterion, plus adversarial readers); fixes |
 | Dec 15 | — | Final checks, **submit by 20:00 IST**; user posts on X tagging @coingecko_api @superteam |
 
 ### 11.5 Human tasks (one list, day one)
