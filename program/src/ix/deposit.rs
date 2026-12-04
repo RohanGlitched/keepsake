@@ -87,12 +87,12 @@ pub fn process(program_id: &Address, accounts: &mut [AccountView], data: &[u8]) 
     if g.kind == KIND_POT {
         let ts = now()?;
         let bump_arr = [chip_bump];
-        let expected = Address::derive_address(
+        // Canonical bump only: one guest, one Contribution account per gift.
+        let (expected, canonical) = Address::find_program_address(
             &[CHIP_SEED, gift.address().as_array(), contributor.address().as_array()],
-            Some(chip_bump),
             program_id,
         );
-        if contribution.address() != &expected {
+        if contribution.address() != &expected || chip_bump != canonical {
             return Err(err(KeepsakeError::InvalidPda));
         }
         if contribution.data_len() == 0 {

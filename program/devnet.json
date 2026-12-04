@@ -7,10 +7,12 @@
   "authorityTransferSignature": "2S4CsgyES2HvXrNLq9JXBjuySFe4xKKkzoz2zjtMbzzAPgvAorWMLPrGS2Wq78XngFJcRkM572m89YHfoxRb3HGk",
   "previousUpgradeAuthority": "C19gQjj8L7Qy2PYj7QxgiMhJhi9dvC89TrU8gA5BK4mM",
   "deploySignature": "4pmmovZYgaSChAvNiLPTeA9X2v43tVENU8VXiL14x7VzhZjZKVqg38yTwuGbsFQnxA9RuoWfzkKBgrWFcF1ej2Xu",
-  "upgradeSignature": "4Ga7LXXMRdS6f6Y3Rv9SAA8CV4awjUgtzXihHRdPrazFZsKnzm7qqNAang2ewyBSpoAHMZjSt76CFqvxTn295hVE",
-  "deployedSlot": 529144276,
-  "soBytes": 47696,
-  "soSha256": "2903cd274f4823cfd0359926b1bcbb23c2803112787b7b9760a9686aefbefdc5",
+  "previousUpgradeSignature": "4Ga7LXXMRdS6f6Y3Rv9SAA8CV4awjUgtzXihHRdPrazFZsKnzm7qqNAang2ewyBSpoAHMZjSt76CFqvxTn295hVE",
+  "upgradeSignature": "5FVqCTmrVtA6Ufqk9PjufGqWDdt7MkumEwz9Jzfwhw4HZ2dGxi2h2PB6cC8c6KpZsrJpDucCBp7YZAucM4T5SyJb",
+  "deployedSlot": 529287248,
+  "upgradedViaSquads": {"transactionIndex": 1, "bufferWriter": "9XA1jVQkKPZiUy4Bun3tuvsDCBBgAgYv6s7ED1Hjj9bS", "vaultTransactionCreate": "GopWxiu4VfP2je2BmqvP6mx49TE273aDSeEBAV1TXnpR59CQ2k76P5E9LKL6Kzcw6gq8PN36ZMhPXRbktopeHJw", "proposalCreate": "4i8kdupASngrkLAkpBizUnKRhu4M9X5M1NpBcV4Qevc9tHF4cZqEcaWExUZB1Gjy8nZSnaSbWA3D2iNngRQg5dcR", "approvals": ["wz15ftpyHEzFN8AAJMbQd6sCbNJVVmUyVKnhtzCXhehidKamJdxGTD7u8WRXf4DHhRQLgSrvxYc6s6sdpizFVTU", "4UGAHWEjUHb811JrDsVweYGViHDBo1mQ1Wr1C3XfNZBJ5tnE9fS1XX4wnQjs28VMdzCJBMpxHccEWhVEduza42HV"], "execute": "5FVqCTmrVtA6Ufqk9PjufGqWDdt7MkumEwz9Jzfwhw4HZ2dGxi2h2PB6cC8c6KpZsrJpDucCBp7YZAucM4T5SyJb", "change": "canonical PDA bumps required (create gift, first chip-in)"},
+  "soBytes": 47656,
+  "soSha256": "300b4c1ea1c4acf0752623757fb0be897714625d9261d96d6fb9734a937f992e",
   "programDataRentSol": 0.123262675,
   "mints": {
     "practiceSp": {

@@ -723,3 +723,64 @@ fn recreate_at_closed_claim_key_cannot_take_a_surviving_vault() {
     let ix = create(&c.program, &relayer, &attacker.pubkey(), &mint, &tp, &claim.pubkey(), KIND_SINGLE, 0, 0, [0; 32]);
     c.fails_with(&[ix], &[&attacker], INVALID_VAULT);
 }
+
+const INVALID_PDA: u32 = 6031;
+
+#[test]
+fn create_rejects_non_canonical_gift_bump() {
+    let mut c = setup();
+    let issuer = c.wallet();
+    let mint = create_mint(&mut c, &TOKEN_PROGRAM, 6, &issuer.pubkey(), &[]);
+    let sender = c.wallet();
+    // try claim keys until one has a lower valid bump (about half do)
+    let (claim, nc_gift, nc_bump) = loop {
+        let claim = Keypair::new();
+        let (_, canonical) = gift_pda(&c.program, &claim.pubkey());
+        if canonical == 0 { continue; }
+        let mut found = None;
+        for b in (0..canonical).rev() {
+            if let Ok(a) = Address::create_program_address(&[b"gift", claim.pubkey().as_ref(), &[b]], &c.program) { found = Some((a, b)); break; }
+        }
+        if let Some((a, b)) = found { break (claim, a, b); }
+    };
+    let relayer = c.relayer.pubkey();
+    let mut ix = create(&c.program, &relayer, &sender.pubkey(), &mint, &TOKEN_PROGRAM, &claim.pubkey(), KIND_SINGLE, 0, 0, [0; 32]);
+    ix.accounts[2].pubkey = nc_gift;
+    ix.accounts[4].pubkey = ata(&nc_gift, &mint, &TOKEN_PROGRAM);
+    ix.data[3] = nc_bump;
+    let ixs = vec![create_ata_idempotent(&relayer, &nc_gift, &mint, &TOKEN_PROGRAM), ix];
+    c.fails_with(&ixs, &[&sender], INVALID_PDA);
+    // and the canonical create for the same claim key still works
+    let (gift, _) = gift_pda(&c.program, &claim.pubkey());
+    let ok = vec![
+        create_ata_idempotent(&relayer, &gift, &mint, &TOKEN_PROGRAM),
+        create(&c.program, &relayer, &sender.pubkey(), &mint, &TOKEN_PROGRAM, &claim.pubkey(), KIND_SINGLE, 0, 0, [0; 32]),
+    ];
+    c.ok(&ok, &[&sender]);
+}
+
+#[test]
+fn deposit_rejects_non_canonical_contribution_bump() {
+    let mut c = setup();
+    let issuer = c.wallet();
+    let mint = create_mint(&mut c, &TOKEN_PROGRAM, 6, &issuer.pubkey(), &[]);
+    let tp = TOKEN_PROGRAM;
+    let organiser = c.wallet();
+    let (_claim, gift) = create_gift(&mut c, &organiser, &mint, &tp, KIND_POT, 0);
+    let relayer = c.relayer.insecure_clone();
+    // a guest whose Contribution seeds have a lower valid bump
+    let (guest, nc_chip, nc_bump) = loop {
+        let g = c.wallet();
+        let (_, canonical) = chip_pda(&c.program, &gift, &g.pubkey());
+        let mut found = None;
+        for b in (0..canonical).rev() {
+            if let Ok(a) = Address::create_program_address(&[b"chip", gift.as_ref(), g.pubkey().as_ref(), &[b]], &c.program) { found = Some((a, b)); break; }
+        }
+        if let Some((a, b)) = found { break (g, a, b); }
+    };
+    let src = c.mint_to(&mint, &tp, &issuer, &guest.pubkey(), 5_000_000, 6);
+    let mut ix = deposit(&c.program, &guest.pubkey(), &gift, &mint, &tp, &src, true, &relayer.pubkey(), true, DepositMode::Exact(1_000_000), &[]);
+    ix.accounts[6].pubkey = nc_chip;
+    ix.data[10] = nc_bump;
+    c.fails_with(&[ix], &[&guest, &relayer], INVALID_PDA);
+}

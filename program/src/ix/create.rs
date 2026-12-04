@@ -51,8 +51,9 @@ pub fn process(program_id: &Address, accounts: &mut [AccountView], data: &[u8]) 
     }
 
     // PDA check: ["gift", claim_key, bump]
-    let expected = Address::derive_address(&[GIFT_SEED, &claim], Some(bump), program_id);
-    if gift.address() != &expected {
+    // The bump must be the canonical one (the highest that gives an off-curve address): one claim key, one Gift account.
+    let (expected, canonical) = Address::find_program_address(&[GIFT_SEED, &claim], program_id);
+    if gift.address() != &expected || bump != canonical {
         return Err(err(KeepsakeError::InvalidPda));
     }
 

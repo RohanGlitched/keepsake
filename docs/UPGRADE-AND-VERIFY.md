@@ -55,19 +55,19 @@ bash scripts/verify-program.sh --build    # also rebuild program/ with `cargo bu
 ```
 
 The published hash is `soSha256` in `program/devnet.json` (also in `SECURITY.md` and `program/README.md`):
-`2903cd274f4823cfd0359926b1bcbb23c2803112787b7b9760a9686aefbefdc5`, 47,696 bytes. The build is pinned by
+`300b4c1ea1c4acf0752623757fb0be897714625d9261d96d6fb9734a937f992e`, 47,656 bytes. The build is pinned by
 `program/Cargo.lock`; the toolchain was solana-cli 4.2.2, cargo-build-sbf 4.1.0, platform-tools v1.54, rustc 1.89.0, built in WSL (Ubuntu).
 
 Result of the run on 4 Dec 2026 (`--build`, from a clean copy of `program/` at the repo's current commit):
 
 ```
 program:   75wErpdomHByXV8fG659YZT9V1q55eJiqH1DtR4oVmTV (devnet)
-published: 2903cd274f4823cfd0359926b1bcbb23c2803112787b7b9760a9686aefbefdc5 (47696 bytes, program/devnet.json)
-deployed:  2903cd274f4823cfd0359926b1bcbb23c2803112787b7b9760a9686aefbefdc5
+published: 300b4c1ea1c4acf0752623757fb0be897714625d9261d96d6fb9734a937f992e (47656 bytes, program/devnet.json)
+deployed:  300b4c1ea1c4acf0752623757fb0be897714625d9261d96d6fb9734a937f992e
 Authority: 8LzguoJGTbNqY4dajvYucsDzUqvJkadByRzdgrK77pEH
-Last Deployed In Slot: 529144276
+Last Deployed In Slot: 529287248
 OK  deployed program == published hash
-rebuilt:   2903cd274f4823cfd0359926b1bcbb23c2803112787b7b9760a9686aefbefdc5 (cargo build-sbf --arch v3, solana-cli 4.2.2)
+rebuilt:   300b4c1ea1c4acf0752623757fb0be897714625d9261d96d6fb9734a937f992e (cargo build-sbf --arch v3, solana-cli 4.2.2)
 OK  fresh build == deployed program
 ```
 
@@ -92,3 +92,21 @@ node scripts/open-gift.mjs --key <link key> [--pass "<passphrase>"] --keypair ~/
 https://faucet.solana.com. Defaults to devnet. It needs `npm i @solana/web3.js bs58 @noble/hashes`. Limits: gifts in a mint with a transfer hook
 that asks for extra accounts are not handled by this script (none of the sponsored mints set one today). The
 devnet run is recorded as the "Escape hatch" step in `docs/e2e-proof.json`.
+
+## The first upgrade through the multisig (4 Dec 2026, devnet)
+
+The program was upgraded once through the Squads vault, which also proves the 2-of-3 path works end to end. The change:
+`create` and the first chip-in (`deposit` into a pot) now require the canonical PDA bump, so one claim key has exactly one
+Gift account and one guest has exactly one Contribution account per gift (two new LiteSVM tests; 27 in total).
+
+| Step | Signature (devnet) |
+|---|---|
+| Buffer written by member 9XA1…, authority set to the vault | buffer `DRMqVnmcVQzFATiwPXd76ZQM5cRHHAmZAgfaiVoj5BmM` |
+| Vault transaction created (index 1) | `GopWxiu4VfP2je2BmqvP6mx49TE273aDSeEBAV1TXnpR59CQ2k76P5E9LKL6Kzcw6gq8PN36ZMhPXRbktopeHJw` |
+| Proposal created | `4i8kdupASngrkLAkpBizUnKRhu4M9X5M1NpBcV4Qevc9tHF4cZqEcaWExUZB1Gjy8nZSnaSbWA3D2iNngRQg5dcR` |
+| Approval by member 9XA1… | `wz15ftpyHEzFN8AAJMbQd6sCbNJVVmUyVKnhtzCXhehidKamJdxGTD7u8WRXf4DHhRQLgSrvxYc6s6sdpizFVTU` |
+| Approval by member 7Qis… | `4UGAHWEjUHb811JrDsVweYGViHDBo1mQ1Wr1C3XfNZBJ5tnE9fS1XX4wnQjs28VMdzCJBMpxHccEWhVEduza42HV` |
+| Executed (BPF Loader `Upgrade`, signed by the vault) | `5FVqCTmrVtA6Ufqk9PjufGqWDdt7MkumEwz9Jzfwhw4HZ2dGxi2h2PB6cC8c6KpZsrJpDucCBp7YZAucM4T5SyJb` |
+
+New binary: 47,656 bytes, sha256 `300b4c1ea1c4acf0752623757fb0be897714625d9261d96d6fb9734a937f992e`, last deployed in slot
+529287248. `scripts/verify-program.sh --build` reports the deployed program equal to the published hash and to a fresh build.

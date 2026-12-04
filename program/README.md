@@ -5,7 +5,7 @@ A Solana program (Rust, [Pinocchio](https://github.com/anza-xyz/pinocchio) 0.12,
 | | |
 |---|---|
 | Devnet program id | `75wErpdomHByXV8fG659YZT9V1q55eJiqH1DtR4oVmTV` ([explorer](https://explorer.solana.com/address/75wErpdomHByXV8fG659YZT9V1q55eJiqH1DtR4oVmTV?cluster=devnet)) |
-| Binary | `keepsake.so`, 47,696 bytes, sha256 `2903cd274f4823cfd0359926b1bcbb23c2803112787b7b9760a9686aefbefdc5` (matches the deployed bytes, checked with `solana program dump`) |
+| Binary | `keepsake.so`, 47,656 bytes, sha256 `300b4c1ea1c4acf0752623757fb0be897714625d9261d96d6fb9734a937f992e` (matches the deployed bytes, checked with `solana program dump`) |
 | Devnet program-data rent | 0.123262675 SOL |
 | Tests | 25 LiteSVM tests, all passing (`tests/escrow.rs`) |
 | Devnet round trip | 5 flows, every signature in [`devnet-roundtrip.json`](devnet-roundtrip.json), re-run Dec 4 against the fixed binary (hash and slot are in the file) |
@@ -289,7 +289,7 @@ bash program/scripts/deploy-devnet.sh       # devnet only; keys in ~/.config/lon
 cd ~/work/keepsake-program/client && npm ci && node roundtrip.mjs   # STAGES=A,B,C,D,E,D2,CLEANUP
 ```
 
-`opt-level = 3` gives the smallest binary here (47,696 B (sbpf v3), against 50,904 B for `"s"` and 54,352 B for `"z"`).
+`opt-level = 3` gives the smallest binary here (47,656 B (sbpf v3), against 50,904 B for `"s"` and 54,352 B for `"z"`).
 
 ## Clients
 

@@ -12,7 +12,7 @@ The program's upgrade authority on devnet is a Squads v4 multisig vault, 2 of 3 
 ### Decoy vault could close a Gift while the real vault kept its tokens (critical, devnet only)
 
 Found by an adversarial review of the repository on Dec 4, fixed in `6ace1c3`, deployed to devnet the same day
-(program sha256 `2903cd274f4823cfd0359926b1bcbb23c2803112787b7b9760a9686aefbefdc5`).
+(program sha256 `300b4c1ea1c4acf0752623757fb0be897714625d9261d96d6fb9734a937f992e`).
 
 - Cause: `check_vault` checked that the vault was a token account of the right mint owned by the Gift PDA, but not
   that its address was the canonical associated token account of (gift, mint, token program). Anyone can create a
