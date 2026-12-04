@@ -207,7 +207,7 @@ code, kbd, .mono { font-family: var(--mono); font-size: 0.9em; }
 .sun { display: none; }
 :root[data-theme="dark"] .sun { display: block; } :root[data-theme="dark"] .moon { display: none; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .sun { display: block; } :root:not([data-theme="light"]) .moon { display: none; } }
-@media (max-width: 900px) {
+@media (max-width: 1180px) {
   .k-nav ul, .k-nav .hide-sm { display: none; }
   .k-nav .menu-btn { display: inline-grid; }
   .k-nav .actions { margin-left: auto; }
@@ -305,6 +305,6 @@ code, kbd, .mono { font-family: var(--mono); font-size: 0.9em; }
   .k-banner .wide { min-height: 44px; padding-top: 0; padding-bottom: 0; }
   .k-ban-short a { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding-block: 0; font-weight: 700; }
 }
-.k-nav .bar { flex-wrap: wrap; height: auto; min-height: 64px; padding-top: 6px; padding-bottom: 6px; row-gap: 6px; }
+.k-nav .bar { flex-wrap: nowrap; height: auto; min-height: 64px; padding-top: 6px; padding-bottom: 6px; row-gap: 6px; }
 
 .tap-link { display: inline-flex; align-items: center; min-height: 44px; }
