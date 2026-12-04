@@ -1,34 +1,34 @@
 {
   "label": "Keepsake Solana Actions end to end, external signers, devnet",
-  "at": "2026-12-04T06:32:03.646Z",
+  "at": "2026-12-04T06:33:10.674Z",
   "site": "https://keepsake-seven-nu.vercel.app",
   "cluster": "devnet",
   "chain": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
   "signers": {
-    "organiser": "2ZqMZ5EHf8Uk7Fw7Y5WBPPsbBZJYFKC73Y55j9k1S2uk",
-    "guest1": "CEsL7wE9PhHLprzQhp51a7vRgkAMRfAJ9JerRjWrn7F7",
-    "guest2": "HKaox5oDjun7cu7og3j1ro3ENB9hghr6GEYtSx3mW7sx"
+    "organiser": "542yszP4cqyXtjjviWMpyuHp1d1c7T7fZHfz1Pe4rbyG",
+    "guest1": "8V8kBypZiEKxMddGpVE91JPVpP4CXbamw6wY4EfRVxs9",
+    "guest2": "GZUJFBNcDDgTLwqXPgLcfRVGWsfVGVbBcHpnRB7Vz61e"
   },
   "signerNote": "Fresh keypairs made for this run. None is a Keepsake key, the relayer or the practice faucet; they hold no SOL. The fee wallet pays the network fee.",
   "steps": [
     {
       "step": "1a. organiser creates a pot through the app (relayer pays)",
-      "signature": "4o4Xk58Qd3cPXYpeXtqmQ5dkEtxDegWY2duVZ7y52qZTiuz16UmHV4pLrsZVR2Gm16CJUxbprszkcjuGFxBaypow",
-      "explorer": "https://explorer.solana.com/tx/4o4Xk58Qd3cPXYpeXtqmQ5dkEtxDegWY2duVZ7y52qZTiuz16UmHV4pLrsZVR2Gm16CJUxbprszkcjuGFxBaypow?cluster=devnet",
-      "gift": "5n1E3nuJB6BMe4e4KViMEWBF1bwCfs4arEC8FuRjWdKV",
-      "giftExplorer": "https://explorer.solana.com/address/5n1E3nuJB6BMe4e4KViMEWBF1bwCfs4arEC8FuRjWdKV?cluster=devnet",
-      "potSlug": "actions-e2e-test-pot-5n1e3nujb6bme4e4"
+      "signature": "e1VDK4531q82L1JvKYdKZeCvETDLH1JZ92WNDH43u4yA2RFbfj1BHJQuaHS6cbd1AW5hi5GApRYkWHTJqfuoPYz",
+      "explorer": "https://explorer.solana.com/tx/e1VDK4531q82L1JvKYdKZeCvETDLH1JZ92WNDH43u4yA2RFbfj1BHJQuaHS6cbd1AW5hi5GApRYkWHTJqfuoPYz?cluster=devnet",
+      "gift": "48WR5A2biXhc3F5pvzo85USuYvU4cr9TQJ2nZMriBvVN",
+      "giftExplorer": "https://explorer.solana.com/address/48WR5A2biXhc3F5pvzo85USuYvU4cr9TQJ2nZMriBvVN?cluster=devnet",
+      "potSlug": "actions-e2e-test-pot-48wr5a2bixhc3f5p"
     },
     {
       "step": "1b. organiser creates a single gift through the app",
-      "signature": "5uZQ7y6yai93ZXVbVtvUDKkakQyn1WMoNgGh6Gsu2KnVeQiBSonxmUpV6qvtVLiJLKrZTZSdB2Lmkcmgy3aDWu2L",
-      "explorer": "https://explorer.solana.com/tx/5uZQ7y6yai93ZXVbVtvUDKkakQyn1WMoNgGh6Gsu2KnVeQiBSonxmUpV6qvtVLiJLKrZTZSdB2Lmkcmgy3aDWu2L?cluster=devnet",
-      "gift": "8Bsp2dRNh55Tgdwvp31hrgXhiYovrjvQQXw64f22GZ2q",
-      "giftExplorer": "https://explorer.solana.com/address/8Bsp2dRNh55Tgdwvp31hrgXhiYovrjvQQXw64f22GZ2q?cluster=devnet"
+      "signature": "5VvQxVP9tmanNGzujsanx7Mbcv9WWry2RrjSuyWwWjys33UdUF2tW94QrEKS1sSm2QzYaJUGAk6ghHntQCLpFEm2",
+      "explorer": "https://explorer.solana.com/tx/5VvQxVP9tmanNGzujsanx7Mbcv9WWry2RrjSuyWwWjys33UdUF2tW94QrEKS1sSm2QzYaJUGAk6ghHntQCLpFEm2?cluster=devnet",
+      "gift": "VzHzGZVL7gqMTLFpxGj7NV4AYZmgdw5b3QmUsNKHKWx",
+      "giftExplorer": "https://explorer.solana.com/address/VzHzGZVL7gqMTLFpxGj7NV4AYZmgdw5b3QmUsNKHKWx?cluster=devnet"
     },
     {
       "step": "2. pot Blink GET conforms to the Actions spec (headers, OPTIONS, card)",
-      "endpoint": "https://keepsake-seven-nu.vercel.app/api/actions/pot/actions-e2e-test-pot-5n1e3nujb6bme4e4",
+      "endpoint": "https://keepsake-seven-nu.vercel.app/api/actions/pot/actions-e2e-test-pot-48wr5a2bixhc3f5p",
       "optionsStatus": 204,
       "headers": {
         "x-action-version": "2.4",
@@ -44,7 +44,7 @@
         "See the pot and the wall"
       ],
       "description": "$0 of a $100 goal (0%) of gold so far (about ₹0.00), from 0 guests. Sealed until 2027-01-03. Chip in from your phone: the pot buys a slice of gold that the couple opens together. Practice mode on Solana devnet: you chip in pXAU, a practice token priced from the live gold price. No real money moves. Our fee wallet pays the network fee.",
-      "icon": "https://keepsake-seven-nu.vercel.app/api/actions/og/pot/actions-e2e-test-pot-5n1e3nujb6bme4e4.png",
+      "icon": "https://keepsake-seven-nu.vercel.app/api/actions/og/pot/actions-e2e-test-pot-48wr5a2bixhc3f5p.png",
       "iconStatus": 200
     },
     {
@@ -77,21 +77,21 @@
     },
     {
       "step": "3. guest 1 chips in $5 through the pot Blink (POST, sign, send, confirm, chained thank-you card)",
-      "endpoint": "https://keepsake-seven-nu.vercel.app/api/actions/pot/actions-e2e-test-pot-5n1e3nujb6bme4e4?amount=5&name=Rhea",
+      "endpoint": "https://keepsake-seven-nu.vercel.app/api/actions/pot/actions-e2e-test-pot-48wr5a2bixhc3f5p?amount=5&name=Rhea",
       "headers": {
         "x-action-version": "2.4",
         "x-blockchain-ids": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
         "cors": "*"
       },
       "message": "Chipping in $5 to Actions e2e test pot's pot (practice pXAU, Solana devnet). Your name on the wall: Rhea.",
-      "signature": "2f13H9kPoWs5z8ufSMaXJcAhLKvbLuwjXCAB86Ey54mQDnKoRBj6YJBNehmDVV51TXdfY5osAnyRbW1AwPp7s3aw",
-      "explorer": "https://explorer.solana.com/tx/2f13H9kPoWs5z8ufSMaXJcAhLKvbLuwjXCAB86Ey54mQDnKoRBj6YJBNehmDVV51TXdfY5osAnyRbW1AwPp7s3aw?cluster=devnet",
+      "signature": "W3QKkX1J2yYcvtNWJUL9iAMKgk92ZGXVwCaeTrcoQYQPihxNtkDtsdbPYCZFv6BfoLSHzuoSLFEQTdngug3rpts",
+      "explorer": "https://explorer.solana.com/tx/W3QKkX1J2yYcvtNWJUL9iAMKgk92ZGXVwCaeTrcoQYQPihxNtkDtsdbPYCZFv6BfoLSHzuoSLFEQTdngug3rpts?cluster=devnet",
       "feePayer": "3yHXNoDyJ26p4nyPJFsNo3CqR6PWxLwqcNpP7A1zCEKY",
       "chained": {
-        "href": "https://keepsake-seven-nu.vercel.app/api/actions/pot/actions-e2e-test-pot-5n1e3nujb6bme4e4/thanks?name=Rhea&note=Congratulations+from+the+Blink&exp=1796369536&t=W46T6i27YZdJ8VVU1lDOEMfhLNXrePfoTem4d300X84",
+        "href": "https://keepsake-seven-nu.vercel.app/api/actions/pot/actions-e2e-test-pot-48wr5a2bixhc3f5p/thanks?name=Rhea&note=Congratulations+from+the+Blink&exp=1796369602&t=_1G3BWcj--CayNUS68Fv7Qr7ZdPYfTCcZmDsoubycOI",
         "status": 200,
         "title": "Thank you, Rhea",
-        "description": "Thank you, Rhea. Your $5 is in the pot on Solana devnet (https://explorer.solana.com/tx/2f13H9kPoWs5z8ufSMaXJcAhLKvbLuwjXCAB86Ey54mQDnKoRBj6YJBNehmDVV51TXdfY5osAnyRbW1AwPp7s3aw?cluster=devnet). The wall so far: Rhea: $5 \"Congratulations from the Blink\". 1 guest has chipped in to gold.",
+        "description": "Thank you, Rhea. Your $5 is in the pot on Solana devnet (https://explorer.solana.com/tx/W3QKkX1J2yYcvtNWJUL9iAMKgk92ZGXVwCaeTrcoQYQPihxNtkDtsdbPYCZFv6BfoLSHzuoSLFEQTdngug3rpts?cluster=devnet). The wall so far: Rhea: $5 \"Congratulations from the Blink\". 1 guest has chipped in to gold.",
         "actions": [
           "Chip in again: $10",
           "See the wall",
@@ -105,35 +105,35 @@
     },
     {
       "step": "4. guest 2 chips in $3 by decoding the Solana Pay transaction-request URL (GET label+icon, POST account)",
-      "solanaPay": "solana:https%3A%2F%2Fkeepsake-seven-nu.vercel.app%2Fapi%2Factions%2Fpot%2Factions-e2e-test-pot-5n1e3nujb6bme4e4%3Famount%3D3",
-      "qrSvgBytes": 3926,
+      "solanaPay": "solana:https%3A%2F%2Fkeepsake-seven-nu.vercel.app%2Fapi%2Factions%2Fpot%2Factions-e2e-test-pot-48wr5a2bixhc3f5p%3Famount%3D3",
+      "qrSvgBytes": 3888,
       "getLabel": "Chip in",
       "message": "Chipping in $3 to Actions e2e test pot's pot (practice pXAU, Solana devnet). Your name on the wall: A guest.",
-      "signature": "51ocMQKe6wMJgr4apDfatycqbf2Zi2f5BiKhw2rMoUw9kbxmGy48i5douJ3cM6mfiJhV8Z97zfSxqvMbTw2xj52X",
-      "explorer": "https://explorer.solana.com/tx/51ocMQKe6wMJgr4apDfatycqbf2Zi2f5BiKhw2rMoUw9kbxmGy48i5douJ3cM6mfiJhV8Z97zfSxqvMbTw2xj52X?cluster=devnet"
+      "signature": "YWAL6yNHpxoXdkxK367twVdz9ErTL2h7sAAz3Nf27Hbaw18EuCkJ5dJLQpnioyRkUQAqtXeJ8deiMxFtmVPGy7J",
+      "explorer": "https://explorer.solana.com/tx/YWAL6yNHpxoXdkxK367twVdz9ErTL2h7sAAz3Nf27Hbaw18EuCkJ5dJLQpnioyRkUQAqtXeJ8deiMxFtmVPGy7J?cluster=devnet"
     },
     {
       "step": "4b. the pot after both chip-ins",
-      "cardDescription": "$8 of a $100 goal (8%) of gold so far (about ₹744.11), from 2 guests. Sealed until 2027-01-03. Chip in from your phone: the pot buys a slice of gold that the couple opens together. Practice mode on Solana devnet: you chip in pXAU, a practice token priced from the live gold price. No real money moves. Our fee wallet pays the network fee.",
+      "cardDescription": "$8 of a $100 goal (8%) of gold so far (about ₹744.38), from 2 guests. Sealed until 2027-01-03. Chip in from your phone: the pot buys a slice of gold that the couple opens together. Practice mode on Solana devnet: you chip in pXAU, a practice token priced from the live gold price. No real money moves. Our fee wallet pays the network fee.",
       "onChainChips": 2,
       "contributors": 2,
-      "totalUsd": 7.997596503754734,
+      "totalUsd": 8.000407656183093,
       "wall": [
         {
           "name": "A guest",
           "usd": 0,
-          "proof": "https://explorer.solana.com/address/HKaox5oDjun7cu7og3j1ro3ENB9hghr6GEYtSx3mW7sx?cluster=devnet"
+          "proof": "https://explorer.solana.com/address/GZUJFBNcDDgTLwqXPgLcfRVGWsfVGVbBcHpnRB7Vz61e?cluster=devnet"
         },
         {
           "name": "Rhea",
           "usd": 5,
-          "proof": "https://explorer.solana.com/tx/2f13H9kPoWs5z8ufSMaXJcAhLKvbLuwjXCAB86Ey54mQDnKoRBj6YJBNehmDVV51TXdfY5osAnyRbW1AwPp7s3aw?cluster=devnet"
+          "proof": "https://explorer.solana.com/tx/W3QKkX1J2yYcvtNWJUL9iAMKgk92ZGXVwCaeTrcoQYQPihxNtkDtsdbPYCZFv6BfoLSHzuoSLFEQTdngug3rpts?cluster=devnet"
         }
       ]
     },
     {
       "step": "5. gift Blink: sealed card, stranger refused, sender top-up and cancel",
-      "endpoint": "https://keepsake-seven-nu.vercel.app/api/actions/gift/8Bsp2dRNh55Tgdwvp31hrgXhiYovrjvQQXw64f22GZ2q",
+      "endpoint": "https://keepsake-seven-nu.vercel.app/api/actions/gift/VzHzGZVL7gqMTLFpxGj7NV4AYZmgdw5b3QmUsNKHKWx",
       "headers": {
         "x-action-version": "2.4",
         "x-blockchain-ids": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
@@ -154,13 +154,13 @@
       },
       "topUp": {
         "message": "Adding $5 of practice pXAU to the sealed gift (Solana devnet).",
-        "signature": "MEsbdQinuGYvHmhcJJrckBzbq8FwFkfbgRcGemwm8f5fwpHKHGRgraJQdsKioQrLKAaoGHfQ8H1HaHkKWtZG1oh",
-        "explorer": "https://explorer.solana.com/tx/MEsbdQinuGYvHmhcJJrckBzbq8FwFkfbgRcGemwm8f5fwpHKHGRgraJQdsKioQrLKAaoGHfQ8H1HaHkKWtZG1oh?cluster=devnet"
+        "signature": "51H3G3HrU6rd1TQTCLdkutoXgsgMTaWJg2RjMDvzeWziLNVzmj4EcrSfty9K5HRLfGd1K5fAt4FPCSBVAJohXMiw",
+        "explorer": "https://explorer.solana.com/tx/51H3G3HrU6rd1TQTCLdkutoXgsgMTaWJg2RjMDvzeWziLNVzmj4EcrSfty9K5HRLfGd1K5fAt4FPCSBVAJohXMiw?cluster=devnet"
       },
       "cancel": {
         "message": "Cancelling the gift. The tokens go back to your wallet and the rent returns to our fee wallet.",
-        "signature": "zddEPKWNwMxgabFgLCzthiAsJ2njw5Fsqo2PwpNdBm4opxfrgMDjfzTNGqdgg2H1TSesQbtE33moDMvwR98LHLL",
-        "explorer": "https://explorer.solana.com/tx/zddEPKWNwMxgabFgLCzthiAsJ2njw5Fsqo2PwpNdBm4opxfrgMDjfzTNGqdgg2H1TSesQbtE33moDMvwR98LHLL?cluster=devnet"
+        "signature": "2xZXDXjh2ZHPdJUg2d9e1TmS4UhfsY4SBBv71XWvPachbFwvd5iLjKAYsH1bqAz1TUk7KCjJYgm4Xm8EHnBmADxs",
+        "explorer": "https://explorer.solana.com/tx/2xZXDXjh2ZHPdJUg2d9e1TmS4UhfsY4SBBv71XWvPachbFwvd5iLjKAYsH1bqAz1TUk7KCjJYgm4Xm8EHnBmADxs?cluster=devnet"
       },
       "cardAfterCancel": {
         "disabled": true,
