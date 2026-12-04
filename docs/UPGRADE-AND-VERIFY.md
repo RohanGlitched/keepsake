@@ -29,7 +29,7 @@ quote this section.
 
 ## Plan before any mainnet use
 
-1. **Audit first.** A paid review of `program/src` (about 1,270 lines of Rust, 25 LiteSVM tests, counts in `docs/counts.json`) and a peer review.
+1. **Audit first.** A paid review of `program/src` (about 1,270 lines of Rust, 27 LiteSVM tests, counts in `docs/counts.json`) and a peer review.
 2. **Verifiable build.** Publish a build anyone can reproduce (below) and record the hash in the repo and on chain.
 3. **Move the authority off the hot key** (done on devnet, see above; for mainnet, in this order of preference):
    - a **Squads multisig** (2 of 3, three separate people or devices) as upgrade authority, with a **time lock of at least 48 hours** on upgrades so users can see a pending upgrade and leave;
@@ -75,7 +75,7 @@ So the source builds to the same bytes as the deployed program with this toolcha
 can change the bytes. For an explorer-visible badge, `solana-verify` (Docker, pinned image) is the stronger route
 (`solana-verify verify-from-repo`); it is not done yet, and the plain build above is not that image.
 
-CI (`.github/workflows/ci.yml`) also rebuilds the program with `cargo build-sbf --arch v3` and runs the 25 LiteSVM
+CI (`.github/workflows/ci.yml`) also rebuilds the program with `cargo build-sbf --arch v3` and runs the 27 LiteSVM
 tests on every push.
 
 ## If Keepsake disappears: open a gift without our site

@@ -26,7 +26,7 @@ Then [/docs/limits](https://keepsake-seven-nu.vercel.app/docs/limits) and [Known
 <p align="center">
 <img alt="Solana devnet" src="https://img.shields.io/badge/Solana-devnet%20practice%20gifts-2a47c9">
 <img alt="Coingecko API" src="https://img.shields.io/badge/Coingecko%20API-Pro-0a7a4b">
-<img alt="Tests" src="https://img.shields.io/badge/tests-87%20app%20%2B%2025%20LiteSVM-0f1222">
+<img alt="Tests" src="https://img.shields.io/badge/tests-98%20app%20%2B%2027%20LiteSVM-0f1222">
 </p>
 
 **Keepsake lets you gift a slice of the S&P 500, gold, Bitcoin or dollars by link.** The person who opens it sees what it is worth in their own currency (73 of them) and how the year looked in it, drawn from real price history. A Solana escrow program holds the gift until they open it, and friends can chip in to one gift as a group pot.
@@ -47,7 +47,7 @@ You need Node 20 or newer and nothing else. A recorded set of real Coingecko res
 git clone https://github.com/RohanGlitched/keepsake && cd keepsake
 npm ci
 npm run demo                      # http://localhost:3103  (same as: DEMO_FIXTURES=1 npm run dev)
-npm test                          # 10 files, 87 app tests, all passing, no key needed (the 25 program tests run with cargo, see below)
+npm test                          # 11 files, 98 app tests, all passing, no key needed (the 27 program tests run with cargo, see below)
 ```
 
 `fixtures/coingecko.json` holds real responses recorded from the Pro API (`npm run record-fixtures` re-records them), trimmed to the fields the app reads. Prices, charts, the pick's reference price and depth, "held by N" and the fake-token check all work, and every page shows the capture time as its "as of" time, so nothing is passed off as live. What it does not do: serve a currency or date outside the recorded set (eight currencies; a year of daily history), call the live API, or send gifts (that needs the relayer keys below). Jupiter quotes and Solana mainnet reads still go to their public endpoints, so you need a network connection. `/api/health` says `recorded-fixtures` while it is on. With a key in `.env.local` and the flag unset, the app uses the live API.
@@ -162,7 +162,7 @@ What Coingecko is *not* doing here: it does not decide who may hold what (issuer
 | **Escrow program** | `75wErpdomHByXV8fG659YZT9V1q55eJiqH1DtR4oVmTV` on devnet ([Explorer](https://explorer.solana.com/address/75wErpdomHByXV8fG659YZT9V1q55eJiqH1DtR4oVmTV?cluster=devnet)). Rust, Pinocchio, no Anchor. |
 | **Instructions** | `create`, `deposit`, `accept`, `open`, `cancel`, `refund`, `close_pot`, `sweep_empty`, `close_chip`. A gift is a PDA at `["gift", claim_key]` whose vault only the one-time claim key can open, never before its unlock date. Pots add a Contribution PDA per guest. |
 | **Token coverage** | One code path for SPL Token and Token-2022, including the extensions on real xStocks, Ondo and PAXG: permanent delegate, pausable, transfer fee, scaled UI amount, transfer hook. |
-| **Tests** | 25 LiteSVM tests, with real mainnet SPYx, SPYon, PAXG, XAUt0 and USDC accounts as fixtures ([program/README.md](program/README.md)). |
+| **Tests** | 27 LiteSVM tests, with real mainnet SPYx, SPYon, PAXG, XAUt0 and USDC accounts as fixtures ([program/README.md](program/README.md)). |
 | **Escape hatch** | With the link key and any wallet keypair that holds a little SOL, `node scripts/open-gift.mjs --key <link key> --keypair <wallet.json>` opens a gift straight from the program, talking only to a Solana RPC node (no Keepsake site, API or relayer). Proven on devnet; see [docs/UPGRADE-AND-VERIFY.md](docs/UPGRADE-AND-VERIFY.md). |
 | **Security** | A critical bug (a decoy vault could close a gift while the real vault kept its tokens) was found in internal review and fixed in `6ace1c3`; see [SECURITY.md](SECURITY.md). Every vault-touching instruction now requires the canonical vault address. |
 | **Devnet proof** | A gift [created](https://explorer.solana.com/tx/ptzMAKsWmzA4b3Md34nzuEy6ebfkAohXBogjU1xJkZ5DCF6q3rhBDP87Nhxq2D5RgkBY6qwQ1JHWupRKwdvonFA?cluster=devnet) and [opened by claim key](https://explorer.solana.com/tx/3LB4pHZ349cfhnBtT8tvJDNENdNBPcS6t3K8QC3BiRN4XYyX3V9A24J3h1T5NNLvcz3VGjnKWiycRnnxyQGcRWXS?cluster=devnet) in the browser; every signature of the scripted round trip (single gift, pot, cancel, time capsule, pot cancel with refunds) is in [`program/devnet-roundtrip.json`](program/devnet-roundtrip.json). |
@@ -212,10 +212,14 @@ tests/               vitest: scaled UI amounts, the pick, the reference, depth, 
 - **The first chip-in to a pot depends on the relayer.** A pot's first chip-in creates the gift and vault accounts, and the relayer pays for them and for the fee. If the fee wallet drops below 0.1 SOL, new gifts and chip-ins pause and the site says so.
 - **Upgrade authority is a 2-of-3 Squads multisig on devnet, but all three members are one developer's keys.** The program's upgrade authority is the vault `8LzguoJGTbNqY4dajvYucsDzUqvJkadByRzdgrK77pEH` of multisig `8nsh5BiJ2rkheYBRqVyUteQp81L7kH4NybKAgXbbkC8` (hand-over tx in [docs/UPGRADE-AND-VERIFY.md](docs/UPGRADE-AND-VERIFY.md), which also has the one-command check that the deployed program equals this source). Time lock is 0 on devnet; before any mainnet deploy the members must be separate people and the lock at least 48 hours. The program has not been audited by anyone else.
 - **The sender needs a Solana wallet.** The person who receives is the one made simple. The practice path hides the wallet behind a house wallet.
+- **Budget caps.** Sponsored creations (gifts and first chip-ins, all callers together) are capped at 1,000 a day, shared, and one IP may ask for at most 60 builds a day (`DAILY_RENT_BUDGET`, `MAX_BUILDS_PER_IP_DAY` in `lib/solana/relayer.ts`).
+- **Use a private window on a shared computer.** A recipient who picks "keep on this phone" stores the wallet in that browser. On a shared computer, open the gift in a private window so nothing stays behind.
+- **Seal length.** The program allows seals up to 20 years; the app refuses anything over 1 year.
+- **Program hash.** The deployed devnet binary is sha256 `300b4c1ea1c4acf0752623757fb0be897714625d9261d96d6fb9734a937f992e`, last upgraded through the Squads 2-of-3 (see docs/UPGRADE-AND-VERIFY.md).
 - Gifts are $5 to $100 during the beta. Where tokenized stocks aren't offered (for example the US and UK), a stock gift becomes gold; that rule is self-declared by the recipient, with no KYC, and isn't legal advice.
 - Depth is read from the first 100 Coingecko tickers by volume, so a very small venue can be missed. A token with no measurable Solana market shows as "No Solana market data" and is left out rather than called thin. SPYon was in that state on Dec 3; on Dec 4 Coingecko lists a SPYon/SPYx pool on Meteora and the site measures it as thin (about $269 within 2%). Reference prices from other issuers can lag when those tokens trade thinly; sources more than 10% from the median are dropped and the receipt says so.
 - Price history is price only: it does not include dividend accrual that scaled-UI tokens carry in their multiplier.
-- Test counts come from one script, `node scripts/counts.mjs`, which writes `docs/counts.json`: 87 app tests in 10 files (vitest) and 25 LiteSVM program tests. The program tests are counted from `program/tests`, and run with `cargo test` in `program/`.
+- Test counts come from one script, `node scripts/counts.mjs`, which writes `docs/counts.json`: 98 app tests in 11 files (vitest) and 27 LiteSVM program tests. The program tests are counted from `program/tests`, and run with `cargo test` in `program/`.
 
 ## Security
 

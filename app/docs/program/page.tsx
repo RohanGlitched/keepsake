@@ -38,6 +38,8 @@ export default function Program() {
       <dl className="k-kv">
         <dt>Program id (devnet)</dt><dd><a href={explorer("address", pid)} target="_blank" rel="noreferrer"><code>{pid}</code></a></dd>
         <dt>Upgrade authority</dt><dd>a 2-of-3 Squads multisig: vault <code>8LzguoJGTbNqY4dajvYucsDzUqvJkadByRzdgrK77pEH</code> of multisig <code>8nsh5BiJ2rkheYBRqVyUteQp81L7kH4NybKAgXbbkC8</code>. All three members are keys held by one developer. It can replace the program. <a href="/safety#upgrade">What that means</a>.</dd>
+        <dt>Deployed binary (sha256)</dt><dd><code>300b4c1ea1c4acf0752623757fb0be897714625d9261d96d6fb9734a937f992e</code>, 47,656 bytes. The last upgrade was made through the Squads 2-of-3: two members approved it, then it was executed on 4 Dec 2026. The steps are in docs/UPGRADE-AND-VERIFY.md in the repo.</dd>
+        <dt>Seal length</dt><dd>The program allows a seal up to 20 years. The app refuses a seal over 1 year, so every gift you can make here stays within a year.</dd>
         <dt>Mainnet</dt><dd>Not deployed. It needs a security review, separate upgrade signers and a time lock first.</dd>
         <dt>Audit</dt><dd>None. The tests below are ours.</dd>
       </dl>
