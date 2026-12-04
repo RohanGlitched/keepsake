@@ -7,7 +7,7 @@ import { store, type GiftMeta } from "./store";
 import type { GiftAccount } from "./solana/program";
 import { readMints, giftConn, CLUSTER } from "./rpc";
 import { resolveClosed } from "./closed";
-import { fiatForCountry } from "./fiat";
+import { fiatForCountry, CONVERTED_COPY } from "./fiat";
 import { getBaseline } from "./timemachine";
 import { fiatGap, cashOutCost, holdersOf, hourlyHistory, type FiatGap } from "./cgdata";
 
@@ -60,6 +60,11 @@ export type GiftView = {
   cashOut: { symbol: string; sellUsd: number; receiveUsd: number; receiveFiat: number | null; costPct: number; route: string; fetchedAt: number } | null;
   /** Hourly prices since the gift (up to 7 days) in the viewer's currency; granularity says what Coingecko returned. Empty when unavailable. */
   hourly: { fiat: string; granularity: "hourly" | "daily" | "unknown"; points: [number, number][] };
+  /**
+   * Set when the viewer's currency has no Coingecko price history (29 of 73): every "year" and "since the gift" figure in it is the dollar
+   * change at today's rate. Tell no currency story for it (no "held steady", no "weakened"); print `copy` instead.
+   */
+  converted: { note: string; copy: string } | null;
   /** The year in the viewer's currency against dollars, with the sentence to lead with ("+11.7% in Indian rupee terms vs +7.9% in US dollar terms, because ..."). */
   gap: FiatGap | null;
   ribbon: { values: number[]; bowAt: number; points: [number, number][]; giftIndex: number };
@@ -83,12 +88,12 @@ async function build(meta: GiftMeta, account: GiftAccount | null, fiat: string, 
   const raw = vaultRaw ?? meta.amountRaw;
   const tokenUi = rawToUi(raw, meta.decimals, mult);
   const book = await getPriceBook();
-  // The sample gift is the one-year figure itself: it reads the shared baseline (lib/timemachine.ts), so its "since" numbers are the
-  // same as the home page, the time machine and the cover, not a live price a few minutes later.
+  // The sample gift's START is the shared baseline's first day (lib/timemachine.ts), so "given on" is the same date as the home page and the
+  // time machine. Its value NOW is token amount x the live price, exactly like a real gift, so the headline, the cash-out card and
+  // "four homes" (which end on the same two-minute price) agree.
   const bl = sample ? await getBaseline(meta.mirrors, fiat).catch(() => null) : null;
-  const pNow = bl ? bl.nowLocal : priceIn(book, meta.mirrors, fiat);
-  const pNowUsd = bl ? bl.nowUsd : priceIn(book, meta.mirrors, "usd");
-
+  const pNow = priceIn(book, meta.mirrors, fiat);
+  const pNowUsd = priceIn(book, meta.mirrors, "usd");
   // Ribbon: from 180 days before the gift to today, in the viewer's currency.
   const from = meta.createdTs - 180 * DAY;
   const [range, rangeUsd, year, yearUsd, gap] = await Promise.all([
@@ -190,6 +195,7 @@ async function build(meta: GiftMeta, account: GiftAccount | null, fiat: string, 
       : null,
     hourly: { fiat, granularity: hour?.granularity ?? "unknown", points: (hour?.points ?? []).filter((q) => q[0] >= meta.createdTs * 1000 - 3600_000 || ageHours > 168) },
     gap,
+    converted: gap?.converted ? { note: gap.converted, copy: CONVERTED_COPY } : null,
     ribbon: {
       values: down.map((q) => q[1]),
       bowAt: downGi < 0 ? down.length - 1 : downGi,

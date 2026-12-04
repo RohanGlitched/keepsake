@@ -11,7 +11,7 @@ export type Reference = {
   crossCheck: RefSource | null;
   /** True when the reference rests on one source only (bitcoin, euros, dollars). */
   singleSource: boolean;
-  /** (highest - lowest) / median of the sources kept, in percent: how far the independent sources disagree. 0 for one source. */
+  /** (highest - lowest) / median of the sources kept, in percent: how far the independent sources disagree. With fewer than 3 market sources: the gap to the registry's all-issuers price. 0 for a single-source reference with no such price. */
   spreadPct: number;
   thin: boolean;
   method: string;
@@ -107,8 +107,11 @@ export function buildReference(i: RefInputs): Reference {
       : "Median of the same asset issued by other companies on other chains, as Coingecko prices each. Coingecko's all-issuers asset price is shown as a cross-check but is not in the median, because it includes the Solana tokens.";
   if (dropped) method += ` ${dropped} source${dropped > 1 ? "s" : ""} more than ${OUTLIER_PCT}% from the median (other units or stale quotes) ${dropped > 1 ? "were" : "was"} dropped.`;
   const mid = med(sources.map((s) => s.usd));
-  const spreadPct = mid && sources.length > 1 ? ((Math.max(...sources.map((s) => s.usd)) - Math.min(...sources.map((s) => s.usd))) / mid) * 100 : 0;
+  let spreadPct = mid && sources.length > 1 ? ((Math.max(...sources.map((s) => s.usd)) - Math.min(...sources.map((s) => s.usd))) / mid) * 100 : 0;
   const markets = sources.filter((x) => x.kind !== "spot").length;
+  // Too few independent sources to measure their own spread: use the gap to Coingecko's all-issuers registry price instead (shown, not voted),
+  // so a cost smaller than that gap is never read as a discount or a premium.
+  if (markets < min && crossCheck && mid) spreadPct = Math.max(spreadPct, Math.abs(crossCheck.usd / mid - 1) * 100);
   if (markets < min) method += ` Only ${markets} liquid independent market source${markets === 1 ? "" : "s"} left${sources.some((x) => x.kind === "spot") ? " besides spot" : ""}; we want at least ${min}, so there are too few independent sources to call the price exact.`;
   return { refUsd: mid, sources, crossCheck, singleSource: sources.length === 1, spreadPct, thin: markets < min, method };
 }

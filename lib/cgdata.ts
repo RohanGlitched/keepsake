@@ -6,6 +6,7 @@ import { fiatName, hasHistory, CONVERTED_NOTE } from "./fiat";
 import { getSeriesFor } from "./timemachine";
 import { uiToRaw } from "./amount";
 import { cacheGet, cacheSet } from "./cache";
+import { fixturesOn } from "./cgfixtures";
 import { depthOf, buildReference, fiatGapOf, selectOthers, type OtherPrice, type RefInputs, type Reference } from "./cgmath";
 
 // Coingecko data the gift needs beyond the price book: the independent reference price, real
@@ -168,6 +169,8 @@ export type CashOut = { usd: number; tokenUi: number; receiveUsd: number; costPc
 export async function cashOutCost(mint: string, decimals: number, multiplier: number, cgUsdPrice: number | null, usd: number): Promise<CashOut> {
   if (mint === USDC_MINT) return { usd, tokenUi: usd, receiveUsd: usd, costPct: 0, route: "no swap", impactPct: 0, fetchedAt: Date.now() };
   if (!cgUsdPrice || cgUsdPrice <= 0) return null;
+  // Keyless demo: no live Jupiter quote against recorded prices. Sold at the recorded price, no swap cost claimed.
+  if (fixturesOn()) return { usd, tokenUi: usd / cgUsdPrice, receiveUsd: usd, costPct: 0, route: "recorded price, no live swap", impactPct: 0, fetchedAt: Date.now() };
   const tokenUi = usd / cgUsdPrice;
   const raw = uiToRaw(tokenUi, decimals, multiplier);
   if (raw <= 0n) return null;

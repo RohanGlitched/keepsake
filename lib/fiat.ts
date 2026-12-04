@@ -1,5 +1,5 @@
 // Fiat currencies that Coingecko /simple/price (Pro) actually returns, probed live on Dec 2 2026
-// (spikes/raw/fiat_probe.json). The advertised supported_vs_currencies list has fewer.
+// The advertised supported_vs_currencies list has fewer.
 // xdr, xau and xag came back too but are not currencies people are paid in, so they are left out.
 
 export const FIATS: { code: string; name: string }[] = [
@@ -45,6 +45,8 @@ export const HISTORY_FIATS = FIAT_CODES.filter((c) => !NO_HISTORY.has(c));
 export const hasHistory = (c: string) => isFiat(c) && !NO_HISTORY.has(c.toLowerCase());
 /** The label every converted series carries. */
 export const CONVERTED_NOTE = "converted at today's rate";
+/** The sentence to print wherever a currency story would otherwise be told for a converted currency. No "held steady", no "weakened". */
+export const CONVERTED_COPY = "No local price history: shown as the dollar change at today's rate";
 export const isFiat = (c: string) => FIAT_CODES.includes(c.toLowerCase());
 export const fiatName = (c: string) => FIATS.find((f) => f.code === c.toLowerCase())?.name ?? c.toUpperCase();
 

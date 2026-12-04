@@ -32,6 +32,8 @@ export type Receipt = {
   refSpreadPct?: number;
   /** v2: set when no token passes only because Solana depth is too thin for this gift size: the size that would work now. */
   capUsd?: number | null;
+  /** v2: set when the fills and depth were measured at this gift size (USD) and reused for the asked amount (the quote route). */
+  fillMeasuredAtUsd?: number;
   /** v2: the depth floor the pick applied, USD. */
   depthFloorUsd?: number;
   rule: string;
@@ -70,12 +72,14 @@ async function gather(b: Basket, amountUsd: number, country: string): Promise<{ 
         getCoin(c.cgId),
         getTokenInfo(c.mint),
         c.mint === USDC_MINT ? Promise.resolve(null) : solanaDepth(c.cgId, c.mint),
-        quoteUsdcTo(c.mint, amountUsd),
+        // Keyless demo: the recording has no Jupiter quote, and a live one against Dec 3 prices would drift (and can fail the 1% cost rule). The fill is the recorded Coingecko price.
+        fixturesOn() && c.mint !== USDC_MINT ? Promise.resolve(null) : quoteUsdcTo(c.mint, amountUsd),
       ]);
       const st = mints[c.mint];
       const plat = coin.data?.detail_platforms?.solana;
       const mult = st?.multiplier ?? 1;
-      const ui = q ? rawToUi(q.outRaw, c.decimals, mult) : 0;
+      const recordedUsd = priceIn(price, c.cgId, "usd");
+      const ui = q ? rawToUi(q.outRaw, c.decimals, mult) : fixturesOn() && recordedUsd ? amountUsd / recordedUsd : 0;
       const depthUsd = c.mint === USDC_MINT ? null : depth?.depthUsd ?? null;
       return {
         symbol: c.symbol, name: c.name, cgId: c.cgId, mint: c.mint, issuer: c.issuer, decimals: c.decimals, program: c.program,
@@ -91,9 +95,9 @@ async function gather(b: Basket, amountUsd: number, country: string): Promise<{ 
         },
         cgUsd: priceIn(price, c.cgId, "usd"),
         fillUsd: ui > 0 ? amountUsd / ui : null,
-        impactPct: q?.impactPct ?? null,
-        route: q?.route ?? null,
-        hops: q?.hops ?? null,
+        impactPct: q?.impactPct ?? (ui > 0 && fixturesOn() ? 0 : null),
+        route: q?.route ?? (ui > 0 && fixturesOn() ? "recorded price, no live swap" : null),
+        hops: q?.hops ?? (ui > 0 && fixturesOn() ? 1 : null),
         depthUsd, depthVenues: depth?.venues ?? null, poolsUsd: depthUsd,
         holders: info.data?.holders?.count ?? null,
         multiplier: mult,
@@ -142,8 +146,13 @@ export type ChooseOutcome =
  * Decide which token fills a basket for this amount and country, and write the receipt (cached 60 s).
  * A receipt is only minted for a real decision: with the Coingecko key missing or Coingecko unreachable there is
  * nothing to record, and the outcome says which of the two it is.
+ *
+ * `shared` (the quote route): the live Jupiter fills and every other measurement are taken once per basket and country at $25 and
+ * reused for any amount from $5 to $125, because nothing in the pick depends on the amount in that range (the depth floor is
+ * $2,500 up to a $125 gift, and price impact at these sizes is a hundredth of a percent). The receipt is still written for the
+ * asked amount, with `fillMeasuredAtUsd` saying so. Real gifts (the send flow) measure at their own amount.
  */
-export async function chooseDetailed(basketId: string, amountUsd: number, country: string): Promise<ChooseOutcome | null> {
+export async function chooseDetailed(basketId: string, amountUsd: number, country: string, opts: { shared?: boolean } = {}): Promise<ChooseOutcome | null> {
   const b = basketById(basketId);
   if (!b) return null;
   if (!cgKeyPresent()) return { status: "key-missing", message: "Coingecko key missing: set COINGECKO_API_KEY to see live picks and prices." };
@@ -151,7 +160,15 @@ export async function chooseDetailed(basketId: string, amountUsd: number, countr
   const key = `v2:${basketId}:${amt}:${country}`;
   const hit = await cacheGet<Chosen>("choose", key, 60_000);
   if (hit && Date.now() - hit.fetchedAt < 60_000) return { status: hit.data.receipt.chosen ? "ok" : "no-token", ...hit.data };
-  const { facts, ref, anyCoingecko } = await gather(b, amt, country);
+  const calcAmt = opts.shared && amt >= 5 && amt <= 125 ? 25 : amt;
+  const gkey = `g1:${basketId}:${calcAmt}:${country}`;
+  const ghit = await cacheGet<Awaited<ReturnType<typeof gather>>>("gather", gkey, 60_000);
+  let gathered = ghit && Date.now() - ghit.fetchedAt < 60_000 ? ghit.data : null;
+  if (!gathered) {
+    gathered = await gather(b, calcAmt, country);
+    if (gathered.anyCoingecko && gathered.ref.refUsd != null) await cacheSet("gather", gkey, gathered);
+  }
+  const { facts, ref, anyCoingecko } = gathered;
   if (!anyCoingecko || ref.refUsd == null) {
     return { status: "data-unavailable", message: "Coingecko didn't answer, so there is no live pick right now. Try again in a minute." };
   }
@@ -171,6 +188,7 @@ export async function chooseDetailed(basketId: string, amountUsd: number, countr
     refSingleSource: ref.singleSource,
     refSpreadPct: Math.round(ref.spreadPct * 100) / 100,
     capUsd: d.capUsd,
+    ...(calcAmt !== amt ? { fillMeasuredAtUsd: calcAmt } : {}),
     depthFloorUsd: d.depthFloorUsd,
     rule: d.rule,
     chosen: d.chosen?.symbol ?? null,

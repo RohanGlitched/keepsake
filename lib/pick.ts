@@ -126,7 +126,13 @@ export function oneLine(d: Decision, amountUsd: number, short: string): string {
   const p = c.costVsRefPct;
   // A cost smaller than the spread between the reference sources is noise in the yardstick, not a discount or a premium.
   const spread = d.spreadPct ?? 0;
-  const costWord = Math.abs(p) < 0.01 ? "right at the reference price" : d.refThin && spread === 0 ? `about ${Math.abs(p).toFixed(1)}% ${p < 0 ? "under" : "over"} the reference price, which rests on too few independent sources to be exact` : spread > 0 && Math.abs(p) <= spread ? `in line with the reference sources (they differ by ${spread.toFixed(2)}% among themselves)` : `${Math.abs(p).toFixed(2)}% ${p < 0 ? "under" : "over"} the reference price`;
+  const costWord =
+    Math.abs(p) < 0.01 ? "right at the reference price"
+    : d.refThin
+      // A thin reference never turns a gap into a discount or a premium: inside its margin it is "in line", outside it is only a difference.
+      ? spread > 0 && Math.abs(p) <= spread ? `in line with the reference price (the reference rests on too few independent sources, and Coingecko's registry price sits ${spread.toFixed(2)}% from it)` : `${Math.abs(p).toFixed(1)}% ${p < 0 ? "below" : "above"} a thin reference price, so it is not a discount or a premium`
+    : spread > 0 && Math.abs(p) <= spread ? `in line with the reference sources (they differ by ${spread.toFixed(2)}% among themselves)`
+    : `${Math.abs(p).toFixed(2)}% ${p < 0 ? "under" : "over"} the reference price`;
   const many = d.rows.filter((r) => !r.excluded).length > 1;
   let s = `${many ? "Best of the tokens that passed" : "Only token that passed"}: ${c.symbol}. ${amt} of it trades ${costWord}`;
   if (c.depthUsd) s += `, and ${money(c.depthUsd)} can trade within 2% of the price on Solana`;

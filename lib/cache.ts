@@ -8,7 +8,9 @@ import { COL, firestoreOn, fsGet, fsSet, fsText, fsInt } from "./store/fs";
 // Small two-level cache: memory first, then disk (so dev restarts don't spend API credits again).
 // On Vercel the disk layer lives in /tmp and is per instance; that's fine, it's only a cache.
 
-export const DATA_DIR = process.env.VERCEL ? path.join(os.tmpdir(), "keepsake-data") : path.join(process.cwd(), ".data");
+// Recorded-fixture demo runs (DEMO_FIXTURES=1) keep their own folder, so a later run with a real key never serves recorded data as live.
+const MODE_DIR = process.env.DEMO_FIXTURES === "1" ? "demo" : "";
+export const DATA_DIR = process.env.VERCEL ? path.join(os.tmpdir(), "keepsake-data") : path.join(process.cwd(), ".data", MODE_DIR);
 
 type Entry<T> = { key: string; fetchedAt: number; data: T };
 const mem = new Map<string, Entry<unknown>>();

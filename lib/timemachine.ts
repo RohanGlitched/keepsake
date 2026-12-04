@@ -2,35 +2,54 @@ import "server-only";
 import { getChart, getPriceBook } from "./market";
 import { buildSeries, yearOf, type TmSeries, tmAsset } from "./tm";
 import { cacheGet, cacheSet } from "./cache";
-import { CONVERTED_NOTE } from "./fiat";
+import { CONVERTED_COPY, CONVERTED_NOTE, hasHistory } from "./fiat";
 
 /**
- * THE baseline: one year of daily prices for one Coingecko id in one currency and in dollars, ending in ONE live point from a
- * single /simple/price row, captured once per window and shared by every instance (memory, disk, Firestore). The home hero,
- * the gift pass, /g/sample, the time machine, the share card, the quote and the README numbers all read this one object, so
- * "the S&P 500 a year ago" is the same figure everywhere for the whole window. `capturedAt` says when; `givenOn` is the day the
- * year starts. A currency without Coingecko history gets the dollar series at today's rate, labelled `converted`.
+ * THE baseline, built from ONE moment per read:
+ *  - the daily history is the only thing cached (per Coingecko id, currency and UTC day, shared across instances), and every
+ *    currency's history is cut to the same first day (`firstDay`), so "given on" is the same date in every currency;
+ *  - a currency without Coingecko history is the dollar history times today's rate (`converted`), so it shares the dollar capture;
+ *  - the last point is ALWAYS the live /simple/price row (two minutes fresh), appended on every read, so the year's "now" is the
+ *    same price the quote, the gift value and the cash-out card use.
+ * The home hero, the gift pass, /g/sample, the time machine, the cover and the quote all read this, so one year figure appears everywhere.
  */
-export const BASELINE_HOURS = 6;
-const WINDOW_MS = BASELINE_HOURS * 3_600_000;
-const windowOf = (ms = Date.now()) => Math.floor(ms / WINDOW_MS);
+const DAY = 86_400_000;
+/** The first day every series starts on: 364 days before today (UTC). A chart cached up to a day ago starts on or before it. */
+export const firstDay = (now = Date.now()) => (Math.floor(now / DAY) - 364) * DAY;
+
+type History = { points: [number, number][]; fetchedAt: number };
+
+/** Daily points for one id and currency from `firstDay` on, cached for the UTC day. Never cached when Coingecko failed or served stale. */
+async function dailyHistory(cgId: string, f: string): Promise<{ h: History; stale: boolean }> {
+  const day = Math.floor(Date.now() / DAY);
+  const key = `${cgId}:${f}:${day}`;
+  const hit = await cacheGet<History>("hist", key, DAY);
+  if (hit) return { h: hit.data, stale: false };
+  const c = await getChart(cgId, f, 365);
+  const from = firstDay();
+  const points = c.points.filter((p) => p[0] >= from);
+  const h = { points, fetchedAt: c.fetchedAt };
+  if (points.length > 30 && !c.stale) await cacheSet("hist", key, h).catch(() => {});
+  return { h, stale: c.stale };
+}
 
 export async function getSeriesFor(cgId: string, fiat: string, asset = cgId): Promise<TmSeries | null> {
   const f = fiat.toLowerCase();
-  const key = `${cgId}:${f}:${windowOf()}`;
-  const hit = await cacheGet<TmSeries>("baseline", key, WINDOW_MS);
-  if (hit) return { ...hit.data, asset };
-
-  const [l, u, book] = await Promise.all([getChart(cgId, f, 365), f === "usd" ? null : getChart(cgId, "usd", 365), getPriceBook()]);
-  const us = u ?? l;
+  const conv = f !== "usd" && !hasHistory(f);
+  const [u, l, book] = await Promise.all([dailyHistory(cgId, "usd"), f === "usd" || conv ? null : dailyHistory(cgId, f), getPriceBook()]);
   const row = book.prices[cgId];
   const t = row?.last_updated_at ? row.last_updated_at * 1000 : book.fetchedAt;
   const now = row && row[f] > 0 && row.usd > 0 ? { t, local: row[f], usd: row.usd } : null;
-  const converted = l.converted ? { note: CONVERTED_NOTE, rate: l.converted.rate } : undefined;
-  const s = buildSeries(asset, f, l.points, us.points, now, Math.min(l.fetchedAt, us.fetchedAt), l.stale || us.stale || book.stale, { converted, capturedAt: Date.now() });
-  if (s.times.length <= 30) return null;
-  if (!s.stale) await cacheSet("baseline", key, s).catch(() => {});
-  return s;
+  let local = (l ?? u).h.points;
+  let converted: { note: string; rate: number; copy: string } | undefined;
+  if (conv) {
+    if (!now) return null;
+    const rate = now.local / now.usd;
+    local = u.h.points.map(([ts, v]) => [ts, v * rate] as [number, number]);
+    converted = { note: CONVERTED_NOTE, rate, copy: CONVERTED_COPY };
+  }
+  const s = buildSeries(asset, f, local, u.h.points, now, Math.min(u.h.fetchedAt, (l ?? u).h.fetchedAt), u.stale || (l?.stale ?? false) || book.stale, { converted, capturedAt: now?.t ?? Date.now() });
+  return s.times.length > 30 ? s : null;
 }
 
 export async function getTmSeries(assetId: string, fiat: string): Promise<TmSeries | null> {

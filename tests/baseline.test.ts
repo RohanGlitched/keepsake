@@ -33,7 +33,12 @@ vi.mock("@/lib/cg", async (orig) => {
         const c = q.get("vs_currency")!;
         if (NO_HISTORY.has(c)) return { data: null, fetchedAt: 0, stale: true, error: "bad-request" };
         const today = Math.floor(Date.now() / D) * D;
-        const pts: [number, number][] = Array.from({ length: 366 }, (_, i) => [today - (365 - i) * D, usdAt(i) * (c === "usd" ? 1 : rateOf(c))] as [number, number]);
+        // a chart cached a day earlier (INR here) starts one day before a fresh one: the series must still start on the same day
+        const first = c === "inr" ? 366 : 365;
+        const pts: [number, number][] = Array.from({ length: first + 1 }, (_, k) => {
+          const ago = first - k;
+          return [today - ago * D, usdAt(365 - ago) * (c === "usd" ? 1 : rateOf(c))] as [number, number];
+        });
         if (tail) pts.push([today - D + 20 * 3_600_000, usdAt(364.8) * (c === "usd" ? 1 : rateOf(c)) * 1.03]); // a chart cached yesterday ends with an intraday tail
         return { data: { prices: pts }, fetchedAt: Date.now(), stale: false };
       }
@@ -90,6 +95,49 @@ describe("every currency in FIATS has a series or a labelled fallback", () => {
     const h = await hourlyHistory("sp500-xstock", "kes", 14);
     expect(h.converted?.note).toBe(CONVERTED_NOTE);
     expect(calls.some((c) => /vs_currency=kes/.test(c))).toBe(false);
+  });
+});
+
+describe("one moment per page", () => {
+  it("ends every series on the live price-book point, and starts every currency on the same day", async () => {
+    const { getSeriesFor } = await import("@/lib/timemachine");
+    const { getPriceBook, priceIn } = await import("@/lib/market");
+    const book = await getPriceBook();
+    const days = new Set<string>();
+    for (const cur of ["usd", "inr", "ngn", "kes", "cop", "eur"]) {
+      const s = (await getSeriesFor("sp500-xstock", cur, "sp"))!;
+      const y = yearOf(s)!;
+      expect(y.nowLocal).toBe(priceIn(book, "sp500-xstock", cur));
+      expect(y.nowUsd).toBe(priceIn(book, "sp500-xstock", "usd"));
+      days.add(s.givenOn);
+    }
+    expect([...days]).toHaveLength(1);
+  });
+  it("a converted currency tells no currency story: no gap sentence and no exchange-rate move", async () => {
+    const { getSeriesFor } = await import("@/lib/timemachine");
+    const s = (await getSeriesFor("sp500-xstock", "cop", "sp"))!;
+    expect(s.converted?.copy).toBe("No local price history: shown as the dollar change at today's rate");
+    expect(yearOf(s)!.fxMove).toBeNull();
+    expect(tmCompute(s, 0, 1000, "peso").gap).toBeNull();
+    const { fiatGap } = await import("@/lib/cgdata");
+    const g = await fiatGap("sp500-xstock", "cop");
+    expect(g.sentence).toBeNull();
+    expect(g.fxMovePct).toBeNull();
+    expect(g.converted).toBeTruthy();
+  });
+  it("a thin reference measures its margin against the registry price and never claims a discount inside it", () => {
+    const r = buildReference({ family: "gold", aggregateUsd: 3653.75, others: [], btcUsd: 51_532.6, btcXau: 14.0395, btcEur: null });
+    expect(r.thin).toBe(true);
+    expect(r.spreadPct).toBeCloseTo(Math.abs(3653.75 / (51_532.6 / 14.0395) - 1) * 100, 6);
+    const f = (cg: number): Facts => ({
+      symbol: "PAXG", name: "PAXG", cgId: "pax-gold", mint: "m", issuer: "Paxos", decimals: 6, program: "token", vetted: true, termsPublished: true, eligible: true, paused: false,
+      identity: { cgMintMatch: true, decimalsMatch: true, gtVerified: true, listedByRwa: true }, cgUsd: cg, fillUsd: cg, impactPct: 0.1, route: "x", hops: 1, depthUsd: 50_000, depthVenues: 3, poolsUsd: 50_000, holders: 1, multiplier: 1,
+    });
+    const d = decide([f(3657)], r.refUsd, { amountUsd: 25, spreadPct: r.spreadPct, refThin: true });
+    expect(oneLine(d, 25, "gold")).toMatch(/in line with the reference price/);
+    expect(oneLine(d, 25, "gold")).not.toMatch(/under|discount$/);
+    const far = decide([f(3600)], r.refUsd, { amountUsd: 25, spreadPct: r.spreadPct, refThin: true });
+    expect(oneLine(far, 25, "gold")).toMatch(/not a discount or a premium/);
   });
 });
 

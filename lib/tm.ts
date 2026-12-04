@@ -23,7 +23,7 @@ export type TmSeries = {
   /** The first day of the series as YYYY-MM-DD: the "given on" date of every "a year ago" figure. */
   givenOn: string;
   /** Set when the currency has no Coingecko history: the dollar series scaled at today's rate. Show `converted.note`; no currency-gap sentence is made from it. */
-  converted?: { note: string; rate: number };
+  converted?: { note: string; rate: number; copy?: string };
 };
 export type TmNow = { t: number; local: number; usd: number };
 /** The implied exchange rate (local per dollar) may differ from the live one by at most this many percent. */
@@ -50,7 +50,7 @@ function firstPerDay(p: [number, number][]) {
  */
 export function buildSeries(
   asset: string, fiat: string, a: [number, number][], u: [number, number][], now: TmNow | null, fetchedAt: number, stale: boolean,
-  opts: { converted?: { note: string; rate: number }; capturedAt?: number } = {},
+  opts: { converted?: { note: string; rate: number; copy?: string }; capturedAt?: number } = {},
 ): TmSeries {
   const um = firstPerDay(u);
   const cutoff = day(now?.t ?? Date.now());
@@ -80,7 +80,8 @@ export function yearOf(s: TmSeries) {
   return {
     pctLocal: (s.local[n] / s.local[0] - 1) * 100,
     pctUsd: (s.usd[n] / s.usd[0] - 1) * 100,
-    fxMove: (s.local[n] / s.usd[n] / (s.local[0] / s.usd[0]) - 1) * 100,
+    // null for a converted currency: its exchange rate is flat by construction, so there is no currency move to report.
+    fxMove: s.converted ? null : (s.local[n] / s.usd[n] / (s.local[0] / s.usd[0]) - 1) * 100,
     fromMs: s.times[0], toMs: s.times[n], asOf: s.fetchedAt, rateOk: s.rateOk,
     /** "Given on <date>": the first day of the year (YYYY-MM-DD, UTC), the same on every page. */
     givenOn: s.givenOn, capturedAt: s.capturedAt, converted: s.converted ?? null,
