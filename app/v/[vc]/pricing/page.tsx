@@ -52,7 +52,7 @@ export default async function PricingPage({ params }: { params: Promise<{ vc: st
         <div className="wide">
           <div className="k-prices">
             <article className="tile"><h2 className="k-tile-h">One gift</h2><p>For birthdays, festivals, graduations and thank-yous, across borders.</p><div className="k-price">1%<small>+ $0.25 postage</small></div>
-              <ul className="k-ticks"><li>Every basket: S&amp;P 500, single stocks, gold, Bitcoin, dollars, euros</li><li>Sealed until a date, up to 20 years</li><li>A printable folded card with a QR</li><li>The recipient&apos;s fees, paid by us</li></ul>
+              <ul className="k-ticks"><li>Every basket: S&amp;P 500, single stocks, gold, Bitcoin, dollars, euros</li><li>Sealed until a date, up to a year</li><li>A printable folded card with a QR</li><li>The recipient&apos;s fees, paid by us</li></ul>
               <Link className="btn" href="/send">Send a gift</Link></article>
             <article className="tile hi"><h2 className="k-tile-h">Wedding pot</h2><p>One link and one QR for the invitation. Guests pay 1% on each chip-in.</p><div className="k-price">$19<small>per pot, planned</small></div>
               <ul className="k-ticks"><li>Guests chip in in their own currency</li><li>A public wall of notes</li><li>Organiser can close and refund</li><li>Up to $5,000 per pot after review</li></ul>

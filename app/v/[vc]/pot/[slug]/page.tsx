@@ -51,12 +51,12 @@ export default async function PotPage({ params }: { params: Promise<{ slug: stri
         <div className="fl-narrow" style={{ maxWidth: 600 }}>
           <div className="fl-head">
             <span className="fl-faint">{pot.occasion === "wedding" ? "Wedding pot" : "Group pot"}{dateLabel ? `, ${dateLabel}` : ""}</span>
-            <h1 style={{ fontSize: "clamp(32px, 8vw, 48px)" }}>{pot.names}</h1>
+            <h1>{pot.names}</h1>
           </div>
           <CurrencyChips value={fiat} />
           <PotClient
-            head={{ asset: passAsset(pot.basket), values: pts.length > 1 ? pts : [1, 1], times: chart.pts.map((q) => q[0]), name: b.family === "gold" ? "Gold pot" : `${b.short} pot`, forLine: pot.names, pill: locked ? "Locked" : g?.account ? "Open" : "Opened", total, guests, ui, goalLocal, gold: b.family === "gold", basketShort: b.short, gramsPerUnit: OUNCE_GRAMS }}
-            slug={slug} gift={pot.gift} organiser={pot.organiser} fiat={fiat} country={country} open={Boolean(g?.account)} closed={Boolean(g?.account?.potClosed)} basketShort={b.short} rate={rate} issuer={issuer} initialWall={pot.chips.slice().reverse().map((c) => ({ name: c.name, note: c.note, usd: c.usd, ts: c.ts, proof: explorer("tx", c.sig), value: px != null ? rawToUi(c.amountRaw, p.decimals, p.multiplier) * px : null }))} />
+            head={{ asset: passAsset(pot.basket), values: pts.length > 1 ? pts : [1, 1], times: chart.pts.map((q) => q[0]), name: b.family === "gold" ? "Gold pot" : `${b.short} pot`, forLine: pot.names, pill: locked ? "Locked" : g?.account ? "Collecting" : "Opened", total, guests, ui, goalLocal, gold: b.family === "gold", basketShort: b.short, gramsPerUnit: OUNCE_GRAMS }}
+            teamMade={Boolean(pot.demo)} slug={slug} gift={pot.gift} organiser={pot.organiser} fiat={fiat} country={country} open={Boolean(g?.account)} closed={Boolean(g?.account?.potClosed)} basketShort={b.short} rate={rate} issuer={issuer} initialWall={pot.chips.slice().reverse().map((c) => ({ name: c.name, note: c.note, usd: c.usd, ts: c.ts, proof: explorer("tx", c.sig), value: px != null ? rawToUi(c.amountRaw, p.decimals, p.multiplier) * px : null }))} />
           <Attr at={book.fetchedAt} />
 
           <div className="fl-card">

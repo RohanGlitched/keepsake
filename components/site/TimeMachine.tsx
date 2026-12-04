@@ -90,13 +90,13 @@ export default function TimeMachine({ initial, asOf, head }: { initial: TmSeries
           <label className="field">
             <span className="k-tm-label">How much, in {name}</span>
             <input
-              className="input" inputMode="decimal" value={amountText}
+              className="input" inputMode="decimal" maxLength={12} value={amountText}
               onChange={(e) => {
                 setAmountText(e.target.value);
                 const t = e.target.value.replace(/,/g, "").trim();
                 const v = Number(t);
-                if (t !== "" && isFinite(v) && v > 0 && v < 1e9) { setAmount(v); setBad(null); }
-                else setBad(t === "" ? "Type an amount to see the result." : v >= 1e9 ? "That is more than we can show. Try a smaller amount." : "Use a number above zero, like 2200. The result below still shows the last amount that worked.");
+                if (t !== "" && isFinite(v) && v >= 1 && v <= 10_000_000) { setAmount(v); setBad(null); }
+                else setBad(t === "" ? "Type an amount to see the result." : isFinite(v) && v > 10_000_000 ? "That is more than we can show. Use an amount up to 10,000,000. The result below still shows the last amount that worked." : "Use an amount from 1 to 10,000,000, like 2200. The result below still shows the last amount that worked.");
               }}
               aria-label={`Amount in ${name}`} aria-invalid={bad ? true : undefined} aria-describedby={bad ? "tm-bad" : undefined}
             />
@@ -126,6 +126,7 @@ export default function TimeMachine({ initial, asOf, head }: { initial: TmSeries
           forLine={`${formatFiat(amount, cur)} on ${new Date(r.startMs).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })}`}
           pill="Then and now" big
         />
+        {series.converted && <p className="small muted" role="note">{series.converted.note}: this currency has no price history of its own.</p>}
         <div className="k-tm-res">
           <p className="k-tm-line">
             A gift of {meta.short} on {date(r.startMs)}, {formatFiat(amount, cur)}, would be worth <strong className={up ? "pos" : "neg"}>{formatFiat(r.worth, cur)}</strong> today.

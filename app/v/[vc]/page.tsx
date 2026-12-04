@@ -5,7 +5,8 @@ import Pass, { type PassAsset } from "@/components/Pass";
 import HeroStage from "@/components/site/HeroStage";
 import { Fold, Icon, SectionHead } from "@/components/site/Ui";
 import { viewerFrom, shelf } from "@/lib/views";
-import { line, pctOf, fxAtStart, HOMES, getPriceBook } from "@/lib/landing";
+import { line, pctOf, fxAtStart, HOMES, getPriceBook, priceIn } from "@/lib/landing";
+import { OUNCE_GRAMS } from "@/lib/amount";
 import { formatFiat, formatPct, fiatName } from "@/lib/fiat";
 import { store } from "@/lib/store";
 import { publicPots } from "@/lib/pots";
@@ -18,9 +19,12 @@ const GIVEN_USD = 25;
 const FOUR = [
   { asset: "sp" as PassAsset, basket: "sp500", cg: "sp500-xstock", title: "A slice of America", blurb: "The 500 biggest US companies in one holding, the same bet a pension fund makes." },
   { asset: "nv" as PassAsset, basket: "nvidia", cg: "nvidia-xstock", title: "A share of NVIDIA", blurb: "A piece of the chip maker behind most AI computers." },
-  { asset: "gold" as PassAsset, basket: "gold", cg: "tether-gold-tokens", title: "A little gold", blurb: "Real gold in a vault, split into tiny pieces. A gift is a few grams." },
+  { asset: "gold" as PassAsset, basket: "gold", cg: "tether-gold-tokens", title: "A little gold", blurb: "Real gold in a vault, split into tiny pieces." },
   { asset: "btc" as PassAsset, basket: "bitcoin", cg: "coinbase-wrapped-btc", title: "Some Bitcoin", blurb: "The first digital currency. Volatile, and the page says so." },
 ];
+
+const dayLabel = (iso?: string) => (iso ? new Date(iso + "T00:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : "a year ago");
+const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
 export default async function Home({ params }: { params: Promise<{ vc: string }> }) {
   const { fiat, country } = viewerFrom((await params).vc);
@@ -34,14 +38,23 @@ export default async function Home({ params }: { params: Promise<{ vc: string }>
   ]);
   const fourLines = rest.slice(0, FOUR.length);
   const homeLines = Object.fromEntries(homeCurs.map((c, i) => [c, rest[FOUR.length + i]]));
+  const givenOn = dayLabel(fourLines[0].givenOn);
+  const converted = fourLines[0].converted?.note ?? null;
   const fx = fxAtStart(fourLines[0], usd) ?? 1; // fiat per dollar on the first day
   const given = GIVEN_USD * fx;
   const [gifts, pots] = await Promise.all([
     store.listGifts({ limit: 12 }).catch(() => []),
     publicPots(6),
   ]);
-  const proof = gifts.filter((g) => !g.demo).slice(0, 4);
+  // Show a varied set: one of each basket and state first, then the newest.
+  const pool = gifts.filter((g) => !g.demo);
+  const seen = new Set<string>();
+  const varied = pool.filter((g) => { const k = `${g.basket}:${g.kind}:${g.openSig ? "o" : g.cancelSig ? "c" : g.unlockTs * 1000 > Date.now() ? "s" : "w"}`; if (seen.has(k)) return false; seen.add(k); return true; });
+  const proof = [...varied, ...pool.filter((g) => !varied.includes(g))].slice(0, 5);
   const pot = pots[0];
+  const goldOz = priceIn(book, "tether-gold-tokens", "usd");
+  const goldG = goldOz ? GIVEN_USD / (goldOz / OUNCE_GRAMS) : null;
+  const rateNow = (() => { const a = priceIn(book, "usd-coin", fiat), b = priceIn(book, "usd-coin", "usd"); return a && b ? a / b : fx; })();
   const inr = pctOf(homeLines.inr), usdPct = pctOf(usd);
   const worth = (l: { values: number[] } | null, g: number) => (l ? g * (l.values[l.values.length - 1] / l.values[0]) : null);
 
@@ -57,12 +70,13 @@ export default async function Home({ params }: { params: Promise<{ vc: string }>
             </p>
             <div className="k-cta">
               <Link href="/send" className="btn btn-lg">Send a gift</Link>
+              <Link href="/time-machine" className="btn btn-lg btn-quiet">Try the gift time machine</Link>
             </div>
           </div>
           <div className="k-hero-stage">
             <HeroStage
               fiat={fiat}
-              forLine={`${formatFiat(given, fiat)} given a year ago`}
+              forLine={`${formatFiat(given, fiat)} given on ${givenOn}`}
               passes={[
                 { asset: "sp", values: fourLines[0].values, times: fourLines[0].times, given },
                 { asset: "gold", values: fourLines[2].values, times: fourLines[2].times, given },
@@ -71,13 +85,9 @@ export default async function Home({ params }: { params: Promise<{ vc: string }>
             />
           </div>
           <div className="k-hero-bot">
-            <div className="k-cta">
-              <Link href="/time-machine" className="btn btn-lg btn-quiet">Try the gift time machine</Link>
-            </div>
             <p className="k-hero-note">
-              No wallet yet? <Link href="/try">Make a practice gift in 30 seconds</Link>, or <Link href="/g/sample">open a sample gift</Link>.
+              No wallet yet? <Link href="/try">Make a practice gift in 30 seconds</Link>, or <Link href="/g/sample">open a sample gift</Link>. A real sender pays from a Solana wallet with USDC; today everything runs on practice tokens, so nothing is charged.
             </p>
-            <p className="k-hero-note">A real sender pays from a Solana wallet with USDC. Today everything runs on practice tokens, so nothing is charged.</p>
             <div className="k-hero-cur"><CurrencyPicker value={fiat} /></div>
           </div>
         </div>
@@ -147,7 +157,7 @@ export default async function Home({ params }: { params: Promise<{ vc: string }>
       <section className="k-sec alt" id="passes">
         <div className="wide">
           <SectionHead title="Four things you can give, each with its own look">
-            This is what {formatFiat(given, fiat)} given a year ago would be worth today in {cur}. The line is the real daily price. Prices fall as well as rise, and every card shows both.
+            This is what {formatFiat(given, fiat)} given on {givenOn} would be worth today in {cur}{converted ? ` (${converted})` : ""}. The line is the real daily price. Prices fall as well as rise, and every card shows both.
           </SectionHead>
           <div className="k-inside">
             {FOUR.map((f, i) => {
@@ -156,10 +166,10 @@ export default async function Home({ params }: { params: Promise<{ vc: string }>
               const it = items.find((x) => x.basket.id === f.basket);
               return (
                 <article key={f.asset} className="k-card">
-                  <Pass asset={f.asset} name={f.title.replace("A slice of America", "S&P 500").replace("A share of NVIDIA", "NVIDIA").replace("A little gold", "Gold").replace("Some Bitcoin", "Bitcoin")} values={l.values} times={l.times} fiat={fiat} given={given} forLine={`${formatFiat(given, fiat)} a year ago`} />
+                  <Pass asset={f.asset} name={f.title.replace("A slice of America", "S&P 500").replace("A share of NVIDIA", "NVIDIA").replace("A little gold", "Gold").replace("Some Bitcoin", "Bitcoin")} values={l.values} times={l.times} fiat={fiat} given={given} forLine={`${formatFiat(given, fiat)} on ${givenOn}`} />
                   <div>
                     <h3>{f.title}<span className={p != null && p >= 0 ? "pos" : "neg"}>{formatPct(p)}</span></h3>
-                    <p>{f.blurb}</p>
+                    <p>{f.blurb}{f.basket === "gold" && goldG != null && ` ${formatFiat(GIVEN_USD, "usd")} of it is about ${goldG < 1 ? goldG.toFixed(2) : goldG.toFixed(1)} g.`}</p>
                     {it && (
                       <Fold summary="Which token is this?">
                         <p>{basketById(f.basket)?.what}</p>
@@ -193,7 +203,7 @@ export default async function Home({ params }: { params: Promise<{ vc: string }>
                   <div className="k-home-top"><h3>{h.person} in {h.city}</h3><span className="k-chip sm">{h.name}</span></div>
                   <div className="k-big" aria-label={`Worth ${formatFiat(w, h.cur, { whole: true })}`}>{formatFiat(w, h.cur, { whole: true })}</div>
                   <p className="k-home-sub">
-                    from {formatFiat(g, h.cur, { whole: true })} given a year ago, <span className={p != null && p >= 0 ? "pos" : "neg"}>{formatPct(p)}</span>
+                    from {formatFiat(g, h.cur, { whole: true })} given on {dayLabel(l.givenOn)}, <span className={p != null && p >= 0 ? "pos" : "neg"}>{formatPct(p)}</span>
                   </p>
                 </article>
               );
@@ -241,23 +251,22 @@ export default async function Home({ params }: { params: Promise<{ vc: string }>
                   <div className="k-cta"><Link href="/g/sample" className="btn">Open the sample gift</Link></div>
                 </div>
               ) : (
-                <table className="data-table">
-                  <thead><tr><th>Gift</th><th>Made</th><th>Status</th><th>Record</th></tr></thead>
-                  <tbody>
-                    {proof.map((g) => {
-                      const b = basketById(g.basket);
-                      const st = g.openSig ? "Opened" : g.cancelSig ? "Cancelled" : g.unlockTs * 1000 > Date.now() ? "Sealed until " + new Date(g.unlockTs * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : g.kind === "pot" ? "Pot open" : "Waiting to be opened";
-                      return (
-                        <tr key={g.address}>
-                          <td data-label="Gift">{g.kind === "pot" ? "A pot of " : "A gift of "}{b?.short ?? g.basket}</td>
-                          <td data-label="Made">{new Date(g.createdTs * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" })}</td>
-                          <td data-label="Status">{st}</td>
-                          <td data-label="Record"><a href={explorer("tx", g.openSig ?? g.createSig)} target="_blank" rel="noreferrer">View on Explorer</a></td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+                <ul className="k-plist">
+                  {proof.map((g) => {
+                    const b = basketById(g.basket);
+                    const st = g.openSig ? ["Opened", "done"] : g.cancelSig ? ["Cancelled", "off"] : g.unlockTs * 1000 > Date.now() ? ["Sealed", "lock"] : g.kind === "pot" ? ["Taking chip-ins", "wait"] : ["Waiting", "wait"];
+                    const sig = g.openSig ?? g.createSig;
+                    const local = g.usdAtGift ? formatFiat(g.usdAtGift * rateNow, fiat) : null;
+                    return (
+                      <li key={g.address}>
+                        <span className={`k-dot ${st[1]}`} aria-hidden="true" />
+                        <span className="k-pl-main"><b>{g.kind === "pot" ? "Pot of " : ""}{cap(b?.short ?? g.basket)}</b><small>{local ? `${local} · ` : ""}{g.symbol ? `${g.symbol} · ` : ""}{new Date(g.createdTs * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" })}</small></span>
+                        <span className={`k-status ${st[1]}`}>{st[0]}{st[1] === "lock" ? ` until ${new Date(g.unlockTs * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" })}` : ""}</span>
+                        <a className="k-sig" href={explorer("tx", sig)} target="_blank" rel="noreferrer" aria-label={`View ${st[0].toLowerCase()} gift on Explorer`}>{sig.slice(0, 4)}…{sig.slice(-4)}</a>
+                      </li>
+                    );
+                  })}
+                </ul>
               )}
               {pot && (
                 <p className="small muted" style={{ marginTop: 16 }}>

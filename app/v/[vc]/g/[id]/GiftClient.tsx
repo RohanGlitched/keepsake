@@ -312,7 +312,7 @@ function GiftInner({ view, viewerCountry, realToken, verdict, links, homes }: Pr
       </button>
       <span className="small muted" role="status">{si ? "One moment, this can take a few seconds the first time." : "Google or email: you find it again from any phone."}</span>
       <button className="btn btn-quiet btn-block" onClick={() => keepWith(rw.useDeviceWallet())} disabled={!!si}>Keep it on this phone</button>
-      <span className="small muted">It then lives only in this browser until the real version launches. You save a file to get back in.</span>
+      <span className="small muted">It then lives only in this browser. Save the recovery file to get back in.</span>
       <Details title="Other ways to receive it">
         {phantom && <button className="btn btn-quiet" onClick={() => openOther("phantom")} disabled={!!busy}>Receive it in Phantom</button>}
         <div className="field">
@@ -332,7 +332,7 @@ function GiftInner({ view, viewerCountry, realToken, verdict, links, homes }: Pr
           <div className="fl-gift-head">
             {v.sample && <span className="badge fl-sample-tag">Practice sample, live numbers</span>}
             <div className="fl-head">
-              <h1 ref={h1Ref} tabIndex={-1} style={{ fontSize: "clamp(28px, 7vw, 40px)" }}>{state === "cancelled" ? `${from ?? "The sender"} took this gift back` : heading}</h1>
+              <h1 ref={h1Ref} tabIndex={-1}>{state === "cancelled" ? `${from ?? "The sender"} took this gift back` : heading}</h1>
               {state !== "cancelled" && <p className="sub">{sub}</p>}
             </div>
             <CapabilityBanner />
@@ -537,7 +537,7 @@ function SafeBlock({ open: after, v, sealedUntil, realToken, verdict, issuer, ch
         {children}
         <p className="small muted">A practice gift uses a practice token that behaves like the real one, with the same issuer powers, priced off the live price.</p>
       </Details>
-      <p><Link href="/safety">Read the safety notes</Link></p>
+      <p><Link className="tap-link" href="/safety">Read the safety notes</Link></p>
     </div>
   );
 }
@@ -560,7 +560,7 @@ function Opened({ v, proof, wallet, err, retry, busy, rw, since, from, quote, co
     <div className={`stack fl-reveal${ready ? " in" : ""}`} style={{ gap: 16 }} inert={!ready || undefined} aria-busy={!ready}>
       <h2 ref={hRef} tabIndex={-1} className="fl-vh">{proof || v.sample ? "Your gift is open" : "Your gift is revealed"}</h2>
       <GrowthInsight fiat={fiat} value={v.valueNow} given={v.valueAtGift} pctFiat={v.pctSinceFiat} pctUsd={v.pctSinceUsd} since={since} justGiven={v.justGiven} sender={from} basketName={v.basket.short} yearSentence={yearLine} />
-      {v.token.kind !== "real" && <p className="small muted"><strong>Practice token {v.token.symbol}</strong>{v.token.standsInFor ? `, standing in for ${v.token.standsInFor}` : ""}. It follows the real price but cannot be sold.</p>}
+      {v.token.kind !== "real" && <p className="small muted"><strong>Practice {v.token.symbol}</strong>{v.token.standsInFor ? `, standing in for ${v.token.standsInFor}` : ""}. It follows the real price but cannot be sold.{v.token.practiceMint ? <> Mint <a href={explorerAddr(v.token.practiceMint)} target="_blank" rel="noreferrer">{short(v.token.practiceMint)}</a>.</> : null}</p>}
       <p className="attr">Prices and history: <a href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">Data provided by Coingecko</a>. Touch the line on the pass to read any day.</p>
 
       {keepSlot}
@@ -607,7 +607,7 @@ function OpenedAside({ v, homes, quote, realToken }: { v: GiftView; homes: Props
         <h3>{v.basket.short.charAt(0).toUpperCase() + v.basket.short.slice(1)}, the last two weeks</h3>
         <HistoryChart cg={v.meta.mirrors} fiat={v.fiat} name={v.basket.short} />
         <p className="small muted">The price of one whole {v.basket.family === "gold" ? "ounce" : v.basket.family === "stock" ? "share" : "coin"}, not of your gift.</p>
-        {held?.count != null && held.count > 0 && <p className="fl-held">Held by <b>{held.count.toLocaleString("en")}</b> {held.count === 1 ? "person" : "people"} on Solana{realToken ? ` (${realToken.symbol})` : ""}.</p>}
+        {held?.count != null && held.count > 0 && <p className="fl-held">{v.token.kind === "practice" && v.token.standsInFor ? `The real ${v.token.standsInFor} is held by` : "Held by"} <b>{held.count.toLocaleString("en")}</b> {held.count === 1 ? "person" : "people"} on Solana{v.token.kind !== "practice" && realToken ? ` (${realToken.symbol})` : ""}.</p>}
       </div>
       <FourHomes homes={homes} current={v.fiat} />
     </div>

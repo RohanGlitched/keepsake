@@ -56,7 +56,7 @@ export default function TryFlow({ baskets, fiat, country, rate }: { baskets: B[]
   const step = !made ? 1 : opened ? 3 : 2;
 
   return (
-    <div className="fl-narrow" style={{ maxWidth: 680 }}>
+    <div className="fl-narrow" style={{ maxWidth: "none" }}>
       <div className="fl-head">
         <h1>Try it without a wallet</h1>
         <p className="lede">Make a practice gift, get its link and open it in a second tab. About 30 seconds, nothing to install, nothing charged.</p>
@@ -79,7 +79,7 @@ export default function TryFlow({ baskets, fiat, country, rate }: { baskets: B[]
           <div className="field">
             <span className="label">How much, in {fiatName(fiat)}?</span>
             <div className="chips" role="group" aria-label="Amount">
-              {amounts.map((a) => <button key={a} className="chip" aria-pressed={usd === a} onClick={() => setUsd(a)}>{formatFiat(Math.round(a * (rate ?? 1)), fiat)}</button>)}
+              {amounts.map((a) => <button key={a} className="chip" aria-pressed={usd === a} onClick={() => setUsd(a)}>{formatFiat(Math.round(a * (rate ?? 1)), fiat, { whole: true })}</button>)}
             </div>
           </div>
           <div className="field">
@@ -88,7 +88,7 @@ export default function TryFlow({ baskets, fiat, country, rate }: { baskets: B[]
           </div>
           <button className="btn btn-primary btn-lg" onClick={make} disabled={busy}>{busy ? `Wrapping… ${secs.toFixed(1)} s` : "Make a practice gift"}</button>
           {err && <div className="fl-error" role="alert"><p>{err}</p></div>}
-          <p className="small fl-faint">Practice version: the gift is made on Solana&apos;s test network with a practice token priced off the real one. Nothing is charged and no real money moves. Practice gifts are limited to a few an hour.</p>
+          <p className="small fl-faint">Practice version: the gift is made on Solana&apos;s test network with a practice token priced off the real one. Nothing is charged and no real money moves. Practice gifts are limited to a few per hour.</p>
         </div>
       )}
 

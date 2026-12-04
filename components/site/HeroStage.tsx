@@ -23,7 +23,7 @@ export default function HeroStage({ passes, fiat, forLine }: { passes: StagePass
         <div className="k-tilt" style={{ transform: `rotateX(${tilt.y}deg) rotateY(${tilt.x}deg)` }}>
           {back.slice(0, 2).reverse().map((p, i, arr) => (
             <div key={p.asset} className={`k-back k-back-${arr.length - i}`}>
-              <Pass {...p} fiat={fiat} strip scrub={false} label="" />
+              <Pass {...p} fiat={fiat} strip scrub={false} label="" state="sealed" />
             </div>
           ))}
           <div className="k-front">

@@ -318,8 +318,8 @@ export default function SendFlow({ baskets, fiat, country, rate, initialBasket, 
               {seal && (
                 <div className="field">
                   <label htmlFor="sd">Opens on this date</label>
-                  <input id="sd" type="date" className="input" value={sealDate} min={new Date(Date.now() + 86400000).toISOString().slice(0, 10)} max={new Date(Date.now() + 20 * 365 * 86400000).toISOString().slice(0, 10)} onChange={(e) => setSealDate(e.target.value)} />
-                  <span className="hint">Until then the gift stays locked. It cannot be opened early, though you can still take it back until they accept it. Up to 20 years ahead. Dates count in universal time (UTC).</span>
+                  <input id="sd" type="date" className="input" value={sealDate} min={new Date(Date.now() + 86400000).toISOString().slice(0, 10)} max={new Date(Date.now() + 366 * 86400000).toISOString().slice(0, 10)} onChange={(e) => setSealDate(e.target.value)} />
+                  <span className="hint">Until then the gift stays locked. It cannot be opened early, though you can still take it back until they accept it. Up to a year ahead. Dates count in universal time (UTC).</span>
                 </div>
               )}
             </>

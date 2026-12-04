@@ -160,7 +160,7 @@ function Empty({ tab }: { tab: Tab }) {
   }[tab];
   return (
     <div className="slip status-card">
-      <h3>{t[0]}</h3>
+      <h2 style={{ fontSize: 20 }}>{t[0]}</h2>
       <p className="muted">{t[1]}</p>
       <div className="row"><Link className="btn btn-primary" href={t[2]}>{t[3]}</Link></div>
     </div>

@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { viewerFrom } from "@/lib/views";
+import Pass from "@/components/Pass";
+import { line } from "@/lib/landing";
 import NewPot from "./NewPot";
 
 export const metadata: Metadata = { title: "Start a group pot" };
@@ -7,12 +9,21 @@ export const revalidate = 300;
 
 export default async function NewPotPage({ params }: { params: Promise<{ vc: string }> }) {
   const { country } = viewerFrom((await params).vc);
+  const gold = await line("tether-gold-tokens", "usd", 60).catch(() => null);
   return (
     <>
-      <section className="table-band" style={{ padding: "40px 0 32px" }}>
-        <div className="col stack">
-          <h1>Start a group pot</h1>
-          <p className="lede">Friends put money into one shared gift, and the couple opens it on the day. You get one link and one QR for the invitation.</p>
+      <section className="table-band pg-head">
+        <div className="col">
+          <div className="pg">
+            <div className="copy">
+              <h1>Start a group pot</h1>
+              <p className="lede">Friends put money into one shared gift, and the couple opens it on the day. You get one link and one QR for the invitation.</p>
+            </div>
+            <div className="pg-visual">
+              {gold && gold.values.length > 4 ? <Pass asset="gold" name="Gold pot" pill="Open" values={gold.values} times={gold.times} fiat="usd" given={120} forLine="Your pot, as guests see it" autoplay /> : null}
+              <span className="cap">Guests see a card like this, with the total in their own currency.</span>
+            </div>
+          </div>
         </div>
       </section>
       <section className="fl-page" style={{ paddingTop: 32 }}>

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { store } from "@/lib/store";
-import { receiptHash } from "@/lib/choose";
+import { receiptRuleStatus, receiptHash } from "@/lib/choose";
 import { basketById } from "@/lib/catalogue";
 import { countryName } from "@/lib/fiat";
 import { readGift, explorer } from "@/lib/solana/relayer";
@@ -26,6 +26,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ hash: 
   const gifts = (await store.listGifts({ limit: 200 })).filter((g) => g.receiptHash === clean);
   const onChain = await Promise.all(gifts.slice(0, 3).map(async (g) => ({ g, acc: await readGift(g.address).catch(() => null) })));
   const at = Date.parse(r.at);
+  const rs = receiptRuleStatus(r);
 
   return (
     <>
@@ -38,6 +39,11 @@ export default async function ReceiptPage({ params }: { params: Promise<{ hash: 
         </div>
       </section>
 
+      {rs.rule === "retired" && (
+        <section className="section" style={{ paddingBottom: 0 }}>
+          <div className="col"><div className="notice" role="note"><span><strong>Retired rule.</strong> {rs.note}</span></div></div>
+        </section>
+      )}
       <section className="section">
         <div className="col stack">
           <h2>The rule</h2>

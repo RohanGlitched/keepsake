@@ -35,7 +35,7 @@ export function pathFor(vals: number[], x0: number, x1: number, y0: number, y1: 
 
 /** The line, sized to sit on a pass (same coordinates as the pass's own engraving). */
 export function PassLine({ vals }: { vals: number[] | null }) {
-  const d = useMemo(() => (vals && vals.length > 4 ? pathFor(vals, -6, 366, 64, 152) : null), [vals]);
+  const d = useMemo(() => (vals && vals.length > 4 ? pathFor(vals, 24, 366, 62, 138) : null), [vals]);
   if (!d) return null;
   return (
     <svg className="ln" viewBox="0 0 400 252.2" preserveAspectRatio="none" aria-hidden="true">

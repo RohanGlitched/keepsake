@@ -1,6 +1,7 @@
 /* Marketing and docs pages (k- prefix keeps clear of the product-flow CSS). Tokens come from globals.css. */
 
 /* ---------- hero ---------- */
+.k-hero h1 { font-size: clamp(38px, 4.6vw, 56px); }
 .k-hero { padding: 40px 0 56px; overflow: hidden; position: relative; }
 .k-hero-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.02fr); grid-template-areas: "top stage" "bot stage"; column-gap: 56px; row-gap: 20px; align-items: center; }
 .k-hero-top, .k-hero-bot { display: grid; gap: 20px; justify-items: start; }
@@ -232,7 +233,6 @@
 }
 .k-doc { min-width: 0; max-width: 780px; }
 .k-dh { display: grid; gap: 14px; padding-bottom: 28px; margin-bottom: 8px; border-bottom: 1px solid var(--line); }
-.k-dh h1 { font-size: clamp(30px, 3.6vw, 42px); }
 .k-doc h2 { font-size: 26px; margin: 44px 0 12px; scroll-margin-top: 90px; }
 .k-doc h3 { font-size: 18px; margin: 28px 0 8px; }
 .k-doc p { margin: 0 0 14px; color: var(--ink-2); max-width: 68ch; }
@@ -325,8 +325,22 @@
   .k-big { font-size: 28px; }
   .k-safe .tile { padding: 16px; }
 }
-.k-tm-head h1 { margin: 0 0 10px; font-size: clamp(30px, 4vw, 40px); }
+.k-tm-head h1 { margin: 0 0 10px; }
 .k-tm-head .lede { margin: 0; max-width: 46ch; font-size: 17px; }
 @media (min-width: 901px) { .k-tm-controls { position: sticky; top: 84px; } }
 .k-ph + .k-sec { padding-top: 28px; }
 .k-tile-h { font-size: 20px; margin: 0; }
+
+/* Latest practice gifts: one varied line per gift */
+.k-plist { list-style: none; margin: 0; padding: 0; display: grid; }
+.k-plist li { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto auto; gap: 14px; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.k-plist li:last-child { border-bottom: 0; }
+.k-pl-main { display: grid; gap: 2px; min-width: 0; }
+.k-pl-main b { font-weight: 600; }
+.k-pl-main small { color: var(--muted); font-size: 13px; }
+.k-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); }
+.k-dot.done { background: #1f9d6b; } .k-dot.lock { background: var(--accent); } .k-dot.wait { background: #d9a13a; } .k-dot.off { background: var(--muted); }
+.k-status { font-size: 13px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: var(--surface-2); color: var(--ink-2); white-space: nowrap; }
+.k-sig { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; min-height: 44px; display: inline-flex; align-items: center; }
+@media (max-width: 520px) { .k-plist li { grid-template-columns: 10px minmax(0, 1fr) auto; } .k-sig { grid-column: 2 / -1; min-height: 32px; } }
+.cur-picker { flex-wrap: wrap; }

@@ -70,7 +70,7 @@ export default function NewPot({ country }: { country: string }) {
   if (done) {
     return (
       <div className="stack" style={{ gap: 20 }}>
-        <h2>Your pot is open</h2>
+        <h2>Your pot is ready for guests</h2>
         <div className="fl-card">
           <h3>1. For guests: the invitation link and QR</h3>
           <p className="muted">Put this on the invitation or in the group chat. Any phone camera opens it, and guests can chip in without installing anything.</p>

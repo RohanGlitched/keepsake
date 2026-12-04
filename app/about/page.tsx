@@ -47,7 +47,7 @@ export default function About() {
       <section className="k-sec">
         <div className="wide k-two top">
           <SectionHead title="Where it is going">
-            Keepsake is a prototype made for the Long Tail hackathon, Consumer track, run by Coingecko and Superteam. It is in practice mode on purpose.
+            Keepsake is built for the Long Tail hackathon, Consumer track, run by Coingecko and Superteam. It runs on Solana devnet on purpose: practice money, the same program and flow that would run on mainnet with real tokens. This is what a mainnet version would need first.
           </SectionHead>
           <ol className="k-tsteps">
             <li><b>Sign-in proven on real devices.</b><span>Google and email sign-in is offered today, with skip-and-keep-on-this-phone as the fallback. Before real money it needs a full test on many phones.</span></li>

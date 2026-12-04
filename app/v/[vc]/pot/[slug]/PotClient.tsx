@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import QRCode from "qrcode";
 import { deviceWallet, hasPhantom, phantomWallet, type GiftWallet } from "@/lib/wallet";
 import { post, signServerTx } from "@/lib/client";
-import { formatFiat } from "@/lib/fiat";
+import { countryName, formatFiat } from "@/lib/fiat";
 import { dialToUrl, potActionUrl, solanaPayUrl } from "@/lib/actions";
 import Details from "@/components/flows/Details";
 import IssuerNote from "@/components/flows/IssuerNote";
@@ -15,10 +15,13 @@ import "@/components/flows/flows.css";
 
 type Slip = { name: string; note: string; usd: number; ts: number; proof: string; value: number | null };
 const AMOUNTS = [10, 25, 50];
+// Honest by default: no route is named as working unless the team has tried it with real money. None has yet, so each country says so plainly.
+const ROUTES: Record<string, string> = Object.fromEntries(["IN", "AE", "NG", "PH", "KE"].map((c) => [c, "No route has been tested yet, so we will not name one. Exchanges here differ and change their rules; check that yours sells USDC and can send it on the Solana network before you rely on it."]));
+const explorerTx = (sig: string) => `https://explorer.solana.com/tx/${sig}?cluster=devnet`;
 
 type Head = { asset: PassAsset; values: number[]; times: number[]; name: string; forLine: string; pill: string; total: number | null; guests: number; ui: number; goalLocal: number | null; gold: boolean; basketShort: string; gramsPerUnit: number };
 
-export default function PotClient(p: { head: Head; slug: string; gift: string; organiser: string; fiat: string; country: string; open: boolean; closed: boolean; basketShort: string; rate: number | null; issuer: string | null; initialWall: Slip[] }) {
+export default function PotClient(p: { head: Head; slug: string; gift: string; organiser: string; fiat: string; country: string; open: boolean; closed: boolean; basketShort: string; rate: number | null; issuer: string | null; initialWall: Slip[]; teamMade?: boolean }) {
   const router = useRouter();
   const [usd, setUsd] = useState(25);
   const [name, setName] = useState("");
@@ -35,8 +38,11 @@ export default function PotClient(p: { head: Head; slug: string; gift: string; o
   const [ui, setUi] = useState(p.head.ui);
   // Right after our own chip-in the chain can lag behind: keep the larger of what we know and what the server says.
   const hold = useRef({ until: 0, total: 0, guests: 0 });
+  // The guest's own slip shows at once, and stays on the wall until the server's wall includes it.
+  const own = useRef<{ slip: Slip; until: number } | null>(null);
   const take = (j: { wall: Slip[]; potClosed: boolean; total: number | null; contributors: number; tokenUi: number }) => {
-    setWall(j.wall);
+    const o = own.current;
+    setWall(o && Date.now() < o.until && o.slip.proof && !j.wall.some((w) => w.proof === o.slip.proof) ? [o.slip, ...j.wall] : j.wall);
     setClosed(j.potClosed);
     const holding = Date.now() < hold.current.until;
     if (j.total != null) setTotal(holding ? Math.max(j.total, hold.current.total) : j.total);
@@ -44,17 +50,28 @@ export default function PotClient(p: { head: Head; slug: string; gift: string; o
     setGuests(holding ? Math.max(g, hold.current.guests) : g);
     if (j.tokenUi != null) setUi((u) => (holding ? Math.max(u, j.tokenUi) : j.tokenUi));
   };
-  const bump = () => {
+  /** Show the guest's chip-in the moment they tap: the total, the guest count and a slip on the wall. Returns an undo for a failure. */
+  const optimistic = () => {
     const nt = (total ?? 0) + usd * rate;
+    const before = { total, guests, wall, hold: hold.current, own: own.current };
     hold.current = { until: Date.now() + 30_000, total: nt, guests: guests + 1 };
+    const slip: Slip = { name: name.trim() || "A guest", note: note.trim(), usd, ts: Date.now(), proof: "", value: usd * rate };
+    own.current = { slip, until: Date.now() + 30_000 };
     setTotal(nt);
     setGuests(guests + 1);
+    setWall([slip, ...wall]);
+    setFresh("pending");
+    return {
+      done: (sig: string) => { slip.proof = explorerTx(sig); setWall((w) => w.map((x) => (x === slip ? { ...slip } : x))); },
+      undo: () => { hold.current = before.hold; own.current = before.own; setTotal(before.total); setGuests(before.guests); setWall(before.wall); setFresh(null); },
+    };
   };
   const [cancelled, setCancelled] = useState(false);
   const [share, setShare] = useState<{ link: string; qr: string; payQr: string; blink: string } | null>(null);
   const [copied, setCopied] = useState(false);
   const rate = p.rate ?? 1;
-  const local = (u: number) => formatFiat(Math.round(u * rate), p.fiat);
+  // Chip amounts are rounded already, so they read as whole units.
+  const local = (u: number) => formatFiat(Math.round(u * rate), p.fiat, { whole: true });
 
   useEffect(() => {
     setPhantom(hasPhantom());
@@ -84,14 +101,16 @@ export default function PotClient(p: { head: Head; slug: string; gift: string; o
   // No wallet, no crypto: Keepsake makes a one-time practice wallet on the server and drops the chip-in in.
   const chipPractice = async () => {
     setErr(null);
+    const o = optimistic();
     try {
       setBusy("Dropping it in the pot…");
       const r = await post<{ signature: string }>("/api/practice/chip", { slug: p.slug, usd, name: name.trim() || "A guest", note: note.trim(), country: p.country });
       setFresh(r.signature);
+      o.done(r.signature);
       setNote("");
-      bump();
       await refresh();
     } catch (e) {
+      (o as { undo: () => void } | null)?.undo();
       setErr((e as Error).message);
     } finally {
       setBusy(null);
@@ -100,6 +119,7 @@ export default function PotClient(p: { head: Head; slug: string; gift: string; o
 
   const chipWallet = async (kind: "device" | "phantom") => {
     setErr(null);
+    let o: ReturnType<typeof optimistic> | null = null;
     try {
       setBusy("Getting your wallet ready…");
       const w = kind === "phantom" ? await phantomWallet() : deviceWallet(true)!;
@@ -108,12 +128,14 @@ export default function PotClient(p: { head: Head; slug: string; gift: string; o
       setBusy("Signing…");
       const tx = await signServerTx(b.tx, w);
       setBusy("Dropping it in the pot…");
+      const oo = (o = optimistic());
       const r = await post<{ signature: string }>(`/api/pot/${p.slug}`, { action: "submit", contributor: w.publicKey.toBase58(), usd, tx });
       setFresh(r.signature);
+      oo.done(r.signature);
       setNote("");
-      bump();
       await refresh();
     } catch (e) {
+      (o as { undo: () => void } | null)?.undo();
       setErr((e as Error).message);
     } finally {
       setBusy(null);
@@ -202,15 +224,15 @@ export default function PotClient(p: { head: Head; slug: string; gift: string; o
           <IssuerNote issuer={p.issuer} />
           <button className="btn btn-primary btn-lg btn-block" onClick={chipPractice} disabled={!!busy}>{busy ?? `Chip in ${local(usd)}`}</button>
           <p className="small fl-faint">{PRACTICE_LINE} You are chipping in practice money, and it shows on the wall like a real one.</p>
-          {fresh && <p className="fl-note" role="status"><span><strong>It is in the pot.</strong> Your slip is on the wall below. <a href={`https://explorer.solana.com/tx/${fresh}?cluster=devnet`} target="_blank" rel="noreferrer">See it on the Solana test network</a></span></p>}
+          {fresh && <p className="fl-note" role="status"><span><strong>Thank you{name.trim() ? `, ${name.trim()}` : ""}. It is on the wall.</strong>{fresh === "pending" ? " Writing it to the Solana test network…" : <> <a href={explorerTx(fresh)} target="_blank" rel="noreferrer">See it on the Solana test network</a></>}</span></p>}
           {err && <div className="fl-error" role="alert"><p>{err}</p></div>}
           <Details title="How a guest pays for real">
             <ol className="fl-steps-n">
-              <li><span><strong>Get dollars as USDC.</strong> Buy USDC on a crypto exchange that serves your country.</span></li>
+              <li><span><strong>Get dollars as USDC.</strong> USDC is a digital dollar. It is sold on crypto exchanges.</span></li>
               <li><span><strong>Send it on the Solana network</strong> to this pot: scan the payment code below with a wallet app, or open the chip-in as a Blink.</span></li>
               <li><span><strong>Your name lands on the wall</strong> with your note, and the pot total goes up.</span></li>
             </ol>
-            <p className="small muted">Card and bank payment are planned, not built yet. Practice chip-ins above need none of this.</p>
+            <p className="small muted"><strong>{countryName(p.country)}.</strong> {ROUTES[p.country] ?? `We have not tested a way to buy USDC from ${countryName(p.country)} yet.`} Card and bank payment into the pot are planned, not built yet. The practice chip-in above needs none of this.</p>
           </Details>
           <Details title="Other ways to chip in">
             <p className="small muted">If you already use a Solana wallet, you can chip in from it. The real version takes dollars (USDC) from a Solana wallet. Paying by card or bank is planned, not built yet.</p>
@@ -233,16 +255,17 @@ export default function PotClient(p: { head: Head; slug: string; gift: string; o
       )}
 
       <div className="stack">
-        <h2 style={{ fontSize: 24 }}>The wall</h2>
+        <h2 style={{ fontSize: 24 }}>{p.teamMade ? "Practice wall (made by the Keepsake team)" : "The wall"}</h2>
+        {p.teamMade && <p className="small muted">These guests were added by the Keepsake team so you can see a pot with people in it. Your own chip-in joins them.</p>}
         {wall.length === 0 ? (
           <p className="muted">No chip-ins yet. Be the first: your slip goes at the top.</p>
         ) : (
           <ul className="fl-wall">
             {wall.map((s, i) => (
-              <li key={s.proof} className={i === 0 && fresh ? "fresh" : ""}>
+              <li key={s.proof || `p${s.ts}`} className={i === 0 && fresh ? "fresh" : ""}>
                 <span className="n">{s.name}</span>
                 {s.note && <span className="m">{s.note}</span>}
-                <span className="a">{formatFiat(s.value, p.fiat)} of {p.basketShort} <a href={s.proof} target="_blank" rel="noreferrer">proof</a></span>
+                <span className="a">Chipped in {formatFiat(s.value, p.fiat)} of {p.basketShort}{s.proof ? <> · <a href={s.proof} target="_blank" rel="noreferrer">on Solana</a></> : " · writing…"}</span>
               </li>
             ))}
           </ul>

@@ -29,7 +29,7 @@ export default function GrowthInsight(p: {
     return (
       <div className="fl-hero">
         <span className="fl-just">Just given</span>
-        <p className="basis">Worth <b>{formatFiat(p.value, p.fiat)}</b> today, about what {p.sender ?? "the sender"} paid. The change shows once it has had a day to move.</p>
+        <p className="basis">Worth <b>{formatFiat(p.value, p.fiat)}</b> today, about what {p.sender ? (p.sender === "Your guests" ? "your guests" : p.sender) : "the sender"} paid. The change shows once it has had a day to move.</p>
         {p.yearSentence && <p className="small fl-faint">{p.basketName.charAt(0).toUpperCase() + p.basketName.slice(1)} over the last 12 months: {p.yearSentence}</p>}
       </div>
     );

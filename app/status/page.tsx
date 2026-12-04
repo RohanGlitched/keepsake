@@ -11,14 +11,17 @@ type H = {
   classes: Record<string, string>;
   capabilities: { coingecko: string; sending: string; off: string[] };
   coingecko: { month: string; calls: number; budget: number };
+  keeper?: { state: string; lastRunAt?: string; ageMinutes?: number | null; staleAfterMinutes?: number; live?: number; checked?: number; acted?: number; errors?: number };
+  rentLocked?: { liveGifts: number | null; estimatedSol: number | null; perGiftSol: number };
 };
 
 export default async function Status() {
   const h = (await (await health()).json().catch(() => null)) as H | null;
-  const ok = h && h.capabilities.off.length === 0 && h.capabilities.sending === "ok";
+  const keeperOk = !h?.keeper || h.keeper.state === "ok";
+  const ok = h && h.capabilities.off.length === 0 && h.capabilities.sending === "ok" && keeperOk;
   return (
     <>
-      <PageHero title="Status" lede={h ? (ok ? "Everything is working: prices are live and gifts can be sent." : "Some things are switched off. Pages still work; the list below says what is off.") : "The status check could not run just now. Try again in a minute."} />
+      <PageHero title="Status" lede={h ? (ok ? "Everything is working: prices are live, gifts can be sent and the keeper is running." : "Something needs attention. Pages still work; the list below says what.") : "The status check could not run just now. Try again in a minute."} />
       {h && (
         <section className="k-sec" style={{ paddingTop: 8 }}>
           <div className="wide">
@@ -29,6 +32,14 @@ export default async function Status() {
                 <tr><td data-label="">Live prices (Coingecko)</td><td data-label="State">{h.capabilities.coingecko === "ok" ? "Working" : "Key missing"}</td></tr>
                 <tr><td data-label="">Sending and opening gifts</td><td data-label="State">{h.capabilities.sending === "ok" ? "Working" : h.capabilities.sending === "paused-low-balance" ? "Paused while the fee wallet is topped up" : "Off (read-only)"}</td></tr>
                 <tr><td data-label="">Fee wallet, devnet practice float</td><td data-label="State" className="tabular">{h.balanceSol == null ? "Unknown" : `${h.balanceSol.toFixed(3)} SOL on ${h.cluster}`}</td></tr>
+                {h.keeper && (
+                  <tr><td data-label="">Keeper (opens sealed gifts, refunds pots)</td><td data-label="State" className="tabular">
+                    {h.keeper.state === "never-ran" ? "Has not reported yet" : <>{h.keeper.state === "ok" ? "Running" : "Behind"}: last run {h.keeper.ageMinutes != null ? (h.keeper.ageMinutes < 1 ? "under a minute ago" : `${h.keeper.ageMinutes} min ago`) : "unknown"}{h.keeper.staleAfterMinutes ? ` (it should run every ${Math.round(h.keeper.staleAfterMinutes / 3) || 5} min)` : ""}{h.keeper.live != null ? `, ${h.keeper.live} live gifts watched` : ""}{h.keeper.errors ? `, ${h.keeper.errors} errors` : ""}</>}
+                  </td></tr>
+                )}
+                {h.rentLocked && h.rentLocked.liveGifts != null && (
+                  <tr><td data-label="">Rent held for live gifts</td><td data-label="State" className="tabular">{h.rentLocked.estimatedSol} SOL across {h.rentLocked.liveGifts} unfinished gifts (about {h.rentLocked.perGiftSol} SOL each), returned when a gift is opened or taken back</td></tr>
+                )}
                 <tr><td data-label="">Coingecko calls this month</td><td data-label="State" className="tabular">{h.coingecko.calls.toLocaleString("en")} of a {h.coingecko.budget.toLocaleString("en")} budget, counted by the app</td></tr>
                 <tr><td data-label="">Gift program</td><td data-label="State"><a href={`https://explorer.solana.com/address/${h.program}?cluster=${h.cluster}`} target="_blank" rel="noreferrer">{h.program.slice(0, 8)}… on {h.cluster}</a></td></tr>
               </tbody>

@@ -21,7 +21,7 @@ const INSTRUCTIONS: [string, string, string][] = [
 const TESTS = [
   "SPL token gift opened with the claim key", "Token-2022 gift with the same extensions as xStocks", "Gold-style gift with a zero transfer fee",
   "Measured deposits, and a deposit that shrinks the vault", "Only the sender can fund a single gift", "Wrong claim key and missing signatures refused",
-  "Sealed gift: accept, then open after the date", "Unlock more than 20 years out refused", "Vault not owned by the gift refused",
+  "Sealed gift: accept, then open after the date", "Unlock more than a year (366 days) out refused", "Vault not owned by the gift refused",
   "Gift address pre-funded by an attacker still works", "Cancel before accept returns the tokens", "Pot with many guests, opened by the couple",
   "Cancelled pot refunds pro rata after a partial seizure", "Issuer drains part of a vault; the rest still opens; empty gifts close",
   "Paused token blocks moves, then resumes", "Transfer fee raised mid-gift; net accounting", "Transfer hook accounts passed through",

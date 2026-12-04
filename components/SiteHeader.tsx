@@ -32,8 +32,8 @@ export default function SiteHeader() {
       <div className="k-banner no-print" role="region" aria-label="Practice mode notice">
         <div className="wide">
           <span className="dot warn" aria-hidden="true" />
-          <span className="k-ban-long">Practice mode: gifts are made on Solana&apos;s test network, so no real money moves yet. <Link href="/safety#practice">What that means</Link></span>
-          <span className="k-ban-short">Practice mode: no real money moves yet. <Link href="/safety#practice" aria-label="What practice mode means">?</Link></span>
+          <span className="k-ban-long">Practice money on Solana devnet. The same program and flow run on mainnet with real tokens. <Link href="/safety#practice">What that means</Link></span>
+          <span className="k-ban-short">Practice money on Solana devnet. <Link href="/safety#practice" aria-label="What practice mode means">?</Link></span>
         </div>
       </div>
       {off.length > 0 && (

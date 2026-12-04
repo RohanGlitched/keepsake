@@ -50,7 +50,8 @@ export type PassProps = {
   onOpened?: () => void;
 };
 
-const VW = 400, VH = 252.2, X0 = -6, X1 = 366, Y0 = 64, Y1 = 152;
+// The line sits inside the card padding (24 units each side) and ends 14 units higher than before, so the caption below never touches it.
+const VW = 400, VH = 252.2, X0 = 24, X1 = 366, Y0 = 62, Y1 = 138;
 
 function geom(vals: number[]) {
   const n = vals.length, k = Math.min(84, n);
