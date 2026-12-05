@@ -3,6 +3,7 @@
 
 <p align="center">
 <a href="https://keepsake-seven-nu.vercel.app"><b>Live app</b></a> ·
+<a href="https://youtu.be/SZn_x89b96c"><b>Demo video (2:35)</b></a> ·
 <a href="https://keepsake-seven-nu.vercel.app/docs"><b>Docs</b></a> ·
 <a href="docs/SOLANA.md"><b>Solana in Keepsake</b></a> ·
 <a href="program/README.md"><b>Escrow program</b></a> ·
